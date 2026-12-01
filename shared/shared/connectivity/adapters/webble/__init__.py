@@ -14,6 +14,7 @@ from typing import Any, ClassVar
 from shared.connectivity.base import (
     AdapterCapabilities,
     DataSourceContext,
+    DeliveryProfile,
     EventConnector,
     InboundMessage,
 )
@@ -49,6 +50,8 @@ class WebBleAdapter:
     builtin: ClassVar[bool] = True
     requires_client: ClassVar[bool] = True
     acquisition_channel: ClassVar[AcquisitionChannel] = AcquisitionChannel.WEBBLE
+    #: What this network tells about a downlink and can do with a waiting one (D444).
+    delivery: ClassVar[DeliveryProfile] = DeliveryProfile("now", False, "no", ("transmitted",))
     default_capabilities: ClassVar[AdapterCapabilities] = AdapterCapabilities(
         uplink=True, downlink=True
     )

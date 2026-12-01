@@ -482,6 +482,11 @@ class DeviceUpdate(BaseModel):
     firmware_version: str | None = None
     attributes: dict[str, Any] | None = None
     notes: str | None = None
+    downlink_test: bool | None = Field(
+        default=None,
+        description="Mark the device for testing setting and command downlinks; a server "
+        "admin's switch (decision D447)",
+    )
     location_source: LocationSource | None = None
     location_fallback_hours: int | None = Field(
         default=None,
@@ -500,6 +505,7 @@ class DeviceRead(ORMModel):
     serial_number: str | None
     status: str
     firmware_version: str | None
+    downlink_test: bool = False
     ble_mac: str | None = Field(
         default=None,
         description="The device's Bluetooth address (decision D252); a neighbour's scan reports "

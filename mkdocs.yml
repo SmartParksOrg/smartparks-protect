@@ -121,6 +121,7 @@ nav:
       - Analysis design (contact tracing): ANALYTICS_CONTACT_TRACING_PLAN.md
       - Analysis design (habitat selection): HABITAT_SELECTION_PLAN.md
       - Analysis design (motion): MOTION_PLAN.md
+      - Downlinks design (settings and commands): DOWNLINK_PLAN.md
       - Offload stations design (LP0 files): LP0_OFFLOAD_PLAN.md
   - Rules:
       - rules/index.md

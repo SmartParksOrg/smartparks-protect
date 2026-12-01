@@ -29,6 +29,7 @@ import httpx
 from shared.connectivity.base import (
     AdapterCapabilities,
     DataSourceContext,
+    DeliveryProfile,
     EventConnector,
     InboundMessage,
 )
@@ -210,6 +211,8 @@ class AkenzaAdapter:
     label: ClassVar[str] = "akenza.io"
     push: ClassVar[bool] = True
     acquisition_channel: ClassVar[AcquisitionChannel] = AcquisitionChannel.LORAWAN
+    #: What this network tells about a downlink and can do with a waiting one (D444).
+    delivery: ClassVar[DeliveryProfile] = DeliveryProfile("next_uplink", False, "no", ())
     default_capabilities: ClassVar[AdapterCapabilities] = AdapterCapabilities(
         uplink=True,
         downlink=True,

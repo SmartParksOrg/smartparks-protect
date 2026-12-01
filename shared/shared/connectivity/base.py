@@ -8,7 +8,7 @@ Provider-specific code lives only under `shared/connectivity/adapters/<provider>
 
 import uuid
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from typing import Any, ClassVar, Protocol, runtime_checkable
 
@@ -32,6 +32,33 @@ class AdapterCapabilities(BaseModel):
     gateway_management: bool = False
     gateway_status: bool = False
     statistics: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class DeliveryProfile:
+    """What a network tells about a downlink and can do with one that waits (decision D444).
+    The networks differ, and a person who sends a setting should know before sending. An
+    adapter states what its own code does, not what the platform could do."""
+
+    #: When the device hears it: after its `next_uplink` (LoRaWAN class A), at its
+    #: `next_session` (Iridium), or `now` (Bluetooth).
+    delivered: str
+    #: The waiting downlinks can be listed.
+    queue_visible: bool
+    #: Waiting downlinks can be removed: `yes`, `with_next` (only together with a new
+    #: downlink), or `no`.
+    flush: str
+    #: The stages the network reports by itself, beyond having accepted the downlink.
+    reports: tuple[str, ...]
+    #: Every message costs money.
+    paid: bool = False
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+#: An adapter that says nothing: delivered after the next uplink, nothing seen, nothing reported.
+UNKNOWN_DELIVERY = DeliveryProfile("next_uplink", False, "no", ())
 
 
 @dataclass(slots=True)

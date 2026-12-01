@@ -33,6 +33,7 @@ class Command(UuidPrimaryKeyMixin, TimestampMixin, Base):
         Index("ix_commands_project_created", "project_id", "created_at"),
         Index("ix_commands_status", "status"),
         Index("ix_commands_provider_ref", "provider_ref"),
+        Index("ix_commands_follows", "follows_command_id"),
         enum_check("status", CommandStatus, "ck_commands_status"),
     )
 
@@ -88,6 +89,11 @@ class Command(UuidPrimaryKeyMixin, TimestampMixin, Base):
         Uuid, ForeignKey("events.id", ondelete="SET NULL")
     )
     trace_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
+    follows_command_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid,
+        ForeignKey("commands.id", ondelete="SET NULL"),
+        comment="The command this one was sent after by Protect itself (a read-back)",
+    )
     submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     transmitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

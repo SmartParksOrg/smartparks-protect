@@ -65,6 +65,14 @@ async def test_actions_availability_and_reasons(client, db):
         "REQUEST_SETTINGS",
         "SET_SETTING",
         "RESET",
+        "JOIN",
+        "REQUEST_LAST_POSITION",
+        "SEND_SATELLITE_BUFFER",
+        "REQUEST_VALUES",
+        "REQUEST_FLASH_STATUS",
+        "REQUEST_TIMESTAMP",
+        "REQUEST_VALUE",
+        "SEND_COMMAND",
     }
     assert keys["RESET"]["available"] is True and keys["RESET"]["permitted"] is True
     assert (

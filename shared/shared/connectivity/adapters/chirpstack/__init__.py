@@ -27,6 +27,7 @@ from shared.connectivity.adapters.chirpstack.grpc_api import (
 from shared.connectivity.base import (
     AdapterCapabilities,
     DataSourceContext,
+    DeliveryProfile,
     Emit,
     EventConnector,
     GatewayReceptionData,
@@ -704,6 +705,10 @@ class ChirpStackAdapter:
         "the broker ChirpStack publishes to is reachable from this server. The gRPC API "
         "channel (grpcs://host:443 through a proxy, or grpc://host:8080) with a tenant API key "
         "enables downlinks and the device and gateway sync."
+    )
+    #: What this network tells about a downlink and can do with a waiting one (D444).
+    delivery: ClassVar[DeliveryProfile] = DeliveryProfile(
+        "next_uplink", True, "yes", ("transmitted", "acknowledged", "failed")
     )
     default_capabilities: ClassVar[AdapterCapabilities] = AdapterCapabilities(
         uplink=True,

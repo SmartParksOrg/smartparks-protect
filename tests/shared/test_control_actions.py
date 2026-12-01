@@ -31,6 +31,14 @@ def test_driver_declares_actions():
         "REQUEST_SETTINGS",
         "SET_SETTING",
         "RESET",
+        "JOIN",
+        "REQUEST_LAST_POSITION",
+        "SEND_SATELLITE_BUFFER",
+        "REQUEST_VALUES",
+        "REQUEST_FLASH_STATUS",
+        "REQUEST_TIMESTAMP",
+        "REQUEST_VALUE",
+        "SEND_COMMAND",
     }
     assert actions_of(object()) == {}
 

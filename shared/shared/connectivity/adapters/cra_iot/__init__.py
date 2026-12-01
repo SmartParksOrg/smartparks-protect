@@ -42,6 +42,7 @@ from shared.connectivity.adapters.loriot import _millis, _spreading_factor
 from shared.connectivity.base import (
     AdapterCapabilities,
     DataSourceContext,
+    DeliveryProfile,
     EventConnector,
     GatewayReceptionData,
     InboundMessage,
@@ -408,6 +409,8 @@ class CraIotAdapter:
     label: ClassVar[str] = "CRA IoT (České Radiokomunikace)"
     push: ClassVar[bool] = True
     acquisition_channel: ClassVar[AcquisitionChannel] = AcquisitionChannel.LORAWAN
+    #: What this network tells about a downlink and can do with a waiting one (D444).
+    delivery: ClassVar[DeliveryProfile] = DeliveryProfile("next_uplink", False, "no", ())
     default_capabilities: ClassVar[AdapterCapabilities] = AdapterCapabilities(
         uplink=True,
         downlink=True,

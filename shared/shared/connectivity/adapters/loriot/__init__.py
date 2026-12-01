@@ -24,6 +24,7 @@ import websockets
 from shared.connectivity.base import (
     AdapterCapabilities,
     DataSourceContext,
+    DeliveryProfile,
     Emit,
     EventConnector,
     GatewayReceptionData,
@@ -228,6 +229,10 @@ class LoriotAdapter:
         True  # the HTTP integration posts to the webhook; MQTT/websocket is optional
     )
     acquisition_channel: ClassVar[AcquisitionChannel] = AcquisitionChannel.LORAWAN
+    #: What this network tells about a downlink and can do with a waiting one (D444).
+    delivery: ClassVar[DeliveryProfile] = DeliveryProfile(
+        "next_uplink", False, "no", ("transmitted", "acknowledged")
+    )
     default_capabilities: ClassVar[AdapterCapabilities] = AdapterCapabilities(
         uplink=True,
         downlink=True,

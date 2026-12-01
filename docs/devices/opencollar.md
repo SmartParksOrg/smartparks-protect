@@ -75,6 +75,17 @@ Downlinks follow protocol research section 4: commands on FPort 32 as `cmd_id le
 | `REQUEST_POSITION` | port 32, `B8 00` (`cmd_get_ublox_fix`) | `devices:control` | the next port 2 position |
 | `SET_GNSS_INTERVAL` | port 3, `02 04 <u32 LE seconds>` (`ublox_send_interval`, 0 to 172800) | `devices:control_high_impact` | no answer; ends at the network stage |
 | `RESET` | port 32, `A1 00` (`cmd_reset`) | `devices:control_high_impact` | a rejoin, or a status uplink with the software reset reason |
+| `SET_SETTING` | port 3, one record from the table of the device's firmware release | `devices:control_high_impact`, gated | the device's own value, asked back with `cmd_send_single_setting` |
+| `REQUEST_SETTING` | port 32, `A8 <len> <address>` | `devices:control` | the settings uplink on port 3 that holds the setting |
+| `REQUEST_VALUE`, `REQUEST_VALUES` | port 32, `A3 <len> <address>` and `A2 00` | `devices:control`, gated | a values uplink on port 30 |
+| `JOIN` | port 32, `A0 00` (`cmd_join`) | `devices:control_high_impact`, gated | the join |
+| `REQUEST_LAST_POSITION` | port 32, `A5 00` (`cmd_send_position`) | `devices:control`, gated | the last position on port 31 |
+| `SEND_SATELLITE_BUFFER` | port 32, `cmd_send_sat_buffer` | `devices:control`, gated | the command confirmation on port 31 |
+| `REQUEST_FLASH_STATUS` | port 32, `cmd_get_flash_status` | `devices:control`, gated | the flash status on port 14 |
+| `REQUEST_TIMESTAMP` | port 32, `cmd_send_timestamp` | `devices:control`, gated | the timestamp on port 18 |
+| `SEND_COMMAND` | port 32, any command of the release's table by name, the argument as hex | server admins, gated | the command confirmation on port 31 |
+
+"Gated" means behind the downlink gate of [device control](device-control.md): test devices only until a server admin opens it. A setting write takes its bytes from `wire-tables.json`, one table per firmware release (4.4.2 to 8.2.0, made by `scripts/opencollar_wire_tables.py` from the settings app's schemas; 7.3.0 from Protect's own catalogue, since the app bundles none; an 8.1 build takes the 8.2.0 table, its release name). `risk.json` beside it classes every setting and command. `tests/fixtures/opencollar_downlinks/vectors.json` holds about 8,000 downlinks as the settings app encodes them (`scripts/opencollar_downlink_vectors.cjs`), and Protect's encoder must give the same bytes.
 
 Commands and settings must not be mixed in one downlink; each action produces one.
 

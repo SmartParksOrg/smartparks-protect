@@ -114,6 +114,21 @@ end to end and record the result in the plan's session log with screenshots. Tha
 plan's v1.0.0 milestone in its original sense: the architecture's definition of success
 shown live.
 
+## Stage 8: settings and commands as downlinks
+
+Phase 52, before the server's downlink mode goes to "Open to everyone". One row per network a device is on: ChirpStack, KPN, Iridium over Cloudloop, Iridium over Rock7. Mark the device as a downlink test device on its Control card first, and keep Bluetooth in reach. Write the outcome and the command's timeline beside each step.
+
+1. Settings tab, All settings, `status_send_interval`: note the value, change it, send. The dialog names the route and what it reports; "Show the bytes" equals the settings app's HEX composer for the same setting, firmware and channel.
+2. The write and its read-back show on the Control card. After the device's next uplink (or satellite session) the setting reads "confirmed" with the device's own value. Change it back the same way.
+3. One setting of each kind, each once: an on/off one, a one-byte number, a four-byte number, a byte array.
+4. Every command under "Everyday" in the Actions menu, with its answer seen in Protect: status, position, last position, one setting, one value, all values, flash status, the device's clock, the Bluetooth address, the satellite queue (on a device with a modem), join, reset.
+5. The refusals: a value out of range, `lr_region` (refused in the test phase), a fourth downlink while three wait, a second change of a setting that still waits.
+6. A waiting downlink cleared from the Control card where the network allows it (ChirpStack), and what the others do with it.
+7. A write to a device that is switched off: it ends `expired` after 24 hours. Switch the device on afterwards and see whether the network still delivers the old downlink; write down what each network does.
+8. A device on firmware 6.x or 7.x, if one is at hand: step 1 and 2 again.
+9. Two weeks of normal use on the test devices.
+10. The cut-off drill, on the desk: set the mode to "Open to everyone" on dev, send `ble_adv` off to one device over ChirpStack with its name typed, see the warning and the outcome, and bring it back with a downlink. Set the mode back.
+
 ## What to send back
 
 For every stage: the raw payloads (fixtures), screenshots of the trace and the map, the

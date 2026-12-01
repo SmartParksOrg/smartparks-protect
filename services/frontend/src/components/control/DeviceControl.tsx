@@ -12,10 +12,15 @@ import type {
   ActionAvailability,
   CommandDetail,
   CommandItem,
+  DownlinkGate,
   QueueState,
   RouteOption,
 } from "@/api/types";
 import { Callout } from "@/components/common/Callout";
+import {
+  DownlinkPreview,
+  ProfileText,
+} from "@/components/control/DownlinkPreview";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Field } from "@/components/common/FormField";
 import { JsonView } from "@/components/common/JsonView";
@@ -34,6 +39,8 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
@@ -45,10 +52,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { useCommandPreview } from "@/hooks/useCommandPreview";
 import { useMutationToast } from "@/hooks/useMutationToast";
 import { useWebBle } from "@/hooks/useWebBle";
 import { formatAgo, formatTime } from "@/lib/format";
 import { fromHex, hex } from "@/lib/opencollar-ble";
+import { isServerAdmin, useAuthStore } from "@/stores/auth";
 
 const ROUTE_LABELS: Record<string, string> = {
   lorawan: "LoRaWAN",
@@ -299,13 +308,40 @@ export function DeviceControl({
   deviceId,
   projectId,
   canFlush,
+  downlinkTest = false,
 }: {
   deviceId: string;
   projectId?: string;
   canFlush: boolean;
+  /** A server admin marked the device for testing setting and command downlinks (D447). */
+  downlinkTest?: boolean;
 }) {
   const { t } = useTranslation();
   const client = useQueryClient();
+  const serverAdmin = isServerAdmin(useAuthStore((s) => s.user));
+  const gate = useQuery({
+    queryKey: queryKeys.downlinkGate,
+    queryFn: () => api.get<DownlinkGate>("/api/v1/admin/downlink-gate"),
+    enabled: serverAdmin,
+  });
+  const [opening, setOpening] = useState(false);
+  const mark = useMutationToast({
+    mutationFn: (on: boolean) =>
+      api.patch(`/api/v1/devices/${deviceId}`, {
+        body: { downlink_test: on },
+      }),
+    invalidate: [
+      queryKeys.device(deviceId),
+      queryKeys.deviceActions(deviceId),
+      queryKeys.downlinkGate,
+    ],
+  });
+  const setMode = useMutationToast({
+    mutationFn: (mode: string) =>
+      api.put<DownlinkGate>("/api/v1/admin/downlink-gate", { body: { mode } }),
+    invalidate: [queryKeys.downlinkGate, queryKeys.deviceActions(deviceId)],
+    onSuccess: () => setOpening(false),
+  });
   const actions = useQuery({
     queryKey: queryKeys.deviceActions(deviceId),
     queryFn: () =>
@@ -334,6 +370,7 @@ export function DeviceControl({
   const [values, setValues] = useState<Record<string, unknown>>({});
   const [confirmed, setConfirmed] = useState(false);
   const [route, setRoute] = useState<string>("");
+  const [typedName, setTypedName] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
   const [flushing, setFlushing] = useState(false);
   // Routes the dialog offers (decision D79): every usable route; the browser route only while
@@ -351,6 +388,7 @@ export function DeviceControl({
       if (p.default !== undefined) defaults[k] = p.default;
     setValues(defaults);
     setConfirmed(false);
+    setTypedName("");
     const preferred = ble.connection
       ? routeOptions.find((r) => r.adapter_key === "webble")
       : undefined;
@@ -411,11 +449,13 @@ export function DeviceControl({
           parameters: values,
           confirmed,
           route_data_source_id: route || null,
+          typed_name: typedName || null,
         },
       }),
     invalidate: [
       queryKeys.deviceCommands(deviceId),
       queryKeys.downlinkQueue(deviceId),
+      queryKeys.deviceSettings(deviceId),
     ],
     onSuccess: (c) => {
       setChosen(null);
@@ -439,6 +479,24 @@ export function DeviceControl({
   });
   const available = actions.data ?? [];
   const needsConfirmation = chosen ? chosen.confirmation !== "none" : false;
+  // everyday commands first, the rest after them, the expert one last
+  const groups: [string, ActionAvailability[]][] = [
+    [t("Everyday"), available.filter((a) => a.curated)],
+    [t("More"), available.filter((a) => !a.curated && !a.expert)],
+    [t("Expert"), available.filter((a) => a.expert)],
+  ];
+  const preview = useCommandPreview(
+    deviceId,
+    chosen
+      ? {
+          action_key: chosen.key,
+          parameters: values,
+          route_data_source_id: route || null,
+          typed_name: typedName || null,
+        }
+      : null,
+  );
+  const chosenRoute = routeOptions.find((r) => r.data_source_id === route);
 
   return (
     <>
@@ -453,30 +511,45 @@ export function DeviceControl({
                 {t("Actions")} <ChevronDown className="size-4" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-72">
-              {available.map((a) => (
-                <DropdownMenuItem
-                  key={a.key}
-                  disabled={!a.available || !a.permitted}
-                  onSelect={() => openAction(a)}
-                  title={
-                    !a.available
-                      ? (a.reason ?? undefined)
-                      : !a.permitted
-                        ? `Needs ${a.permission}`
-                        : a.description
-                  }
-                >
-                  <div>
-                    <div>{a.label}</div>
-                    {(!a.available || !a.permitted) && (
-                      <div className="text-xs text-muted-foreground">
-                        {!a.permitted ? `needs ${a.permission}` : a.reason}
-                      </div>
-                    )}
+            <DropdownMenuContent
+              align="end"
+              className="max-h-(--radix-dropdown-menu-content-available-height) w-80 max-w-[calc(100vw-1rem)] overflow-y-auto"
+            >
+              {groups
+                .filter(([, items]) => items.length > 0)
+                .map(([label, items], index) => (
+                  <div key={label}>
+                    {index > 0 && <DropdownMenuSeparator />}
+                    <DropdownMenuLabel className="text-xs text-muted-foreground">
+                      {label}
+                    </DropdownMenuLabel>
+                    {items.map((a) => (
+                      <DropdownMenuItem
+                        key={a.key}
+                        disabled={!a.available || !a.permitted}
+                        onSelect={() => openAction(a)}
+                        title={
+                          !a.available
+                            ? (a.reason ?? undefined)
+                            : !a.permitted
+                              ? `Needs ${a.permission}`
+                              : a.description
+                        }
+                      >
+                        <div>
+                          <div>{a.label}</div>
+                          {(!a.available || !a.permitted) && (
+                            <div className="text-xs text-muted-foreground">
+                              {!a.permitted
+                                ? `needs ${a.permission}`
+                                : a.reason}
+                            </div>
+                          )}
+                        </div>
+                      </DropdownMenuItem>
+                    ))}
                   </div>
-                </DropdownMenuItem>
-              ))}
+                ))}
             </DropdownMenuContent>
           </DropdownMenu>
         </CardHeader>
@@ -504,6 +577,11 @@ export function DeviceControl({
                     actor: c.actor.kind as string,
                   })}
                 </span>
+                {c.follows_command_id && (
+                  <span className="text-xs text-muted-foreground">
+                    {t("asked by Protect after the change before it")}
+                  </span>
+                )}
                 {c.error_message && (
                   <span className="text-xs text-destructive">
                     {c.error_message}
@@ -512,6 +590,65 @@ export function DeviceControl({
               </li>
             ))}
           </ul>
+          {serverAdmin && gate.data && (
+            <div className="space-y-2 border-t pt-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Switch
+                  id="downlink-test-device"
+                  checked={downlinkTest}
+                  disabled={mark.isPending}
+                  onCheckedChange={(on) => mark.mutate(on)}
+                />
+                <label htmlFor="downlink-test-device">
+                  {t("Downlink test device")}
+                </label>
+                <span className="text-xs text-muted-foreground">
+                  {gate.data.mode === "test"
+                    ? t(
+                        "Settings and the new commands go only to test devices, from server admins, on this server.",
+                      )
+                    : gate.data.mode === "off"
+                      ? t(
+                          "Setting and command downlinks are switched off on this server.",
+                        )
+                      : t(
+                          "Setting and command downlinks are open on this server; the mark changes nothing now.",
+                        )}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <label
+                  htmlFor="downlink-gate-mode"
+                  className="text-xs text-muted-foreground"
+                >
+                  {t("For every device on this server ({{count}} marked)", {
+                    count: gate.data.test_devices,
+                  })}
+                </label>
+                <Select
+                  value={gate.data.mode}
+                  onValueChange={(mode) =>
+                    mode === "everyone"
+                      ? setOpening(true)
+                      : setMode.mutate(mode)
+                  }
+                >
+                  <SelectTrigger id="downlink-gate-mode" className="h-8 w-52">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="off">{t("Switched off")}</SelectItem>
+                    <SelectItem value="test">
+                      {t("Test devices only")}
+                    </SelectItem>
+                    <SelectItem value="everyone">
+                      {t("Open to everyone")}
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          )}
           {queue.data?.supported && (
             <div className="flex flex-wrap items-center gap-2 border-t pt-2">
               <ListOrdered className="size-4 text-muted-foreground" />
@@ -543,7 +680,7 @@ export function DeviceControl({
         open={chosen !== null}
         onOpenChange={(o) => !o && setChosen(null)}
       >
-        <DialogContent>
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{chosen?.label}</DialogTitle>
             <DialogDescription>{chosen?.description}</DialogDescription>
@@ -587,6 +724,12 @@ export function DeviceControl({
                   </Select>
                 </Field>
               )}
+              <ProfileText profile={chosenRoute?.profile} />
+              <DownlinkPreview
+                preview={preview.data}
+                typedName={typedName}
+                onTypedName={setTypedName}
+              />
               {needsConfirmation && (
                 <div className="flex items-start gap-2 rounded-md border border-brand-sand bg-brand-sand/20 p-2 text-sm">
                   <Switch
@@ -615,7 +758,11 @@ export function DeviceControl({
               {t("Cancel")}
             </Button>
             <Button
-              disabled={send.isPending || (needsConfirmation && !confirmed)}
+              disabled={
+                send.isPending ||
+                (needsConfirmation && !confirmed) ||
+                preview.data?.allowed === false
+              }
               onClick={() => chosen && send.mutate(chosen)}
             >
               {send.isPending ? t("Sending…") : t("Send")}
@@ -633,6 +780,17 @@ export function DeviceControl({
         confirmLabel={t("Flush")}
         pending={flush.isPending}
         onConfirm={() => flush.mutate()}
+      />
+      <ConfirmDialog
+        open={opening}
+        onOpenChange={setOpening}
+        title={t("Open setting and command downlinks to everyone?")}
+        description={t(
+          "Everyone who may control a device can then change its settings over the air, on every device of this server. Do this only after the tests on real devices are done.",
+        )}
+        confirmLabel={t("Open to everyone")}
+        pending={setMode.isPending}
+        onConfirm={() => setMode.mutate("everyone")}
       />
       <CommandDetailDialog
         commandId={selected}

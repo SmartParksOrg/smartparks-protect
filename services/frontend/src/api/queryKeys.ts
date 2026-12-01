@@ -154,6 +154,9 @@ export const queryKeys = {
   downlinkQueue: (deviceId: string) =>
     ["devices", deviceId, "downlink-queue"] as const,
   deviceRoutes: (deviceId: string) => ["devices", deviceId, "routes"] as const,
+  commandPreview: (deviceId: string, body: unknown) =>
+    ["devices", deviceId, "command-preview", body] as const,
+  downlinkGate: ["admin", "downlink-gate"] as const,
   logFiles: (deviceId: string) => ["devices", deviceId, "log-files"] as const,
   projectLogFiles: (projectId: string, deviceId: string | null = null) =>
     ["projects", projectId, "log-files", deviceId] as const,

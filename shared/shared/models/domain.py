@@ -222,6 +222,12 @@ class Device(UuidPrimaryKeyMixin, TimestampMixin, Base):
     serial_number: Mapped[str | None] = mapped_column(String(128), unique=True)
     status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="inventory")
     firmware_version: Mapped[str | None] = mapped_column(String(64))
+    downlink_test: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        server_default=text("false"),
+        comment="A server admin marked the device for testing setting and command downlinks",
+    )
     static_geom: Mapped[Any | None] = mapped_column(
         Geometry(geometry_type="POINT", srid=4326, spatial_index=True),
         comment="Where this device is, set by a person, for hardware that does not move and "

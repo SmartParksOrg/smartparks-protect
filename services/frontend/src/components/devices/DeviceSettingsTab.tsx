@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { Bluetooth, Check, Pencil, RefreshCw } from "lucide-react";
 import { useMemo, useState } from "react";
+import { toast } from "sonner";
 
 import { api } from "@/api/client";
 import { queryKeys } from "@/api/queryKeys";
@@ -10,8 +11,13 @@ import type {
   CommandItem,
   DeviceSetting,
   DeviceSettings,
+  RouteOption,
 } from "@/api/types";
 import { Callout } from "@/components/common/Callout";
+import {
+  DownlinkPreview,
+  ProfileText,
+} from "@/components/control/DownlinkPreview";
 import { Field } from "@/components/common/FormField";
 import { SettingsFilesCard } from "@/components/devices/SettingsFilesCard";
 import { SettingsPanels } from "@/components/devices/SettingsPanels";
@@ -26,6 +32,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { useCommandPreview } from "@/hooks/useCommandPreview";
 import { useMutationToast } from "@/hooks/useMutationToast";
 import { useWebBle } from "@/hooks/useWebBle";
 import { formatAgo } from "@/lib/format";
@@ -239,88 +246,101 @@ export function DeviceSettingsTab({
               {t("Show unknown settings")}
             </label>
           </div>
-      {groups.map((group) => (
-        <div key={group} className="rounded-md border">
-          <div className="border-b bg-muted/40 px-3 py-1.5 text-sm font-medium">
-            {group}
-          </div>
-          <div className="text-sm">
-            {rows
-              .filter((r) => (r.group ?? t("Other")) === group)
-              .map((row) => {
-                const known = row.value !== null && row.value !== undefined;
-                return (
-                  <div
-                    key={row.key}
-                    className={`grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 border-t px-3 py-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.6fr)_auto] sm:items-start ${known ? "" : "text-muted-foreground"}`}
-                  >
-                    <div className="min-w-0 sm:col-start-1 sm:row-start-1">
-                      {named && <div>{displayName(row.key)}</div>}
-                      <div className="font-mono text-xs break-all">
-                        {row.key}
-                      </div>
-                      {row.description && (
-                        <div className="text-xs text-muted-foreground">
-                          {row.description}
-                        </div>
-                      )}
-                    </div>
-                    <div className="col-start-2 row-start-1 sm:col-start-4">
-                      {(canControl || canRecord) && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => setEditing(row)}
-                          aria-label={t("Change {{setting}}", {
-                            setting: row.key,
-                          })}
-                        >
-                          <Pencil className="size-4" />
-                        </Button>
-                      )}
-                    </div>
-                    <div className="col-span-2 tabular-nums sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:pt-1">
-                      {known ? (
-                        <span className={row.status === "sent" ? "italic" : ""}>
-                          {showValue(row, row.value)}
-                        </span>
-                      ) : (
-                        <span className="text-xs">{t("unknown")}</span>
-                      )}
-                    </div>
-                    <div className="col-span-2 text-xs text-muted-foreground sm:col-span-1 sm:col-start-3 sm:row-start-1 sm:pt-1">
-                      {known ? (
-                        <>
-                          {t(
-                            SOURCE_LABELS[row.source ?? ""] ?? row.source ?? "",
+          {groups.map((group) => (
+            <div key={group} className="rounded-md border">
+              <div className="border-b bg-muted/40 px-3 py-1.5 text-sm font-medium">
+                {group}
+              </div>
+              <div className="text-sm">
+                {rows
+                  .filter((r) => (r.group ?? t("Other")) === group)
+                  .map((row) => {
+                    const known = row.value !== null && row.value !== undefined;
+                    return (
+                      <div
+                        key={row.key}
+                        className={`grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 border-t px-3 py-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.6fr)_auto] sm:items-start ${known ? "" : "text-muted-foreground"}`}
+                      >
+                        <div className="min-w-0 sm:col-start-1 sm:row-start-1">
+                          {named && <div>{displayName(row.key)}</div>}
+                          <div className="font-mono text-xs break-all">
+                            {row.key}
+                          </div>
+                          {row.description && (
+                            <div className="text-xs text-muted-foreground">
+                              {row.description}
+                            </div>
                           )}
-                          {row.status === "sent" &&
-                            ` · ${t("not yet confirmed")}`}
-                          {row.observed_at &&
-                            ` · ${formatAgo(row.observed_at)}`}
-                        </>
-                      ) : (
-                        <>
-                          {t("default {{value}}", {
-                            value: showValue(row, row.default) || "–",
-                          })}
-                          {row.since_firmware &&
-                            ` · ${t("since firmware {{v}}", { v: row.since_firmware })}`}
-                        </>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-          </div>
-        </div>
-      ))}
+                        </div>
+                        <div className="col-start-2 row-start-1 sm:col-start-4">
+                          {(canControl || canRecord) && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setEditing(row)}
+                              aria-label={t("Change {{setting}}", {
+                                setting: row.key,
+                              })}
+                            >
+                              <Pencil className="size-4" />
+                            </Button>
+                          )}
+                        </div>
+                        <div className="col-span-2 tabular-nums sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:pt-1">
+                          {known ? (
+                            <span
+                              className={row.status === "sent" ? "italic" : ""}
+                            >
+                              {showValue(row, row.value)}
+                            </span>
+                          ) : (
+                            <span className="text-xs">{t("unknown")}</span>
+                          )}
+                        </div>
+                        <div className="col-span-2 text-xs text-muted-foreground sm:col-span-1 sm:col-start-3 sm:row-start-1 sm:pt-1">
+                          {known ? (
+                            <>
+                              {t(
+                                SOURCE_LABELS[row.source ?? ""] ??
+                                  row.source ??
+                                  "",
+                              )}
+                              {row.status === "sent" &&
+                                ` · ${t("not yet confirmed")}`}
+                              {row.observed_at &&
+                                ` · ${formatAgo(row.observed_at)}`}
+                            </>
+                          ) : (
+                            <>
+                              {t("default {{value}}", {
+                                value: showValue(row, row.default) || "–",
+                              })}
+                              {row.since_firmware &&
+                                ` · ${t("since firmware {{v}}", { v: row.since_firmware })}`}
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+              </div>
+            </div>
+          ))}
         </details>
       )}
       <SettingDialog
+        // a new setting starts with an empty value, the read-back as the route asks, no name
+        key={editing?.key ?? "none"}
         deviceId={deviceId}
         setting={editing}
         canSend={canControl && available.has("SET_SETTING")}
+        sendReason={
+          canControl
+            ? ((actions.data ?? []).find(
+                (a) => a.key === "SET_SETTING" && !a.available,
+              )?.reason ?? null)
+            : null
+        }
         canRequest={canControl && available.has("REQUEST_SETTING")}
         canRecord={canRecord}
         onClose={() => setEditing(null)}
@@ -334,6 +354,7 @@ function SettingDialog({
   deviceId,
   setting,
   canSend,
+  sendReason,
   canRequest,
   canRecord,
   onClose,
@@ -341,6 +362,8 @@ function SettingDialog({
   deviceId: string;
   setting: DeviceSetting | null;
   canSend: boolean;
+  /** Why this person cannot send a setting to this device now, in the server's words. */
+  sendReason: string | null;
   canRequest: boolean;
   canRecord: boolean;
   onClose: () => void;
@@ -348,6 +371,17 @@ function SettingDialog({
   const { t } = useTranslation();
   const [text, setText] = useState("");
   const [on, setOn] = useState(false);
+  const [typedName, setTypedName] = useState("");
+  // unset follows the route: asked back over LoRaWAN, not over the satellite, where the
+  // answer costs a second message (decision D445)
+  const [readBackChoice, setReadBack] = useState<boolean | null>(null);
+  const routes = useQuery({
+    queryKey: queryKeys.deviceRoutes(deviceId),
+    queryFn: () => api.get<RouteOption[]>(`/api/v1/devices/${deviceId}/routes`),
+    enabled: canSend && setting !== null,
+  });
+  const route = (routes.data ?? []).find((r) => r.default);
+  const readBack = readBackChoice ?? route?.channel !== "iridium";
   const value =
     setting?.type === "bool"
       ? on
@@ -366,17 +400,48 @@ function SettingDialog({
       api.post<CommandItem>(`/api/v1/devices/${deviceId}/commands`, {
         body: {
           action_key: "SET_SETTING",
-          parameters: { setting: setting?.key, value },
+          parameters: { setting: setting?.key, value, read_back: readBack },
           confirmed: true,
+          typed_name: typedName || null,
         },
       }),
-    success: t("Sent; the value shows as sent until the device confirms it"),
     invalidate: [
       queryKeys.deviceSettings(deviceId),
       queryKeys.deviceCommands(deviceId),
     ],
-    onSuccess: onClose,
+    onSuccess: (command) => {
+      // a command the gate or the network refused comes back as failed, with the reason
+      if (command.status === "failed")
+        toast.error(
+          t("Not sent: {{reason}}.", {
+            reason: (command.error_message ?? command.status).replace(
+              /\.$/,
+              "",
+            ),
+          }),
+        );
+      else {
+        toast.success(
+          readBack
+            ? t(
+                "Sent; the device is asked for the setting afterwards, and it shows as sent until it answers",
+              )
+            : t("Sent; the value shows as sent until the device reports it"),
+        );
+        onClose();
+      }
+    },
   });
+  const preview = useCommandPreview(
+    deviceId,
+    canSend && valid && setting
+      ? {
+          action_key: "SET_SETTING",
+          parameters: { setting: setting.key, value, read_back: readBack },
+          typed_name: typedName || null,
+        }
+      : null,
+  );
   const ask = useMutationToast({
     mutationFn: () =>
       api.post<CommandItem>(`/api/v1/devices/${deviceId}/commands`, {
@@ -402,7 +467,7 @@ function SettingDialog({
   });
   return (
     <Dialog open={setting !== null} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
+      <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="font-mono">{setting?.key}</DialogTitle>
           <DialogDescription>
@@ -459,9 +524,44 @@ function SettingDialog({
                 />
               </Field>
             )}
+            {canSend && (
+              <>
+                <label className="flex items-start gap-2">
+                  <Switch checked={readBack} onCheckedChange={setReadBack} />
+                  <span>
+                    {t("Ask the device for the setting afterwards")}
+                    <span className="block text-xs text-muted-foreground">
+                      {t(
+                        "The change then ends as confirmed by the device. It costs one more message each way.",
+                      )}
+                    </span>
+                  </span>
+                </label>
+                {route && (
+                  <div>
+                    <div className="text-xs font-medium">
+                      {t("Sent over {{route}}", { route: route.name })}
+                    </div>
+                    <ProfileText profile={route.profile} />
+                  </div>
+                )}
+                {valid && (
+                  <DownlinkPreview
+                    preview={preview.data}
+                    typedName={typedName}
+                    onTypedName={setTypedName}
+                  />
+                )}
+              </>
+            )}
+            {!canSend && sendReason && (
+              <Callout kind="info">
+                {t("Cannot be sent: {{reason}}.", { reason: sendReason })}
+              </Callout>
+            )}
           </div>
         )}
-        <DialogFooter>
+        <DialogFooter className="sm:flex-wrap">
           <Button variant="outline" onClick={onClose}>
             {t("Cancel")}
           </Button>
@@ -488,7 +588,9 @@ function SettingDialog({
           )}
           {canSend && (
             <Button
-              disabled={!valid || send.isPending}
+              disabled={
+                !valid || send.isPending || preview.data?.allowed === false
+              }
               onClick={() => send.mutate()}
             >
               {t("Send to the device")}

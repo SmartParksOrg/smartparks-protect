@@ -952,6 +952,17 @@ class OpenCollarDriver:
         newest for an unknown version (decision D346)."""
         return dict(catalog_for(firmware))
 
+    @staticmethod
+    def wire_release(firmware: str | None) -> str | None:
+        """The firmware release whose table a downlink for this firmware is encoded from, or
+        None when Protect has none and so writes nothing (decision D446)."""
+        from shared.device_drivers.opencollar import wire
+
+        try:
+            return wire.table_for(firmware).release
+        except wire.WireError:
+            return None
+
     # Framing
 
     def _decode_flash_log(

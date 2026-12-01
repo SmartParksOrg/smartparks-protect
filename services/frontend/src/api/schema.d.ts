@@ -4346,6 +4346,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/devices/{device_id}/commands/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Command
+         * @description What the command would be and whether it may be sent, without sending or storing
+         *     anything: the bytes from the table of the device's own firmware release, the risk, the
+         *     gate's answer and the route it would take.
+         */
+        post: operations["preview_command_api_v1_devices__device_id__commands_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/downlink-gate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Downlink Gate
+         * @description Whether setting and command downlinks are off, on test devices only, or open.
+         */
+        get: operations["read_downlink_gate_api_v1_admin_downlink_gate_get"];
+        /** Update Downlink Gate */
+        put: operations["update_downlink_gate_api_v1_admin_downlink_gate_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/commands/{command_id}/browser-result": {
         parameters: {
             query?: never;
@@ -6205,6 +6248,25 @@ export interface components {
              * @default true
              */
             permitted: boolean;
+            /**
+             * Gated
+             * @default false
+             */
+            gated: boolean;
+            /**
+             * Curated
+             * @default false
+             */
+            curated: boolean;
+            /**
+             * Expert
+             * @default false
+             */
+            expert: boolean;
+            /** Risk */
+            risk?: string | null;
+            /** Risk Why */
+            risk_why?: string | null;
         };
         /** ActionDeliveryRead */
         ActionDeliveryRead: {
@@ -6333,6 +6395,8 @@ export interface components {
             result: {
                 [key: string]: unknown;
             };
+            /** Follows Command Id */
+            follows_command_id?: string | null;
             /** Error Code */
             error_code: string | null;
             /** Error Message */
@@ -7713,6 +7777,11 @@ export interface components {
              * @description Deliver through this data source (decision D79); default the most recently seen route that needs no connected client
              */
             route_data_source_id?: string | null;
+            /**
+             * Typed Name
+             * @description The device's name, typed by the person, for a command that can cut the device off or erase it (decision D448)
+             */
+            typed_name?: string | null;
         };
         /** CommandDetail */
         CommandDetail: {
@@ -7742,6 +7811,56 @@ export interface components {
             detail: {
                 [key: string]: unknown;
             };
+        };
+        /**
+         * CommandPreview
+         * @description What a command would be, without sending it (decisions D443 to D449): the bytes, so a
+         *     person can hold them against the settings app's composer, the risk, and whether the gate
+         *     lets it through.
+         */
+        CommandPreview: {
+            /** Action Key */
+            action_key: string;
+            /** F Port */
+            f_port?: number | null;
+            /** Payload Hex */
+            payload_hex?: string | null;
+            /**
+             * Frame Hex
+             * @description As Iridium and Bluetooth carry it: the port byte in front
+             */
+            frame_hex?: string | null;
+            /** Firmware Version */
+            firmware_version?: string | null;
+            /**
+             * Table Release
+             * @description The firmware release whose table gave the bytes
+             */
+            table_release?: string | null;
+            /** Risk */
+            risk?: string | null;
+            /** Risk Why */
+            risk_why?: string | null;
+            /** Allowed */
+            allowed: boolean;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Typed Name
+             * @description The device's name has to be typed to send this
+             * @default false
+             */
+            typed_name: boolean;
+            /** Route */
+            route?: string | null;
+            /** Route Name */
+            route_name?: string | null;
+            /**
+             * Waiting
+             * @description Downlinks the network holds for the device
+             * @default 0
+             */
+            waiting: number;
         };
         /** CommandRead */
         CommandRead: {
@@ -7793,6 +7912,8 @@ export interface components {
             result: {
                 [key: string]: unknown;
             };
+            /** Follows Command Id */
+            follows_command_id?: string | null;
             /** Error Code */
             error_code: string | null;
             /** Error Message */
@@ -8178,6 +8299,11 @@ export interface components {
             status: string;
             /** Firmware Version */
             firmware_version: string | null;
+            /**
+             * Downlink Test
+             * @default false
+             */
+            downlink_test: boolean;
             /**
              * Ble Mac
              * @description The device's Bluetooth address (decision D252); a neighbour's scan reports its last three octets
@@ -9233,6 +9359,11 @@ export interface components {
             /** Firmware Version */
             firmware_version: string | null;
             /**
+             * Downlink Test
+             * @default false
+             */
+            downlink_test: boolean;
+            /**
              * Ble Mac
              * @description The device's Bluetooth address (decision D252); a neighbour's scan reports its last three octets
              */
@@ -9616,6 +9747,11 @@ export interface components {
             } | null;
             /** Notes */
             notes?: string | null;
+            /**
+             * Downlink Test
+             * @description Mark the device for testing setting and command downlinks; a server admin's switch (decision D447)
+             */
+            downlink_test?: boolean | null;
             location_source?: components["schemas"]["LocationSource"] | null;
             /**
              * Location Fallback Hours
@@ -9653,6 +9789,11 @@ export interface components {
             status: string;
             /** Firmware Version */
             firmware_version: string | null;
+            /**
+             * Downlink Test
+             * @default false
+             */
+            downlink_test: boolean;
             /**
              * Ble Mac
              * @description The device's Bluetooth address (decision D252); a neighbour's scan reports its last three octets
@@ -9773,6 +9914,18 @@ export interface components {
             failed: number;
             /** Applications */
             applications: components["schemas"]["ApplicationConnection"][];
+        };
+        /** DownlinkGateRead */
+        DownlinkGateRead: {
+            /** Mode */
+            mode: string;
+            /** Test Devices */
+            test_devices: number;
+        };
+        /** DownlinkGateUpdate */
+        DownlinkGateUpdate: {
+            /** Mode */
+            mode: string;
         };
         /** DriverCatalog */
         DriverCatalog: {
@@ -15117,6 +15270,13 @@ export interface components {
             requires_client: boolean;
             /** Default */
             default: boolean;
+            /**
+             * Profile
+             * @description What the network reports about a downlink and can do with a waiting one
+             */
+            profile?: {
+                [key: string]: unknown;
+            };
         };
         /** RuleCreate */
         RuleCreate: {
@@ -25964,6 +26124,94 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CommandRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_command_api_v1_devices__device_id__commands_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommandCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_downlink_gate_api_v1_admin_downlink_gate_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownlinkGateRead"];
+                };
+            };
+        };
+    };
+    update_downlink_gate_api_v1_admin_downlink_gate_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DownlinkGateUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownlinkGateRead"];
                 };
             };
             /** @description Validation Error */

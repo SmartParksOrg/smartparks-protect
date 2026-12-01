@@ -528,6 +528,11 @@ async def update_device(
     session: AsyncSession = Depends(get_session),
 ) -> Device:
     device = await _manageable_device(session, user, device_id)
+    if body.downlink_test is not None and not user.is_superuser:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Only a server admin marks a device as a downlink test device.",
+        )
     if body.device_type_id is not None:
         await get_or_404(session, DeviceType, body.device_type_id, "Device type")
     if body.name is not None and body.name.strip().lower() != device.name.lower():

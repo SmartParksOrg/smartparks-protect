@@ -158,7 +158,12 @@ def test_the_driver_sets_any_setting_and_requests_them_all():
         SettingParameters(setting="status_send_interval", value=1800), older
     )
     assert encoded.f_port == 3 and encoded.payload.hex() == "03040807 0000".replace(" ", "")
-    assert encoded.metadata == {"setting": "status_send_interval", "setting_id": 3, "value": 1800}
+    assert encoded.metadata == {
+        "setting": "status_send_interval",
+        "setting_id": 3,
+        "value": 1800,
+        "value_hex": "08070000",
+    }
     with pytest.raises(ValueError):
         CONTROL_ACTIONS["SET_SETTING"].encode(SettingParameters(setting="no_such", value=1), older)
     request = CONTROL_ACTIONS["REQUEST_SETTINGS"].encode(SettingParameters.model_construct(), older)
@@ -175,8 +180,9 @@ def test_the_driver_sets_any_setting_and_requests_them_all():
 
 
 def test_the_driver_addresses_a_firmware_8_setting_by_family_and_id():
-    """Decision D346: the same actions on a device that reported firmware 8 (or none, which
-    is read as the newest) write the family byte in front of the id."""
+    """Decision D346: the same actions on a device that reported firmware 8 write the family
+    byte in front of the id. A device that reported no firmware gets no write at all (decision
+    D446): a guessed table is how the wrong setting gets written."""
     newer = EncodeContext(firmware_version="8.1")
     encoded = CONTROL_ACTIONS["SET_SETTING"].encode(
         SettingParameters(setting="status_send_interval", value=1800), newer
@@ -188,9 +194,16 @@ def test_the_driver_addresses_a_firmware_8_setting_by_family_and_id():
     )
     assert one.payload.hex() == "a8020510" and one.metadata["setting_id"] == 0x0510
     legacy = CONTROL_ACTIONS["SET_GNSS_INTERVAL"]
-    gnss = legacy.encode(legacy.parameters(interval_seconds=600), EncodeContext())
+    gnss = legacy.encode(legacy.parameters(interval_seconds=600), newer)
     assert gnss.payload.hex() == "0600 04 58020000".replace(" ", "")
-    assert gnss.metadata == {"setting": "ublox_send_interval", "setting_id": 0x0600, "value": 600}
+    assert gnss.metadata == {
+        "setting": "ublox_send_interval",
+        "setting_id": 0x0600,
+        "value": 600,
+        "value_hex": "58020000",
+    }
+    with pytest.raises(ValueError, match="has not reported its firmware"):
+        legacy.encode(legacy.parameters(interval_seconds=600), EncodeContext())
     new_only = CONTROL_ACTIONS["SET_SETTING"].encode(
         SettingParameters(setting="lp0_statistics_interval", value=3600), newer
     )

@@ -39,6 +39,7 @@ import httpx
 from shared.connectivity.base import (
     AdapterCapabilities,
     DataSourceContext,
+    DeliveryProfile,
     EventConnector,
     GatewayReceptionData,
     InboundMessage,
@@ -488,6 +489,11 @@ class KpnThingParkAdapter:
     label: ClassVar[str] = "KPN LoRa (ThingPark)"
     push: ClassVar[bool] = True
     acquisition_channel: ClassVar[AcquisitionChannel] = AcquisitionChannel.LORAWAN
+    # the source's own setting `flush_downlinks` clears the queue with every new downlink
+    #: What this network tells about a downlink and can do with a waiting one (D444).
+    delivery: ClassVar[DeliveryProfile] = DeliveryProfile(
+        "next_uplink", False, "with_next", ("transmitted",)
+    )
     default_capabilities: ClassVar[AdapterCapabilities] = AdapterCapabilities(
         uplink=True,
         downlink=True,

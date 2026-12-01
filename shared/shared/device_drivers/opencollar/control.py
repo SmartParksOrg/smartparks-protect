@@ -4,7 +4,9 @@
 D346). Responses arrive on the message's natural port, which is how the interpreters recognise
 them."""
 
-import struct
+import json
+from functools import cache
+from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -17,8 +19,17 @@ from shared.control.actions import (
     EncodedCommand,
     NoParameters,
     ResponseContext,
+    Risk,
+    RiskLevel,
 )
+from shared.device_drivers.opencollar import wire
 from shared.permissions import Permission
+
+RISK_PATH = Path(__file__).with_name("risk.json")
+#: What a name without a row in the risk table counts as (decision D443).
+UNCLASSIFIED = Risk(
+    RiskLevel.CUT_OFF, "Nobody has classified this yet, so it counts as able to cut the device off."
+)
 
 PORT_SETTINGS = 3
 PORT_COMMANDS = 32
@@ -82,28 +93,75 @@ class SettingNameParameters(BaseModel):
     setting: str = Field(min_length=1, max_length=64, description="The setting's catalogue name")
 
 
-def _encode_request_setting(params: BaseModel, context: EncodeContext) -> EncodedCommand:
-    assert isinstance(params, SettingNameParameters)
-    item = _catalog_item(params.setting, context.firmware_version)
-    return EncodedCommand(
-        payload=command(CMD_SEND_SINGLE_SETTING, address(item)),
-        f_port=PORT_COMMANDS,
-        metadata={"requested_setting": params.setting, "setting_id": int(item["id"])},
-    )
-
-
 class SettingParameters(BaseModel):
-    """One catalogue setting by name and its new value, checked against the type and range."""
+    """One setting by name and its new value, checked against the type, length and range the
+    device's own firmware release gives it."""
 
     model_config = ConfigDict(extra="forbid")
 
     setting: str = Field(min_length=1, max_length=64, description="The setting's catalogue name")
     value: Any = Field(description="The new value: a number, a boolean, a string or hex bytes")
+    read_back: bool = Field(
+        default=True,
+        description=(
+            "Ask the device for the setting afterwards and compare, so the change ends as "
+            "confirmed by the device. Costs one more message each way."
+        ),
+    )
+
+
+class ValueNameParameters(BaseModel):
+    """One runtime value by name (`cmd_send_single_val`)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    value: str = Field(min_length=1, max_length=64, description="The value's catalogue name")
+
+
+class ExpertCommandParameters(BaseModel):
+    """Any command of the device's firmware by name, with its argument as hex."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    command: str = Field(
+        min_length=1, max_length=64, pattern=r"^cmd_[a-z0-9_]+$", description="The command's name"
+    )
+    argument_hex: str = Field(
+        default="",
+        max_length=510,
+        pattern=r"^([0-9A-Fa-f]{2})*$",
+        description="The argument as hex bytes; empty for a command without one",
+    )
+
+
+@cache
+def _risk_table() -> dict[str, Any]:
+    table: dict[str, Any] = json.loads(RISK_PATH.read_text())
+    return table
+
+
+def setting_risk(name: str, value: Any = None) -> Risk:
+    """The risk of writing a setting over the air; a value of 0 can have its own class."""
+    row = _risk_table()["settings"].get(name)
+    if row is None:
+        return UNCLASSIFIED
+    zero = row.get("zero")
+    if zero is not None and str(value).strip() in ("0", "False", "false"):
+        return Risk(RiskLevel(zero["risk"]), str(zero["why"]))
+    return Risk(RiskLevel(row["risk"]), str(row["why"]))
+
+
+def command_risk(name: str) -> Risk:
+    row = _risk_table()["commands"].get(name)
+    if row is None:
+        return UNCLASSIFIED
+    return Risk(RiskLevel(row["risk"]), str(row["why"]))
 
 
 def _catalog_item(name: str, firmware: str | None) -> dict[str, Any]:
-    """The catalogue entry of a setting for the firmware the device reported (the family
-    format from 7.4, the plain ids before it; unknown is the newest)."""
+    """The catalogue entry of a setting for the generation of the firmware (the family format
+    from 7.4, the plain ids before it; unknown is the newest). Good enough to ask for a value;
+    a write goes through the release's own table (`wire`)."""
     from shared.domain.reporting import driver_catalog
 
     for item in driver_catalog("opencollar", firmware):
@@ -112,17 +170,96 @@ def _catalog_item(name: str, firmware: str | None) -> dict[str, Any]:
     raise ValueError(f"no setting {name!r} in the OpenCollar catalogue")
 
 
+def _encode_request_setting(params: BaseModel, context: EncodeContext) -> EncodedCommand:
+    """From the release's table when there is one; otherwise from the generation's catalogue,
+    since asking for the wrong setting changes nothing on the device."""
+    assert isinstance(params, SettingNameParameters)
+    try:
+        item, record = wire.read_setting_record(
+            wire.table_for(context.firmware_version), params.setting
+        )
+    except wire.WireError:
+        entry = _catalog_item(params.setting, context.firmware_version)
+        return EncodedCommand(
+            payload=command(CMD_SEND_SINGLE_SETTING, address(entry)),
+            f_port=PORT_COMMANDS,
+            metadata={"requested_setting": params.setting, "setting_id": int(entry["id"])},
+        )
+    return EncodedCommand(
+        payload=record,
+        f_port=PORT_COMMANDS,
+        metadata={"requested_setting": params.setting, "setting_id": item.catalog_id},
+    )
+
+
+def _write(name: str, value: Any, context: EncodeContext) -> EncodedCommand:
+    item, record, raw = wire.setting_record(wire.table_for(context.firmware_version), name, value)
+    return EncodedCommand(
+        payload=record,
+        f_port=PORT_SETTINGS,
+        metadata={
+            "setting": name,
+            "setting_id": item.catalog_id,
+            "value": value,
+            "value_hex": raw.hex(),
+        },
+    )
+
+
 def _encode_setting(params: BaseModel, context: EncodeContext) -> EncodedCommand:
     assert isinstance(params, SettingParameters)
-    from shared.domain.reporting_rules import encode_setting_value
+    return _write(params.setting, params.value, context)
 
-    item = _catalog_item(params.setting, context.firmware_version)
-    value = encode_setting_value(item, params.value)
+
+def _setting_risk(params: BaseModel) -> Risk:
+    assert isinstance(params, SettingParameters)
+    return setting_risk(params.setting, params.value)
+
+
+def _read_back(params: BaseModel) -> tuple[str, dict[str, Any]] | None:
+    assert isinstance(params, SettingParameters)
+    if not params.read_back:
+        return None
+    return "REQUEST_SETTING", {"setting": params.setting}
+
+
+def _named(name: str) -> Any:
+    """An encoder for one command of the release's table, without an argument."""
+
+    def encode(_: BaseModel, context: EncodeContext) -> EncodedCommand:
+        table = wire.table_for(context.firmware_version)
+        return EncodedCommand(
+            payload=wire.command_record(table, name),
+            f_port=PORT_COMMANDS,
+            metadata={"command": name},
+        )
+
+    return encode
+
+
+def _encode_request_value(params: BaseModel, context: EncodeContext) -> EncodedCommand:
+    assert isinstance(params, ValueNameParameters)
+    table = wire.table_for(context.firmware_version)
     return EncodedCommand(
-        payload=setting(item, value),
-        f_port=PORT_SETTINGS,
-        metadata={"setting": params.setting, "setting_id": int(item["id"]), "value": params.value},
+        payload=wire.read_value_record(table, params.value),
+        f_port=PORT_COMMANDS,
+        metadata={"requested_value": params.value},
     )
+
+
+def _encode_expert(params: BaseModel, context: EncodeContext) -> EncodedCommand:
+    assert isinstance(params, ExpertCommandParameters)
+    table = wire.table_for(context.firmware_version)
+    return EncodedCommand(
+        payload=wire.command_record(table, params.command, bytes.fromhex(params.argument_hex)),
+        f_port=PORT_COMMANDS,
+        metadata={"command": params.command},
+    )
+
+
+def _expert_risk(params: BaseModel) -> Risk:
+    assert isinstance(params, ExpertCommandParameters)
+    return command_risk(params.command)
 
 
 def _encode_request_settings(_: BaseModel, __: EncodeContext) -> EncodedCommand:
@@ -135,17 +272,7 @@ def _encode_request_mac(_: BaseModel, __: EncodeContext) -> EncodedCommand:
 
 def _encode_gnss_interval(params: BaseModel, context: EncodeContext) -> EncodedCommand:
     assert isinstance(params, GnssIntervalParameters)
-    item = _catalog_item("ublox_send_interval", context.firmware_version)
-    value = struct.pack("<I", params.interval_seconds)
-    return EncodedCommand(
-        payload=setting(item, value),
-        f_port=PORT_SETTINGS,
-        metadata={
-            "setting": "ublox_send_interval",
-            "setting_id": int(item["id"]),
-            "value": params.interval_seconds,
-        },
-    )
+    return _write("ublox_send_interval", params.interval_seconds, context)
 
 
 def _status_records(context: ResponseContext) -> bool:
@@ -182,6 +309,123 @@ def _interpret_position(context: ResponseContext) -> CommandResult | None:
     return None
 
 
+def _tlv(context: ResponseContext, port: int) -> dict[str, str]:
+    """Every record of the settings (3) or values (30) frames in one uplink."""
+    found: dict[str, str] = {}
+    for state in context.records.states:
+        frame = state.state.get(f"port_{port}_tlv")
+        if isinstance(frame, dict):
+            found.update({str(k).upper(): str(v).lower() for k, v in frame.items()})
+    return found
+
+
+def _tlv_key(item: wire.WireSetting) -> str:
+    """The key the driver gives a settings record: two hex digits, or four with a family."""
+    if item.family is None:
+        return f"0X{item.wire_id:02X}"
+    return f"0X{item.catalog_id:04X}"
+
+
+def _setting_in(context: ResponseContext, name: str) -> tuple[wire.WireSetting, str] | None:
+    """The setting's record in this uplink, as the release's table names it."""
+    try:
+        item = wire.setting_of(wire.table_for(context.firmware_version), name)
+    except wire.WireError:
+        return None
+    raw = _tlv(context, PORT_SETTINGS).get(_tlv_key(item))
+    return None if raw is None else (item, raw)
+
+
+def _interpret_setting_write(context: ResponseContext) -> CommandResult | None:
+    """The device reports the setting after the write (decision D445): the same bytes confirm
+    it, other bytes fail it with both values. A string compares without its padding."""
+    found = _setting_in(context, str(context.parameters.get("setting")))
+    if found is None or not context.payload_hex:
+        return None
+    item, reported = found
+    sent = bytes.fromhex(context.payload_hex)[len(item.address) + 1 :].hex()
+    if item.kind == "string":
+        same = bytes.fromhex(reported).rstrip(b"\x00") == bytes.fromhex(sent).rstrip(b"\x00")
+    else:
+        same = reported == sent
+    if same:
+        return CommandResult(
+            confirmed=True, detail={"response": "the device reports the new value", "hex": sent}
+        )
+    return CommandResult(
+        confirmed=False,
+        detail={
+            "response": f"the device reports another value ({reported}) than was sent ({sent})",
+            "sent_hex": sent,
+            "reported_hex": reported,
+        },
+    )
+
+
+def _interpret_setting_read(context: ResponseContext) -> CommandResult | None:
+    found = _setting_in(context, str(context.parameters.get("setting")))
+    if found is None:
+        return None
+    return CommandResult(
+        confirmed=True, detail={"response": "settings uplink on port 3", "hex": found[1]}
+    )
+
+
+def _interpret_values(context: ResponseContext) -> CommandResult | None:
+    if _tlv(context, PORT_VALUES):
+        return CommandResult(confirmed=True, detail={"response": "values uplink on port 30"})
+    return None
+
+
+def _interpret_join(context: ResponseContext) -> CommandResult | None:
+    if context.event_type == "join":
+        return CommandResult(confirmed=True, detail={"response": "device rejoined"})
+    return None
+
+
+def _interpret_last_position(context: ResponseContext) -> CommandResult | None:
+    for position in context.records.positions:
+        if position.attributes.get("requested"):
+            return CommandResult(
+                confirmed=True,
+                detail={
+                    "response": "last position on port 31",
+                    "time": position.time.isoformat(),
+                },
+            )
+    return None
+
+
+def _measured(record_type: str, what: str) -> Any:
+    def interpret(context: ResponseContext) -> CommandResult | None:
+        if any(m.record_type == record_type for m in context.records.measurements):
+            return CommandResult(confirmed=True, detail={"response": what})
+        return None
+
+    return interpret
+
+
+def _interpret_confirmation(context: ResponseContext) -> CommandResult | None:
+    """The firmware's own answer to a command that returns no data: `F3 02 <cmd_id> <status>`
+    on port 31, matched by the command id the downlink carried."""
+    if not context.payload_hex:
+        return None
+    cmd_id = bytes.fromhex(context.payload_hex)[0]
+    for state in context.records.states:
+        last = state.state.get("last_command")
+        if isinstance(last, dict) and last.get("id") == cmd_id:
+            if last.get("executed"):
+                return CommandResult(
+                    confirmed=True, detail={"response": "the device executed the command"}
+                )
+            return CommandResult(
+                confirmed=False, detail={"response": "the device reports the command failed"}
+            )
+    return None
+
+
+PORT_VALUES = 30
+
 CONTROL_ACTIONS: dict[str, ControlAction] = {
     "REQUEST_STATUS": ControlAction(
         key="REQUEST_STATUS",
@@ -194,6 +438,7 @@ CONTROL_ACTIONS: dict[str, ControlAction] = {
         permission=Permission.DEVICES_CONTROL,
         confirmation=ConfirmationPolicy.NONE,
         interpret=_interpret_status,
+        curated=True,
     ),
     "REQUEST_POSITION": ControlAction(
         key="REQUEST_POSITION",
@@ -204,6 +449,7 @@ CONTROL_ACTIONS: dict[str, ControlAction] = {
         permission=Permission.DEVICES_CONTROL,
         confirmation=ConfirmationPolicy.NONE,
         interpret=_interpret_position,
+        curated=True,
     ),
     "SET_GNSS_INTERVAL": ControlAction(
         key="SET_GNSS_INTERVAL",
@@ -227,6 +473,8 @@ CONTROL_ACTIONS: dict[str, ControlAction] = {
         encode=_encode_request_setting,
         permission=Permission.DEVICES_CONTROL,
         confirmation=ConfirmationPolicy.NONE,
+        interpret=_interpret_setting_read,
+        curated=True,
     ),
     "REQUEST_BLE_ADDRESS": ControlAction(
         key="REQUEST_BLE_ADDRESS",
@@ -240,6 +488,7 @@ CONTROL_ACTIONS: dict[str, ControlAction] = {
         encode=_encode_request_mac,
         permission=Permission.DEVICES_CONTROL,
         confirmation=ConfirmationPolicy.NONE,
+        curated=True,
     ),
     "REQUEST_SETTINGS": ControlAction(
         key="REQUEST_SETTINGS",
@@ -258,13 +507,19 @@ CONTROL_ACTIONS: dict[str, ControlAction] = {
         key="SET_SETTING",
         label="Set a setting",
         description=(
-            "Change one setting of the device by its catalogue name; the value is checked "
-            "against the setting's type and range before it is sent."
+            "Change one setting of the device by its name. The value is checked against the "
+            "type and range of the device's own firmware release, and the device is asked for "
+            "the setting afterwards, so the change ends as confirmed by the device."
         ),
         parameters=SettingParameters,
         encode=_encode_setting,
         permission=Permission.DEVICES_CONTROL_HIGH_IMPACT,
         confirmation=ConfirmationPolicy.PRIVILEGED,
+        interpret=_interpret_setting_write,
+        gated=True,
+        risk_of=_setting_risk,
+        follow_up=_read_back,
+        automation=False,
     ),
     "RESET": ControlAction(
         key="RESET",
@@ -277,5 +532,131 @@ CONTROL_ACTIONS: dict[str, ControlAction] = {
         permission=Permission.DEVICES_CONTROL_HIGH_IMPACT,
         confirmation=ConfirmationPolicy.PRIVILEGED,
         interpret=_interpret_reset,
+        curated=True,
+    ),
+    "JOIN": ControlAction(
+        key="JOIN",
+        label="Join the network again",
+        description=(
+            "Make the device leave and join its LoRaWAN network again (cmd_join). It is not heard "
+            "until the join succeeds; a status message follows."
+        ),
+        parameters=NoParameters,
+        encode=_named("cmd_join"),
+        permission=Permission.DEVICES_CONTROL_HIGH_IMPACT,
+        confirmation=ConfirmationPolicy.PRIVILEGED,
+        interpret=_interpret_join,
+        gated=True,
+        risk=command_risk("cmd_join"),
+        curated=True,
+    ),
+    "REQUEST_LAST_POSITION": ControlAction(
+        key="REQUEST_LAST_POSITION",
+        label="Request the last position",
+        description=(
+            "Ask the device for the last fix it has (cmd_send_position), without switching the "
+            "GPS on."
+        ),
+        parameters=NoParameters,
+        encode=_named("cmd_send_position"),
+        permission=Permission.DEVICES_CONTROL,
+        confirmation=ConfirmationPolicy.NONE,
+        interpret=_interpret_last_position,
+        gated=True,
+        risk=command_risk("cmd_send_position"),
+        curated=True,
+    ),
+    "SEND_SATELLITE_BUFFER": ControlAction(
+        key="SEND_SATELLITE_BUFFER",
+        label="Send the satellite queue now",
+        description=(
+            "Make the device send the messages it holds for the satellite at once "
+            "(cmd_send_sat_buffer). Every message costs satellite credits."
+        ),
+        parameters=NoParameters,
+        encode=_named("cmd_send_sat_buffer"),
+        permission=Permission.DEVICES_CONTROL,
+        confirmation=ConfirmationPolicy.CONFIRM,
+        interpret=_interpret_confirmation,
+        gated=True,
+        risk=command_risk("cmd_send_sat_buffer"),
+        curated=True,
+    ),
+    "REQUEST_VALUES": ControlAction(
+        key="REQUEST_VALUES",
+        label="Request all values",
+        description=(
+            "Ask the device for its runtime values (cmd_send_all_val): the last fix, the reset "
+            "reason, temperatures and the accelerometer."
+        ),
+        parameters=NoParameters,
+        encode=_named("cmd_send_all_val"),
+        permission=Permission.DEVICES_CONTROL,
+        confirmation=ConfirmationPolicy.NONE,
+        interpret=_interpret_values,
+        gated=True,
+        risk=command_risk("cmd_send_all_val"),
+        curated=True,
+    ),
+    "REQUEST_FLASH_STATUS": ControlAction(
+        key="REQUEST_FLASH_STATUS",
+        label="Request the flash status",
+        description=("Ask the device how full its flash log is (cmd_get_flash_status)."),
+        parameters=NoParameters,
+        encode=_named("cmd_get_flash_status"),
+        permission=Permission.DEVICES_CONTROL,
+        confirmation=ConfirmationPolicy.NONE,
+        interpret=_measured("flash_status", "flash status on port 14"),
+        gated=True,
+        risk=command_risk("cmd_get_flash_status"),
+        curated=True,
+    ),
+    "REQUEST_TIMESTAMP": ControlAction(
+        key="REQUEST_TIMESTAMP",
+        label="Request the device's clock",
+        description=(
+            "Ask the device for its own time (cmd_send_timestamp), to see how far its clock is off."
+        ),
+        parameters=NoParameters,
+        encode=_named("cmd_send_timestamp"),
+        permission=Permission.DEVICES_CONTROL,
+        confirmation=ConfirmationPolicy.NONE,
+        interpret=_measured("clock", "timestamp on port 18"),
+        gated=True,
+        risk=command_risk("cmd_send_timestamp"),
+        curated=True,
+    ),
+    "REQUEST_VALUE": ControlAction(
+        key="REQUEST_VALUE",
+        label="Request one value",
+        description=(
+            "Ask the device for one runtime value by name (cmd_send_single_val): a few bytes "
+            "each way."
+        ),
+        parameters=ValueNameParameters,
+        encode=_encode_request_value,
+        permission=Permission.DEVICES_CONTROL,
+        confirmation=ConfirmationPolicy.NONE,
+        interpret=_interpret_values,
+        gated=True,
+        risk=command_risk("cmd_send_single_val"),
+        curated=True,
+    ),
+    "SEND_COMMAND": ControlAction(
+        key="SEND_COMMAND",
+        label="Send any command (expert)",
+        description=(
+            "Send any command of the device's firmware by name, with its argument as hex. For "
+            "server admins who know the firmware: nothing explains what the command does."
+        ),
+        parameters=ExpertCommandParameters,
+        encode=_encode_expert,
+        permission=Permission.DEVICES_CONTROL_HIGH_IMPACT,
+        confirmation=ConfirmationPolicy.PRIVILEGED,
+        interpret=_interpret_confirmation,
+        gated=True,
+        risk_of=_expert_risk,
+        automation=False,
+        expert=True,
     ),
 }

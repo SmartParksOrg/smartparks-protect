@@ -7,6 +7,7 @@ import base64
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,7 +15,12 @@ from protect_api.audit import record_audit
 from protect_api.auth.users import current_active_user
 from protect_api.bus import get_bus
 from protect_api.crud import get_or_404
-from protect_api.deps import ProjectContext, membership_access, require_permission
+from protect_api.deps import (
+    ProjectContext,
+    membership_access,
+    require_permission,
+    require_server_admin,
+)
 from protect_api.pagination import Page, PageResponse, page
 from protect_api.routers.devices import _visible_device
 from protect_api.schemas.control import (
@@ -23,13 +29,16 @@ from protect_api.schemas.control import (
     CommandCreate,
     CommandDetail,
     CommandExecutionRead,
+    CommandPreview,
     CommandRead,
+    DownlinkGateRead,
+    DownlinkGateUpdate,
     QueueItem,
     QueueState,
     RouteOptionRead,
 )
 from shared.bus import RedisStreamsBus
-from shared.control.actions import ConfirmationPolicy, actions_of
+from shared.control.actions import ConfirmationPolicy, EncodeContext, actions_of
 from shared.control.commands import (
     FINAL,
     Actor,
@@ -41,11 +50,20 @@ from shared.control.commands import (
     request_command,
     select_route,
 )
+from shared.control.gate import (
+    GATE_SETTING,
+    WAITING,
+    access_reason,
+    downlink_mode,
+    judge,
+    test_devices,
+    waiting_reason,
+)
 from shared.database import get_session
 from shared.domain.assignments import resolve_attribution
 from shared.enums import CommandStatus, ErrorCode
 from shared.ingest import builtin_source, ensure_channel_identity
-from shared.models import Command, CommandExecution, Device, User
+from shared.models import Command, CommandExecution, Device, ServerSetting, User
 from shared.permissions import Permission, permissions_for
 from shared.timeutil import utc_now
 from shared.trace import ApplicationError
@@ -79,14 +97,23 @@ async def list_actions(
     instead of hiding (architecture 17.3)."""
     device = await _visible_device(session, user, device_id)
     _, permissions = await _control_permissions(session, user, device)
+    mode = await downlink_mode(session)
     result = []
     for availability in await available_actions(session, device):
         described = availability.action.describe()
+        # the gate's answer for this person and device, before any parameter is known
+        gate = access_reason(
+            availability.action,
+            device=device,
+            mode=mode,
+            actor_kind="user",
+            server_admin=user.is_superuser,
+        )
         result.append(
             ActionAvailability(
                 **described,
-                available=availability.available,
-                reason=availability.reason,
+                available=availability.available and gate is None,
+                reason=availability.reason or gate,
                 permitted=availability.action.permission in permissions,
             )
         )
@@ -164,8 +191,9 @@ async def create_command(
             device=device,
             action_key=action.key,
             parameters=body.parameters,
-            actor=Actor(kind="user", user_id=user.id),
+            actor=Actor(kind="user", user_id=user.id, server_admin=user.is_superuser),
             route_source_id=body.route_data_source_id,
+            typed_name=body.typed_name,
         )
     except ApplicationError as error:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from None
@@ -188,6 +216,132 @@ async def create_command(
     topic, payload = command_message(command)
     await bus.publish(topic, payload)
     return command
+
+
+@router.post("/devices/{device_id}/commands/preview", response_model=CommandPreview)
+async def preview_command(
+    device_id: uuid.UUID,
+    body: CommandCreate,
+    user: User = Depends(current_active_user),
+    session: AsyncSession = Depends(get_session),
+) -> CommandPreview:
+    """What the command would be and whether it may be sent, without sending or storing
+    anything: the bytes from the table of the device's own firmware release, the risk, the
+    gate's answer and the route it would take."""
+    device = await _visible_device(session, user, device_id)
+    _, permissions = await _control_permissions(session, user, device)
+    _, driver = await driver_for(session, device)
+    action = actions_of(driver).get(body.action_key)
+    if action is None:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, f"No action {body.action_key} for this device"
+        )
+    if action.permission not in permissions:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, f"Permission {action.permission} required")
+    preview = CommandPreview(
+        action_key=action.key, allowed=False, firmware_version=device.firmware_version
+    )
+    try:
+        params = action.parameters.model_validate(body.parameters or {})
+    except ValidationError as error:
+        preview.reason = f"invalid parameters: {error.errors()[0]['msg']}"
+        return preview
+    risk = action.risk_for(params)
+    if risk is not None:
+        preview.risk, preview.risk_why = risk.level.value, risk.why
+    try:
+        encoded = action.encode(params, EncodeContext(firmware_version=device.firmware_version))
+    except ValueError as error:
+        preview.reason = str(error)
+        return preview
+    preview.f_port, preview.payload_hex = encoded.f_port, encoded.payload.hex()
+    preview.frame_hex = (bytes([encoded.f_port]) + encoded.payload).hex()
+    preview.table_release = _table_release(driver, device.firmware_version)
+    route, reason = await select_route(
+        session,
+        device,
+        action.required_capability,
+        preferred_source_id=body.route_data_source_id,
+    )
+    if route is None:
+        preview.reason = reason or "no route"
+        return preview
+    preview.route, preview.route_name = str(route.channel), route.source.name
+    preview.waiting = len(
+        (
+            await session.scalars(
+                select(Command.id).where(
+                    Command.device_id == device.id, Command.status.in_(WAITING)
+                )
+            )
+        ).all()
+    )
+    verdict = judge(
+        action,
+        params,
+        device=device,
+        mode=await downlink_mode(session),
+        actor_kind="user",
+        server_admin=user.is_superuser,
+        channel=route.channel,
+        typed_name=body.typed_name,
+    )
+    preview.typed_name = verdict.typed_name
+    preview.reason = verdict.reason or await waiting_reason(
+        session,
+        device,
+        action,
+        channel=route.channel,
+        payload=encoded.payload,
+        setting=encoded.metadata.get("setting"),
+    )
+    preview.allowed = preview.reason is None
+    return preview
+
+
+def _table_release(driver: object, firmware: str | None) -> str | None:
+    """The firmware release whose table a driver encodes from, when it has such tables."""
+    release = getattr(driver, "wire_release", None)
+    return release(firmware) if callable(release) else None
+
+
+@router.get("/admin/downlink-gate", response_model=DownlinkGateRead)
+async def read_downlink_gate(
+    _: User = Depends(require_server_admin),
+    session: AsyncSession = Depends(get_session),
+) -> DownlinkGateRead:
+    """Whether setting and command downlinks are off, on test devices only, or open."""
+    return DownlinkGateRead(
+        mode=await downlink_mode(session), test_devices=await test_devices(session)
+    )
+
+
+@router.put("/admin/downlink-gate", response_model=DownlinkGateRead)
+async def update_downlink_gate(
+    body: DownlinkGateUpdate,
+    user: User = Depends(require_server_admin),
+    session: AsyncSession = Depends(get_session),
+) -> DownlinkGateRead:
+    row = await session.get(ServerSetting, GATE_SETTING)
+    before = (row.value or {}).get("mode") if row else None
+    if row is None:
+        session.add(
+            ServerSetting(key=GATE_SETTING, value={"mode": body.mode}, updated_by_user_id=user.id)
+        )
+    else:
+        row.value = {"mode": body.mode}
+        row.updated_by_user_id = user.id
+        row.updated_at = utc_now()
+    await record_audit(
+        session,
+        user=user,
+        action="downlink_gate.updated",
+        object_type="server_setting",
+        object_id=GATE_SETTING,
+        details={"before": before, "after": body.mode},
+    )
+    await session.commit()
+    return DownlinkGateRead(mode=body.mode, test_devices=await test_devices(session))
 
 
 @router.post("/commands/{command_id}/browser-result", response_model=CommandRead)

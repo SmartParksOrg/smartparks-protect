@@ -52,11 +52,33 @@ class CommandResult:
 @dataclass(frozen=True, slots=True)
 class ResponseContext:
     """What an interpreter sees: the records decoded from one later source event, the event
-    type, and the parameters the command was created with."""
+    type, the parameters the command was created with, the bytes it was sent as and the
+    firmware the device reports."""
 
     event_type: str
     records: DecodedRecords
     parameters: dict[str, Any]
+    payload_hex: str | None = None
+    firmware_version: str | None = None
+
+
+class RiskLevel(StrEnum):
+    """What sending an action over the air can cost (decision D443)."""
+
+    SAFE = "safe"
+    CAUTION = "caution"  # costs battery, data or credits
+    CUT_OFF = "cut_off"  # can make the device unreachable
+    DESTRUCTIVE = "destructive"  # erases data or settings
+
+
+#: The classes nobody sends over the air without typing the device's name (decision D448).
+HIGH_RISK = frozenset({RiskLevel.CUT_OFF, RiskLevel.DESTRUCTIVE})
+
+
+@dataclass(frozen=True, slots=True)
+class Risk:
+    level: RiskLevel
+    why: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,6 +92,9 @@ class EncodeContext:
 
 Encoder = Callable[[BaseModel, EncodeContext], EncodedCommand]
 Interpreter = Callable[[ResponseContext], CommandResult | None]
+RiskOf = Callable[[BaseModel], Risk]
+#: The action and parameters of a command Protect sends by itself after this one.
+FollowUp = Callable[[BaseModel], tuple[str, dict[str, Any]] | None]
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,6 +110,22 @@ class ControlAction:
     interpret: Interpreter | None = None
     expiry_seconds: int = DEFAULT_EXPIRY_SECONDS
     schema_version: int = 1
+    #: Behind the downlink gate (decision D447): only on test devices until a server opens it.
+    gated: bool = False
+    #: The risk of the action, or of these parameters when it depends on them (decision D443).
+    risk: Risk | None = None
+    risk_of: RiskOf | None = None
+    #: A command Protect queues itself once this one is with the network (decision D445).
+    follow_up: FollowUp | None = None
+    #: Whether an automation may send it.
+    automation: bool = True
+    #: Shown in the short list of everyday commands rather than only to experts.
+    curated: bool = False
+    #: For server admins only, whatever the project role (decision D442).
+    expert: bool = False
+
+    def risk_for(self, params: BaseModel) -> Risk | None:
+        return self.risk_of(params) if self.risk_of is not None else self.risk
 
     def parameters_schema(self) -> dict[str, Any]:
         return self.parameters.model_json_schema()
@@ -99,6 +140,11 @@ class ControlAction:
             "confirmation": self.confirmation.value,
             "required_capability": self.required_capability,
             "confirms": self.interpret is not None,
+            "gated": self.gated,
+            "curated": self.curated,
+            "expert": self.expert,
+            "risk": self.risk.level.value if self.risk else None,
+            "risk_why": self.risk.why if self.risk else None,
             "schema_version": self.schema_version,
         }
 

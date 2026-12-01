@@ -41,6 +41,7 @@ import httpx
 from shared.connectivity.base import (
     AdapterCapabilities,
     DataSourceContext,
+    DeliveryProfile,
     EventConnector,
     InboundMessage,
 )
@@ -295,6 +296,10 @@ class Rock7Adapter:
         "the address with the format HTTP_POST (HTTP_JSON works as well; not the GeoJSON, "
         "ThingSpeak, email or SBD formats). There is no field for headers, which is why the "
         "token sits in the URL. The IMEI is the device identity."
+    )
+    #: What this network tells about a downlink and can do with a waiting one (D444).
+    delivery: ClassVar[DeliveryProfile] = DeliveryProfile(
+        "next_session", False, "no", (), paid=True
     )
     default_capabilities: ClassVar[AdapterCapabilities] = AdapterCapabilities(
         uplink=True, downlink=True

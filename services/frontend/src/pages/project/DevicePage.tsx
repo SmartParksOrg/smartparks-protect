@@ -810,6 +810,7 @@ export function DevicePage() {
                   deviceId={d.id}
                   projectId={projectId}
                   canFlush={can("devices:control")}
+                  downlinkTest={d.downlink_test}
                 />
               </div>
               <Card>

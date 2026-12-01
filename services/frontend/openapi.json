@@ -18290,6 +18290,136 @@
     }
    }
   },
+  "/api/v1/devices/{device_id}/commands/preview": {
+   "post": {
+    "tags": [
+     "control"
+    ],
+    "summary": "Preview Command",
+    "description": "What the command would be and whether it may be sent, without sending or storing\nanything: the bytes from the table of the device's own firmware release, the risk, the\ngate's answer and the route it would take.",
+    "operationId": "preview_command_api_v1_devices__device_id__commands_preview_post",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "device_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Device Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CommandCreate"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CommandPreview"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/admin/downlink-gate": {
+   "get": {
+    "tags": [
+     "control"
+    ],
+    "summary": "Read Downlink Gate",
+    "description": "Whether setting and command downlinks are off, on test devices only, or open.",
+    "operationId": "read_downlink_gate_api_v1_admin_downlink_gate_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DownlinkGateRead"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ]
+   },
+   "put": {
+    "tags": [
+     "control"
+    ],
+    "summary": "Update Downlink Gate",
+    "operationId": "update_downlink_gate_api_v1_admin_downlink_gate_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DownlinkGateUpdate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DownlinkGateRead"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ]
+   }
+  },
   "/api/v1/commands/{command_id}/browser-result": {
    "post": {
     "tags": [
@@ -25189,6 +25319,43 @@
       "type": "boolean",
       "title": "Permitted",
       "default": true
+     },
+     "gated": {
+      "type": "boolean",
+      "title": "Gated",
+      "default": false
+     },
+     "curated": {
+      "type": "boolean",
+      "title": "Curated",
+      "default": false
+     },
+     "expert": {
+      "type": "boolean",
+      "title": "Expert",
+      "default": false
+     },
+     "risk": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Risk"
+     },
+     "risk_why": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Risk Why"
      }
     },
     "type": "object",
@@ -25595,6 +25762,18 @@
       "additionalProperties": true,
       "type": "object",
       "title": "Result"
+     },
+     "follows_command_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Follows Command Id"
      },
      "error_code": {
       "anyOf": [
@@ -29386,6 +29565,19 @@
       ],
       "title": "Route Data Source Id",
       "description": "Deliver through this data source (decision D79); default the most recently seen route that needs no connected client"
+     },
+     "typed_name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Typed Name",
+      "description": "The device's name, typed by the person, for a command that can cut the device off or erase it (decision D448)"
      }
     },
     "type": "object",
@@ -29454,6 +29646,149 @@
      "detail"
     ],
     "title": "CommandExecutionRead"
+   },
+   "CommandPreview": {
+    "properties": {
+     "action_key": {
+      "type": "string",
+      "title": "Action Key"
+     },
+     "f_port": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "F Port"
+     },
+     "payload_hex": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Payload Hex"
+     },
+     "frame_hex": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Frame Hex",
+      "description": "As Iridium and Bluetooth carry it: the port byte in front"
+     },
+     "firmware_version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Firmware Version"
+     },
+     "table_release": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Table Release",
+      "description": "The firmware release whose table gave the bytes"
+     },
+     "risk": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Risk"
+     },
+     "risk_why": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Risk Why"
+     },
+     "allowed": {
+      "type": "boolean",
+      "title": "Allowed"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     },
+     "typed_name": {
+      "type": "boolean",
+      "title": "Typed Name",
+      "description": "The device's name has to be typed to send this",
+      "default": false
+     },
+     "route": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Route"
+     },
+     "route_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Route Name"
+     },
+     "waiting": {
+      "type": "integer",
+      "title": "Waiting",
+      "description": "Downlinks the network holds for the device",
+      "default": 0
+     }
+    },
+    "type": "object",
+    "required": [
+     "action_key",
+     "allowed"
+    ],
+    "title": "CommandPreview",
+    "description": "What a command would be, without sending it (decisions D443 to D449): the bytes, so a\nperson can hold them against the settings app's composer, the risk, and whether the gate\nlets it through."
    },
    "CommandRead": {
     "properties": {
@@ -29592,6 +29927,18 @@
       "additionalProperties": true,
       "type": "object",
       "title": "Result"
+     },
+     "follows_command_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Follows Command Id"
      },
      "error_code": {
       "anyOf": [
@@ -30721,6 +31068,11 @@
        }
       ],
       "title": "Firmware Version"
+     },
+     "downlink_test": {
+      "type": "boolean",
+      "title": "Downlink Test",
+      "default": false
      },
      "ble_mac": {
       "anyOf": [
@@ -33368,6 +33720,11 @@
       ],
       "title": "Firmware Version"
      },
+     "downlink_test": {
+      "type": "boolean",
+      "title": "Downlink Test",
+      "default": false
+     },
      "ble_mac": {
       "anyOf": [
        {
@@ -34458,6 +34815,18 @@
       ],
       "title": "Notes"
      },
+     "downlink_test": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Downlink Test",
+      "description": "Mark the device for testing setting and command downlinks; a server admin's switch (decision D447)"
+     },
      "location_source": {
       "anyOf": [
        {
@@ -34537,6 +34906,11 @@
        }
       ],
       "title": "Firmware Version"
+     },
+     "downlink_test": {
+      "type": "boolean",
+      "title": "Downlink Test",
+      "default": false
      },
      "ble_mac": {
       "anyOf": [
@@ -34859,6 +35233,38 @@
      "applications"
     ],
     "title": "DisconnectApplicationsResult"
+   },
+   "DownlinkGateRead": {
+    "properties": {
+     "mode": {
+      "type": "string",
+      "title": "Mode"
+     },
+     "test_devices": {
+      "type": "integer",
+      "title": "Test Devices"
+     }
+    },
+    "type": "object",
+    "required": [
+     "mode",
+     "test_devices"
+    ],
+    "title": "DownlinkGateRead"
+   },
+   "DownlinkGateUpdate": {
+    "properties": {
+     "mode": {
+      "type": "string",
+      "pattern": "^(off|test|everyone)$",
+      "title": "Mode"
+     }
+    },
+    "type": "object",
+    "required": [
+     "mode"
+    ],
+    "title": "DownlinkGateUpdate"
    },
    "DriverCatalog": {
     "properties": {
@@ -49070,6 +49476,12 @@
      "default": {
       "type": "boolean",
       "title": "Default"
+     },
+     "profile": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Profile",
+      "description": "What the network reports about a downlink and can do with a waiting one"
      }
     },
     "type": "object",

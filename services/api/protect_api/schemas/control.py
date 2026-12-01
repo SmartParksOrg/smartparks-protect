@@ -22,6 +22,11 @@ class ActionAvailability(BaseModel):
     available: bool
     reason: str | None = None
     permitted: bool = True
+    gated: bool = False
+    curated: bool = False
+    expert: bool = False
+    risk: str | None = None
+    risk_why: str | None = None
 
 
 class CommandCreate(BaseModel):
@@ -35,6 +40,48 @@ class CommandCreate(BaseModel):
         description="Deliver through this data source (decision D79); default the most "
         "recently seen route that needs no connected client",
     )
+    typed_name: str | None = Field(
+        default=None,
+        max_length=200,
+        description="The device's name, typed by the person, for a command that can cut the "
+        "device off or erase it (decision D448)",
+    )
+
+
+class CommandPreview(BaseModel):
+    """What a command would be, without sending it (decisions D443 to D449): the bytes, so a
+    person can hold them against the settings app's composer, the risk, and whether the gate
+    lets it through."""
+
+    action_key: str
+    f_port: int | None = None
+    payload_hex: str | None = None
+    frame_hex: str | None = Field(
+        default=None, description="As Iridium and Bluetooth carry it: the port byte in front"
+    )
+    firmware_version: str | None = None
+    table_release: str | None = Field(
+        default=None, description="The firmware release whose table gave the bytes"
+    )
+    risk: str | None = None
+    risk_why: str | None = None
+    allowed: bool
+    reason: str | None = None
+    typed_name: bool = Field(
+        default=False, description="The device's name has to be typed to send this"
+    )
+    route: str | None = None
+    route_name: str | None = None
+    waiting: int = Field(default=0, description="Downlinks the network holds for the device")
+
+
+class DownlinkGateRead(BaseModel):
+    mode: str
+    test_devices: int
+
+
+class DownlinkGateUpdate(BaseModel):
+    mode: str = Field(pattern="^(off|test|everyone)$")
 
 
 class RouteOptionRead(BaseModel):
@@ -49,6 +96,10 @@ class RouteOptionRead(BaseModel):
     reason: str | None
     requires_client: bool
     default: bool
+    profile: dict[str, Any] = Field(
+        default_factory=dict,
+        description="What the network reports about a downlink and can do with a waiting one",
+    )
 
 
 class BrowserResult(BaseModel):
@@ -78,6 +129,7 @@ class CommandRead(ORMModel):
     provider_ref: str | None
     provider_response: dict[str, Any]
     result: dict[str, Any]
+    follows_command_id: uuid.UUID | None = None
     error_code: str | None
     error_message: str | None
     actor: dict[str, Any]

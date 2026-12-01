@@ -1,0 +1,847 @@
+{
+ "about": "The risk of changing a setting or sending a command over the air (decision D443): safe, caution, cut_off (can make the device unreachable) or destructive (erases data or settings). A name without a row counts as cut_off. Reviewed by Tim before a class is relied on; `zero` is the class of the value 0.",
+ "settings": {
+  "accel_g_scale": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "accel_movement_data_fifo_enabled": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "accel_odr_hz": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "air_quality_enabled": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "air_quality_interval": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "app_eui": {
+   "risk": "cut_off",
+   "why": "These are the device's network credentials. A wrong value means the device can no longer join or be heard."
+  },
+  "app_key": {
+   "risk": "cut_off",
+   "why": "These are the device's network credentials. A wrong value means the device can no longer join or be heard."
+  },
+  "ble_adv": {
+   "risk": "cut_off",
+   "why": "This changes whether the device can be reached over Bluetooth, the way back when everything else fails."
+  },
+  "ble_advertisement_interval": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "ble_auto_disconnect": {
+   "risk": "cut_off",
+   "why": "This changes whether the device can be reached over Bluetooth, the way back when everything else fails."
+  },
+  "ble_scan_aggregated_interval": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "ble_scan_duration": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "ble_scan_filter": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "ble_scan_interval": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "ble_scan_manufacturer_id": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "ble_scan_report_zero_connections_found": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "check_error_interval": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "cmdq_enabled": {
+   "risk": "cut_off",
+   "why": "This changes whether the device can be reached over Bluetooth, the way back when everything else fails."
+  },
+  "cmdq_on_no_detection_wait_duration": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "cmdq_report_zero_messages_to_be_sent": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "cmdq_reporting_interval": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "cmdq_scan_duration": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "cmdq_search_interval": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "cmdq_searched_mac_address": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "cold_fix_retry": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "cold_fix_timeout": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "data_log": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "device_eui": {
+   "risk": "cut_off",
+   "why": "These are the device's network credentials. A wrong value means the device can no longer join or be heard."
+  },
+  "device_name": {
+   "risk": "safe",
+   "why": "This changes a name or a light and nothing about what the device sends."
+  },
+  "device_pin": {
+   "risk": "cut_off",
+   "why": "These are the device's network credentials. A wrong value means the device can no longer join or be heard."
+  },
+  "enable_motion_trig_gps": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "external_switch_counter_enabled": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "external_switch_detection_enabled": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "external_switch_detection_gpio_pin_power_enabled": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "external_switch_detection_reporting_interval": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "external_switch_detection_trigger_debounce_ms": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "external_switch_detection_trigger_type": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "external_switch_input_pull": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "external_switch_minimal_report_duration_ms": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "external_switch_send_inactivity_report": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "fence_enabled": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "fence_interval": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "fence_led_blink": {
+   "risk": "safe",
+   "why": "This changes a name or a light and nothing about what the device sends."
+  },
+  "fence_mv_scaling_factor": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "fence_sampling_length": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "flash_status_interval": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "flash_store_flag": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "gnss_assisted_scan": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "gnss_constellation_to_use": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "gps_backoff_factor": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "gps_init_lat": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "gps_init_lon": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "gps_motion_triggered_min_num_of_triggers_per_interval": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "gps_open_sky_detection_avg_rssi_threshold_dbm": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "gps_open_sky_detection_bitmask": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "gps_open_sky_detection_max_rssi_threshold_dbm": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "gps_resend_interval": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "gps_skipped_triggered_interval": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "gps_triggered_interval": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "horizontal_accuracy": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "hot_fix_retry": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "hot_fix_timeout": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "init_time": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "led_enabled": {
+   "risk": "safe",
+   "why": "This changes a name or a light and nothing about what the device sends."
+  },
+  "lp0_app_key": {
+   "risk": "cut_off",
+   "why": "This changes how the device talks to an offload station. A wrong value stops the offload."
+  },
+  "lp0_communication_params": {
+   "risk": "cut_off",
+   "why": "This changes how the device talks to an offload station. A wrong value stops the offload."
+  },
+  "lp0_dev_addr": {
+   "risk": "cut_off",
+   "why": "This changes how the device talks to an offload station. A wrong value stops the offload."
+  },
+  "lp0_discovery_retry_count": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "lp0_focus_offloading": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "lp0_gps_before_start": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "lp0_master_key": {
+   "risk": "cut_off",
+   "why": "This changes how the device talks to an offload station. A wrong value stops the offload."
+  },
+  "lp0_network_key": {
+   "risk": "cut_off",
+   "why": "This changes how the device talks to an offload station. A wrong value stops the offload."
+  },
+  "lp0_node_params": {
+   "risk": "cut_off",
+   "why": "This changes how the device talks to an offload station. A wrong value stops the offload."
+  },
+  "lp0_rx_frequency_hz": {
+   "risk": "cut_off",
+   "why": "This changes how the device talks to an offload station. A wrong value stops the offload."
+  },
+  "lp0_send_flag": {
+   "risk": "cut_off",
+   "why": "This decides which messages the device sends over a channel. Without the status message the device looks dead and takes no downlinks."
+  },
+  "lp0_signal_checks": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "lp0_statistics_interval": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "lp0_tx_frequency_hz": {
+   "risk": "cut_off",
+   "why": "This changes how the device talks to an offload station. A wrong value stops the offload."
+  },
+  "lr_adr": {
+   "risk": "cut_off",
+   "why": "This changes how the device uses its LoRaWAN radio. A value the network does not serve makes the device unreachable over LoRaWAN."
+  },
+  "lr_adr_profile": {
+   "risk": "cut_off",
+   "why": "This changes how the device uses its LoRaWAN radio. A value the network does not serve makes the device unreachable over LoRaWAN."
+  },
+  "lr_confirm_flag": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "lr_enabled": {
+   "risk": "cut_off",
+   "why": "This changes how the device uses its LoRaWAN radio. A value the network does not serve makes the device unreachable over LoRaWAN."
+  },
+  "lr_gps_interval": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "lr_join_flag": {
+   "risk": "cut_off",
+   "why": "This changes how the device uses its LoRaWAN radio. A value the network does not serve makes the device unreachable over LoRaWAN."
+  },
+  "lr_max_confirm_fail": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "lr_messaging_retry_count": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "lr_messaging_retry_interval": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "lr_region": {
+   "risk": "cut_off",
+   "why": "This changes how the device uses its LoRaWAN radio. A value the network does not serve makes the device unreachable over LoRaWAN."
+  },
+  "lr_sat_data": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "lr_send_flag": {
+   "risk": "cut_off",
+   "why": "This decides which messages the device sends over a channel. Without the status message the device looks dead and takes no downlinks."
+  },
+  "memfault_send_interval": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "motion_ths": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "outdoor_detection_enabled": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "outdoor_detection_parameters": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "outdoor_detection_tau": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "rejoin_interval": {
+   "risk": "cut_off",
+   "why": "This changes how the device uses its LoRaWAN radio. A value the network does not serve makes the device unreachable over LoRaWAN."
+  },
+  "rf_open_sky_detection_duration": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "rf_open_sky_detection_enabled": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "rf_open_sky_detection_interval1": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "rf_open_sky_detection_interval1_start": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "rf_open_sky_detection_interval2": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "rf_open_sky_detection_interval2_start": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "rf_open_sky_detection_multiple_intervals": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "rf_scan_config": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "rf_scan_duration": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "rf_scan_enabled": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "rf_scan_interval": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "rf_scan_interval1": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "rf_scan_interval1_start": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "rf_scan_interval2": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "rf_scan_interval2_start": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "rf_scan_multiple_intervals": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "s_band_app_key": {
+   "risk": "cut_off",
+   "why": "This changes how the device talks to an offload station. A wrong value stops the offload."
+  },
+  "s_band_dev_adr": {
+   "risk": "cut_off",
+   "why": "This changes how the device talks to an offload station. A wrong value stops the offload."
+  },
+  "s_band_network_key": {
+   "risk": "cut_off",
+   "why": "This changes how the device talks to an offload station. A wrong value stops the offload."
+  },
+  "s_band_rf_frequency_hz": {
+   "risk": "cut_off",
+   "why": "This changes how the device talks to an offload station. A wrong value stops the offload."
+  },
+  "s_band_send_interval": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "s_band_send_mode": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "sat_send_flag": {
+   "risk": "cut_off",
+   "why": "This decides which messages the device sends over a channel. Without the status message the device looks dead and takes no downlinks."
+  },
+  "satellite_enabled": {
+   "risk": "cut_off",
+   "why": "This changes whether and how the device uses its satellite modem."
+  },
+  "satellite_interval1_start": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "satellite_max_messages_per_interval": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "satellite_min_signal_strength": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "satellite_multiple_intervals": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "satellite_retry": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "satellite_send_interval": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "satellite_send_interval2": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "satellite_send_interval2_start": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "status_send_interval": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data.",
+   "zero": {
+    "risk": "cut_off",
+    "why": "With 0 the device sends no status message any more: it looks dead, and a LoRaWAN device that sends nothing hears no downlink either."
+   }
+  },
+  "tracker_type": {
+   "risk": "cut_off",
+   "why": "This changes what kind of device the firmware runs as."
+  },
+  "ublox_active_tracking": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "ublox_cold_fix_hour_interval": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "ublox_interval1_start": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "ublox_interval2_start": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "ublox_leave_on": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "ublox_min_fix_time": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "ublox_min_satellites": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "ublox_min_satellites_timer": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "ublox_multiple_intervals": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "ublox_require_time": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "ublox_send_interval": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "ublox_send_interval_2": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "ublox_switch_interval": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "vhf_enabled": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "vhf_external_path": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "vhf_interval1": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "vhf_interval1_start": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "vhf_interval2": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "vhf_interval2_start": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "vhf_multiple_intervals": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "vhf_num_of_packets_per_burst": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "vhf_single_pulse_duration_ms": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "vhf_time_between_packets_ms": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "vhf_tx_frequency_khz": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "wifi_scan_aggregated_interval": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "wifi_scan_interval": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  },
+  "wifi_scan_report_zero_connections_found": {
+   "risk": "caution",
+   "why": "This changes how the device behaves and what it costs in battery and data."
+  }
+ },
+ "commands": {
+  "cmd_aggregated_bt_scan": {
+   "risk": "caution",
+   "why": "The device does extra work or sends extra messages; it costs battery, airtime or satellite credits."
+  },
+  "cmd_almanac_update": {
+   "risk": "caution",
+   "why": "The device does extra work or sends extra messages; it costs battery, airtime or satellite credits."
+  },
+  "cmd_bt_disconnect": {
+   "risk": "caution",
+   "why": "The device does extra work or sends extra messages; it costs battery, airtime or satellite credits."
+  },
+  "cmd_check_pin": {
+   "risk": "caution",
+   "why": "The device does extra work or sends extra messages; it costs battery, airtime or satellite credits."
+  },
+  "cmd_clear_nvs": {
+   "risk": "destructive",
+   "why": "This erases stored data or settings on the device. It cannot be undone."
+  },
+  "cmd_decouple_collar": {
+   "risk": "cut_off",
+   "why": "This puts the device or a part of it to sleep or switches it off. It may not answer afterwards."
+  },
+  "cmd_disable_bt_th": {
+   "risk": "cut_off",
+   "why": "This puts the device or a part of it to sleep or switches it off. It may not answer afterwards."
+  },
+  "cmd_disable_flash_th": {
+   "risk": "cut_off",
+   "why": "This puts the device or a part of it to sleep or switches it off. It may not answer afterwards."
+  },
+  "cmd_fence_measure": {
+   "risk": "caution",
+   "why": "The device does extra work or sends extra messages; it costs battery, airtime or satellite credits."
+  },
+  "cmd_flash_clear": {
+   "risk": "destructive",
+   "why": "This erases stored data or settings on the device. It cannot be undone."
+  },
+  "cmd_flash_clear_confirmed": {
+   "risk": "destructive",
+   "why": "This erases stored data or settings on the device. It cannot be undone."
+  },
+  "cmd_flash_get_all": {
+   "risk": "caution",
+   "why": "The device does extra work or sends extra messages; it costs battery, airtime or satellite credits."
+  },
+  "cmd_flash_get_from_head": {
+   "risk": "caution",
+   "why": "The device does extra work or sends extra messages; it costs battery, airtime or satellite credits."
+  },
+  "cmd_get_ble_scan": {
+   "risk": "caution",
+   "why": "The device does extra work or sends extra messages; it costs battery, airtime or satellite credits."
+  },
+  "cmd_get_flash_status": {
+   "risk": "safe",
+   "why": "The device answers with one message."
+  },
+  "cmd_get_lr_satellite_data": {
+   "risk": "caution",
+   "why": "The device does extra work or sends extra messages; it costs battery, airtime or satellite credits."
+  },
+  "cmd_get_mac": {
+   "risk": "safe",
+   "why": "The device answers with one message."
+  },
+  "cmd_get_rf_scan": {
+   "risk": "caution",
+   "why": "The device does extra work or sends extra messages; it costs battery, airtime or satellite credits."
+  },
+  "cmd_get_ublox_fix": {
+   "risk": "caution",
+   "why": "The device does extra work or sends extra messages; it costs battery, airtime or satellite credits."
+  },
+  "cmd_get_ublox_satellite_data": {
+   "risk": "caution",
+   "why": "The device does extra work or sends extra messages; it costs battery, airtime or satellite credits."
+  },
+  "cmd_get_wifi_scan": {
+   "risk": "caution",
+   "why": "The device does extra work or sends extra messages; it costs battery, airtime or satellite credits."
+  },
+  "cmd_join": {
+   "risk": "caution",
+   "why": "The device restarts and has to join the network again before it is heard."
+  },
+  "cmd_lp0_command": {
+   "risk": "cut_off",
+   "why": "This puts the device or a part of it to sleep or switches it off. It may not answer afterwards."
+  },
+  "cmd_offload_cancel": {
+   "risk": "caution",
+   "why": "The device does extra work or sends extra messages; it costs battery, airtime or satellite credits."
+  },
+  "cmd_offload_start": {
+   "risk": "caution",
+   "why": "The device does extra work or sends extra messages; it costs battery, airtime or satellite credits."
+  },
+  "cmd_pause_rf_scan": {
+   "risk": "caution",
+   "why": "The device does extra work or sends extra messages; it costs battery, airtime or satellite credits."
+  },
+  "cmd_read_all_lr_messages": {
+   "risk": "caution",
+   "why": "The device does extra work or sends extra messages; it costs battery, airtime or satellite credits."
+  },
+  "cmd_recover_sd": {
+   "risk": "destructive",
+   "why": "This erases stored data or settings on the device. It cannot be undone."
+  },
+  "cmd_reset": {
+   "risk": "caution",
+   "why": "The device restarts and has to join the network again before it is heard."
+  },
+  "cmd_reset_gps": {
+   "risk": "caution",
+   "why": "The device does extra work or sends extra messages; it costs battery, airtime or satellite credits."
+  },
+  "cmd_reset_initial_position": {
+   "risk": "caution",
+   "why": "The device does extra work or sends extra messages; it costs battery, airtime or satellite credits."
+  },
+  "cmd_reset_initial_time": {
+   "risk": "caution",
+   "why": "The device does extra work or sends extra messages; it costs battery, airtime or satellite credits."
+  },
+  "cmd_reset_lr": {
+   "risk": "caution",
+   "why": "The device restarts and has to join the network again before it is heard."
+  },
+  "cmd_reset_to_def_settings": {
+   "risk": "destructive",
+   "why": "This erases stored data or settings on the device. It cannot be undone."
+  },
+  "cmd_s_band_send": {
+   "risk": "caution",
+   "why": "The device does extra work or sends extra messages; it costs battery, airtime or satellite credits."
+  },
+  "cmd_send_all_settings": {
+   "risk": "caution",
+   "why": "The device does extra work or sends extra messages; it costs battery, airtime or satellite credits."
+  },
+  "cmd_send_all_val": {
+   "risk": "safe",
+   "why": "The device answers with one message."
+  },
+  "cmd_send_bt_cmdq_results": {
+   "risk": "caution",
+   "why": "The device does extra work or sends extra messages; it costs battery, airtime or satellite credits."
+  },
+  "cmd_send_lr_fix": {
+   "risk": "caution",
+   "why": "The device does extra work or sends extra messages; it costs battery, airtime or satellite credits."
+  },
+  "cmd_send_lr_message": {
+   "risk": "caution",
+   "why": "The device does extra work or sends extra messages; it costs battery, airtime or satellite credits."
+  },
+  "cmd_send_position": {
+   "risk": "safe",
+   "why": "The device answers with one message."
+  },
+  "cmd_send_sat_buffer": {
+   "risk": "caution",
+   "why": "The device does extra work or sends extra messages; it costs battery, airtime or satellite credits."
+  },
+  "cmd_send_single_setting": {
+   "risk": "safe",
+   "why": "The device answers with one message."
+  },
+  "cmd_send_single_val": {
+   "risk": "safe",
+   "why": "The device answers with one message."
+  },
+  "cmd_send_status": {
+   "risk": "safe",
+   "why": "The device answers with one message."
+  },
+  "cmd_send_status_lr": {
+   "risk": "caution",
+   "why": "The device does extra work or sends extra messages; it costs battery, airtime or satellite credits."
+  },
+  "cmd_send_timestamp": {
+   "risk": "safe",
+   "why": "The device answers with one message."
+  },
+  "cmd_set_hibernation_mode": {
+   "risk": "cut_off",
+   "why": "This puts the device or a part of it to sleep or switches it off. It may not answer afterwards."
+  },
+  "cmd_set_location_and_time": {
+   "risk": "caution",
+   "why": "The device does extra work or sends extra messages; it costs battery, airtime or satellite credits."
+  },
+  "cmd_set_operation_mode_com_th": {
+   "risk": "cut_off",
+   "why": "This puts the device or a part of it to sleep or switches it off. It may not answer afterwards."
+  },
+  "cmd_set_operation_mode_main_th": {
+   "risk": "cut_off",
+   "why": "This puts the device or a part of it to sleep or switches it off. It may not answer afterwards."
+  },
+  "cmd_single_bt_scan": {
+   "risk": "caution",
+   "why": "The device does extra work or sends extra messages; it costs battery, airtime or satellite credits."
+  }
+ }
+}

@@ -13,10 +13,16 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shared.bus import Topic
-from shared.connectivity.base import CommandConnector, DataSourceContext
+from shared.connectivity.base import (
+    UNKNOWN_DELIVERY,
+    CommandConnector,
+    DataSourceContext,
+    DeliveryProfile,
+)
 from shared.connectivity.channels import api_channel_key, channel_enabled
 from shared.connectivity.registry import ADAPTERS
 from shared.control.actions import ControlAction, EncodeContext, ResponseContext, actions_of
+from shared.control.gate import downlink_mode, judge, waiting_reason
 from shared.device_drivers.base import DecodedRecords
 from shared.device_drivers.registry import DRIVERS
 from shared.domain.assignments import resolve_attribution
@@ -70,6 +76,8 @@ class Actor:
     automation_id: uuid.UUID | None = None
     event_id: uuid.UUID | None = None
     client: str | None = None
+    #: A server admin, who may send what the downlink gate keeps from others (decision D447).
+    server_admin: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -114,6 +122,12 @@ class RouteOption:
     reason: str | None
     requires_client: bool
     default: bool = False
+    profile: dict[str, Any] | None = None
+
+
+def delivery_of(adapter_key: str) -> DeliveryProfile:
+    profile = getattr(ADAPTERS.get(adapter_key), "delivery", None)
+    return profile if isinstance(profile, DeliveryProfile) else UNKNOWN_DELIVERY
 
 
 def command_connector_for(context: DataSourceContext) -> CommandConnector | None:
@@ -235,6 +249,7 @@ async def candidate_routes(
             available=route is not None,
             reason=reason,
             requires_client=requires_client,
+            profile=delivery_of(source.adapter_key).to_dict(),
         )
         if route is not None and not requires_client and not default_set:
             option.default = True
@@ -311,10 +326,15 @@ async def request_command(
     parameters: dict[str, Any],
     actor: Actor,
     route_source_id: uuid.UUID | None = None,
+    typed_name: str | None = None,
+    follows: Command | None = None,
 ) -> Command:
     """Create, encode, route and submit. The caller checks permissions and confirmation and
     commits afterwards. A command that cannot be delivered is stored as failed with the reason,
-    so the audit trail holds the attempt. `route_source_id` pins the route (decision D79)."""
+    so the audit trail holds the attempt. `route_source_id` pins the route (decision D79).
+    The downlink gate judges every command here, whoever asks (decisions D447 to D449);
+    `typed_name` is the device's name a person typed for a high-risk one. `follows` is the
+    command this one is sent after by Protect itself."""
     driver_key, driver = await driver_for(session, device)
     action = actions_of(driver).get(action_key)
     if action is None:
@@ -361,6 +381,7 @@ async def request_command(
         event_id=actor.event_id,
         trace_id=tracer.trace_id,
         expires_at=now + timedelta(seconds=action.expiry_seconds),
+        follows_command_id=follows.id if follows is not None else None,
     )
     session.add(command)
     await session.flush()
@@ -375,7 +396,17 @@ async def request_command(
         async with tracer.step(
             "control", "action encoded", input_ref=f"action:{action.key}"
         ) as step:
-            encoded = action.encode(params, EncodeContext(firmware_version=device.firmware_version))
+            try:
+                encoded = action.encode(
+                    params, EncodeContext(firmware_version=device.firmware_version)
+                )
+            except ValueError as error:
+                raise ApplicationError(
+                    code=ErrorCode.COMMAND_REJECTED,
+                    message=str(error),
+                    component="control",
+                    user_actionable=True,
+                ) from None
             command.payload_hex = encoded.payload.hex()
             command.f_port = encoded.f_port
             command.confirmed_downlink = encoded.confirmed
@@ -386,23 +417,6 @@ async def request_command(
             await _record(
                 session, command, CommandStatus.ENCODED, "control", {"f_port": encoded.f_port}
             )
-            if "setting" in encoded.metadata:
-                # the value Protect asked for is known as sent until the device confirms it
-                from shared.domain.device_settings import record_setting
-
-                await record_setting(
-                    session,
-                    device.id,
-                    str(encoded.metadata["setting"]),
-                    encoded.metadata.get("value"),
-                    source="command",
-                    observed_at=utc_now(),
-                    setting_id=encoded.metadata.get("setting_id"),
-                    raw_hex=encoded.payload[2:].hex(),
-                    status="sent",
-                    command_id=command.id,
-                    set_by_user_id=actor.user_id if hasattr(actor, "user_id") else None,
-                )
 
         async with tracer.step("control", "route selected") as step:
             route, reason = await select_route(
@@ -425,6 +439,35 @@ async def request_command(
             step.metadata.update(
                 adapter=route.source.adapter_key, external_id=route.identity.external_id
             )
+
+        async with tracer.step("control", "downlink gate") as step:
+            verdict = judge(
+                action,
+                params,
+                device=device,
+                mode=await downlink_mode(session),
+                actor_kind=actor.kind,
+                server_admin=actor.server_admin,
+                channel=route.channel,
+                typed_name=typed_name,
+            )
+            refusal = verdict.reason or await waiting_reason(
+                session,
+                device,
+                action,
+                channel=route.channel,
+                payload=encoded.payload,
+                setting=encoded.metadata.get("setting"),
+            )
+            if verdict.risk is not None:
+                step.metadata.update(risk=verdict.risk.level.value)
+            if refusal is not None:
+                raise ApplicationError(
+                    code=ErrorCode.COMMAND_REJECTED,
+                    message=refusal,
+                    component="control",
+                    user_actionable=True,
+                )
 
         async with tracer.step(
             f"adapter.{route.source.adapter_key}", "submitted to platform"
@@ -463,6 +506,24 @@ async def request_command(
                     f"adapter:{route.source.adapter_key}",
                     {"provider_ref": command.provider_ref},
                 )
+            if "setting" in encoded.metadata:
+                # the value Protect asked for is known as sent until the device confirms it;
+                # a command that never left Protect leaves no such trace
+                from shared.domain.device_settings import record_setting
+
+                await record_setting(
+                    session,
+                    device.id,
+                    str(encoded.metadata["setting"]),
+                    encoded.metadata.get("value"),
+                    source="command",
+                    observed_at=utc_now(),
+                    setting_id=encoded.metadata.get("setting_id"),
+                    raw_hex=str(encoded.metadata.get("value_hex") or ""),
+                    status="sent",
+                    command_id=command.id,
+                    set_by_user_id=actor.user_id,
+                )
     except ApplicationError as error:
         command.error_code = error.code
         command.error_message = str(error)
@@ -480,6 +541,18 @@ async def request_command(
         device_id=str(device.id),
         provider_ref=command.provider_ref,
     )
+    follow_up = action.follow_up(params) if action.follow_up is not None else None
+    if follow_up is not None and command.route != AcquisitionChannel.WEBBLE:
+        # the read-back travels the same route, right behind the write (decision D445)
+        await request_command(
+            session,
+            device=device,
+            action_key=follow_up[0],
+            parameters=follow_up[1],
+            actor=actor,
+            route_source_id=route.source.id,
+            follows=command,
+        )
     return command
 
 
@@ -578,7 +651,11 @@ async def interpret_device_records(
             continue
         result = action.interpret(
             ResponseContext(
-                event_type=event.event_type, records=records, parameters=command.parameters
+                event_type=event.event_type,
+                records=records,
+                parameters=command.parameters,
+                payload_hex=command.payload_hex,
+                firmware_version=device.firmware_version,
             )
         )
         if result is None:

@@ -52,6 +52,7 @@ import httpx
 from shared.connectivity.base import (
     AdapterCapabilities,
     DataSourceContext,
+    DeliveryProfile,
     EventConnector,
     InboundMessage,
 )
@@ -417,6 +418,11 @@ class CloudloopAdapter:
     setup_hint: ClassVar[str] = (
         "In Cloudloop Data, add an HTTP Webhook destination with format JSON (Lingo) and the "
         "webhook URL of this source including its token. The IMEI is the device identity."
+    )
+    # an MTMSN in the device's next session says the message reached the modem (decision D160)
+    #: What this network tells about a downlink and can do with a waiting one (D444).
+    delivery: ClassVar[DeliveryProfile] = DeliveryProfile(
+        "next_session", False, "no", ("transmitted",), paid=True
     )
     default_capabilities: ClassVar[AdapterCapabilities] = AdapterCapabilities(
         uplink=True, downlink=True, device_management=True

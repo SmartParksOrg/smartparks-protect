@@ -24,6 +24,51 @@ Iridium (Cloudloop): the frame `[port][msg_id][len][data]` becomes a mobile-term
 
 ChirpStack (decision D50): the command becomes a device queue item through the REST API. The `txack` event reports it transmitted by a gateway, the `ack` event acknowledged by the device for confirmed downlinks, and a `log` error fails it. The device's queue can be read and flushed from the device page (flushing is high impact).
 
+## Settings and commands over the air
+
+Since phase 52 (decisions D441 to D449, design in [the downlinks plan](../DOWNLINK_PLAN.md)) a person can send one setting or one command to an OpenCollar device over LoRaWAN or Iridium. A wrong one can make a device in the field unreachable, so four things stand in front of it.
+
+**The table of the device's own firmware.** A setting is encoded from the table of the release the device reported, and from nothing else. An id has meant different settings over time (0x38 is `rf_scan_enabled` up to 6.15 and another setting later), so a device that has not reported its firmware, or reports one Protect has no table for, gets no write. The tables are the firmware's own settings files as the Smart Parks settings app bundles them, and a test holds Protect's bytes against the app's encoder for every release.
+
+**The risk.** Every setting and command has a class: `safe`, `caution` (costs battery, data or credits), `cut_off` (can make the device unreachable) or `destructive` (erases data or settings). A name nobody classified counts as `cut_off`.
+
+**The gate.** A server is in one of three modes, changed by a server admin on a device's Control card:
+
+| Mode | Who sends what |
+| --- | --- |
+| Switched off | No setting and none of the new commands leave Protect |
+| Test devices only (the default) | Only to devices a server admin marked as downlink test devices, only from server admins, and nothing of class `cut_off` or `destructive` |
+| Open to everyone | The action's own permission decides. `cut_off` and `destructive` need a server admin who typed the device's name |
+
+Request status, request position, the GNSS interval, request settings, the Bluetooth address and reset were there before the gate and stay as they were. An automation cannot change a setting or send an expert command. A write over Bluetooth, by a person next to the device, is not judged by the gate.
+
+**The limits.** A device's firmware handles three queued downlinks per receive window, so a fourth is refused. A second change of a setting waits until the first arrived or the queue was cleared. A LoRaWAN record longer than 51 bytes (the lowest EU868 data rate) and a satellite frame longer than 270 bytes are refused.
+
+`POST /devices/{id}/commands/preview` answers what a command would be without sending it: the port and the bytes, the frame as Iridium and Bluetooth carry it, the firmware release whose table was used, the risk and the gate's answer. The dialogs show it under "Show the bytes", so the bytes can be held against the settings app's HEX composer.
+
+### Confirmed by the device
+
+After a setting is written Protect asks the device for the same setting (`cmd_send_single_setting`), on the same route, right behind the write. The answer decides: the same value ends the write as `confirmed_by_device`, another value fails it with both values. The read-back is a second downlink and a second uplink; over Iridium the dialog leaves it off unless a person ticks it, since both cost credits. A command without data is confirmed by the firmware's own answer on port 31 (`F3 02 <cmd_id> <status>`).
+
+One limit to know: an answer to an older request that arrives after the write is read as the answer to the write. Do not ask for a setting and change it in the same minutes.
+
+### What a network tells
+
+Each data source's adapter states what it does with a downlink, and the dialog says it before sending.
+
+| Network | Delivered | A waiting downlink | Protect hears |
+| --- | --- | --- | --- |
+| ChirpStack | after the device's next uplink | can be seen and cleared | sent, acknowledged, failed |
+| KPN ThingPark | after the next uplink | replaced by the next one when the source's `flush_downlinks` is on | sent |
+| The Things Stack | after the next uplink | stays | queued, sent, acknowledged, failed |
+| Netmore | after the next uplink | can be seen and cleared | queued, sent |
+| Loriot | after the next uplink | stays | sent, acknowledged |
+| Akenza, CRA IoT | after the next uplink | stays | nothing after accepted |
+| Cloudloop (Iridium) | at the device's next satellite session, paid per message | stays | reached the modem |
+| Rock7 (Iridium) | at the next satellite session, paid per message | stays | nothing after accepted |
+
+A LoRaWAN device hears a downlink only after its own uplink, so a change can wait as long as the device's send interval.
+
 ## Lifecycle
 
 `created`, `encoded`, `submitted`, `accepted_by_network`, `queued`, `scheduled`, `transmitted`, `acknowledged`, `confirmed_by_device`, `failed`, `expired`. A stage the platform cannot observe stays unreached; nothing is invented (architecture 17.4). Every change is a `command_executions` row with its source (user, automation, adapter, device, expiry), and the command has an audit-class processing trace.
@@ -45,7 +90,10 @@ An automation action of type `command` sends `action_key` with `parameters` to t
 | Endpoint | Purpose |
 | --- | --- |
 | `GET /devices/{id}/actions` | Actions with availability and reasons |
-| `POST /devices/{id}/commands` | Issue a command (`action_key`, `parameters`, `confirmed`) |
+| `POST /devices/{id}/commands` | Issue a command (`action_key`, `parameters`, `confirmed`, `typed_name` for a high-risk one) |
+| `POST /devices/{id}/commands/preview` | The bytes, the risk and the gate's answer, nothing sent |
+| `GET`, `PUT /admin/downlink-gate` | The server's mode and the count of test devices (server admin) |
+| `PATCH /devices/{id}` with `downlink_test` | Mark a downlink test device (server admin) |
 | `GET /devices/{id}/commands` | The device's history |
 | `GET /commands/{id}` | Lifecycle timeline |
 | `GET /projects/{id}/commands` | Every command of the project, newest first |
@@ -55,4 +103,4 @@ Realtime: `command.updated` messages reach the project's WebSocket clients.
 
 ## Adding an action to a driver
 
-Declare a `ControlAction` in the driver's `control_actions`: a parameter model, an encoder returning `EncodedCommand(payload, f_port, confirmed)`, and an interpreter when the device answers. Write a golden test for the encoding and one for the interpreter. Document the action in the driver's page.
+Declare a `ControlAction` in the driver's `control_actions`: a parameter model, an encoder returning `EncodedCommand(payload, f_port, confirmed)`, and an interpreter when the device answers. An action that changes the device or costs it something is `gated` and names its `risk` (or `risk_of` when it depends on the parameters); `follow_up` names a command Protect sends by itself afterwards; `automation=False` keeps it from automations. Write a golden test for the encoding and one for the interpreter. Document the action in the driver's page.
