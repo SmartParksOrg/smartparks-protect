@@ -283,7 +283,7 @@ class Settings(BaseSettings):
         description="Largest GeoTIFF a project may upload as a layer (phase 41)",
     )
     analysis_modules: str = Field(
-        default="movement,grazing,device_performance,contact_tracing,cardiac,vehicle_use,habitat_selection",
+        default="movement,grazing,device_performance,contact_tracing,cardiac,vehicle_use,habitat_selection,motion",
         description="The analysis modules this deployment offers, a comma list; empty turns the "
         "analysis area off (docs/ANALYTICS_PHASE1_PLAN.md, section 16)",
     )

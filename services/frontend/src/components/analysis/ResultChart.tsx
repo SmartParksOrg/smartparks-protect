@@ -1,11 +1,18 @@
 import { useTranslation } from "react-i18next";
-import { BarChart, BoxplotChart, GraphChart, LineChart } from "echarts/charts";
+import {
+  BarChart,
+  BoxplotChart,
+  GraphChart,
+  HeatmapChart,
+  LineChart,
+} from "echarts/charts";
 import {
   GridComponent,
   LegendComponent,
   MarkLineComponent,
   PolarComponent,
   TooltipComponent,
+  VisualMapComponent,
 } from "echarts/components";
 import * as echarts from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
@@ -28,6 +35,8 @@ echarts.use([
   BarChart,
   BoxplotChart,
   GraphChart,
+  HeatmapChart,
+  VisualMapComponent,
   GridComponent,
   MarkLineComponent,
   TooltipComponent,
@@ -39,11 +48,16 @@ echarts.use([
 /** The colour of a limit line: the destructive red of the tokens, on both themes. */
 const LIMIT_COLOR = "#A13D2D";
 /** The parts drawn dashed beside their solid partner: the night beside the day, the fastest
- * beside the typical. The report's `DASHED_PARTS` is the same set. */
-const DASHED_PARTS = new Set(["night", "top"]);
+ * beside the typical, the roll beside the pitch. The report's `DASHED_PARTS` is the same set. */
+const DASHED_PARTS = new Set(["night", "top", "roll"]);
+
+/** The heat grid's ramp, more is stronger: towards the dark green on the light theme and
+ * towards the light on the dark one. The report's `HEAT_RAMP` is the light one. */
+const HEAT_RAMP = ["#EEF3EF", "#90AE9B", "#52735E", "#2B3F33"];
+const HEAT_RAMP_DARK = ["#1F2A25", "#3E5A48", "#6F9480", "#CFE3D6"];
 
 /** A chart of a result document: a line or bar over time, a stacked bar, a rose of directions,
- * a box plot per category, or the contact network; the data comes from the document, the look
+ * a box plot per category, a heat grid, or the contact network; the data comes from the document, the look
  * from the brand palette. */
 export function ResultChart({
   chart,
@@ -109,6 +123,13 @@ export function ResultChart({
     if (chart.kind === "network") {
       instance.current?.setOption(
         networkOption(chart, th, dark, reduced, t),
+        true,
+      );
+      return;
+    }
+    if (chart.kind === "heat") {
+      instance.current?.setOption(
+        heatOption(chart, th, dark, reduced, language),
         true,
       );
       return;
@@ -285,6 +306,86 @@ export function ResultChart({
       aria-label={labels?.[chart.key] ?? chart.key}
     />
   );
+}
+
+/** A grid of categories against categories with a value per cell (decision D437), the first
+ * series: a grid holds one subject. The motion study's actogram, hours across and dates down;
+ * a cell without a value stays empty, since no sample is not no motion. */
+function heatOption(
+  chart: ResultChartData,
+  th: ReturnType<typeof chartTheme>,
+  dark: boolean,
+  reduced: boolean,
+  language: string,
+): echarts.EChartsCoreOption {
+  const grid = chart.series[0];
+  const xs = grid?.x ?? [];
+  const ys = grid?.y ?? [];
+  const data: [number, number, number][] = [];
+  let highest = 0;
+  (grid?.rows ?? []).forEach((row, y) =>
+    row.forEach((value, x) => {
+      if (value === null) return;
+      data.push([x, y, value]);
+      highest = Math.max(highest, value);
+    }),
+  );
+  // a date reads as a date in the reader's language; anything else as it is
+  const dates = ys.map((y) => {
+    const at = Date.parse(y);
+    return Number.isNaN(at) ? y : dayLabel(at, language);
+  });
+  const unit = chart.unit ? ` ${chart.unit}` : "";
+  return {
+    ...chartMotion(reduced),
+    tooltip: {
+      position: "top",
+      backgroundColor: th.tooltipBg,
+      textStyle: { color: th.tooltipText, fontSize: 11 },
+      formatter: (point: { value: [number, number, number] }) =>
+        `${dates[point.value[1]]}, ${xs[point.value[0]]}:00<br/>${point.value[2]}${unit}`,
+    },
+    grid: { left: 64, right: 12, top: 8, bottom: 64 },
+    xAxis: {
+      type: "category",
+      data: xs,
+      axisLabel: { color: th.text, fontSize: 10 },
+      axisLine: { lineStyle: { color: th.grid } },
+      axisTick: { show: false },
+      splitLine: { show: false },
+    },
+    yAxis: {
+      type: "category",
+      data: dates,
+      inverse: true,
+      axisLabel: { color: th.text, fontSize: 10, hideOverlap: true },
+      axisLine: { lineStyle: { color: th.grid } },
+      axisTick: { show: false },
+      splitLine: { show: false },
+    },
+    visualMap: {
+      min: 0,
+      max: highest || 1,
+      calculable: false,
+      orient: "horizontal",
+      left: "center",
+      bottom: 0,
+      itemWidth: 10,
+      itemHeight: 140,
+      precision: 1,
+      text: [`${Math.round(highest * 10) / 10}${unit}`, "0"],
+      textStyle: { color: th.text, fontSize: 10 },
+      inRange: { color: dark ? HEAT_RAMP_DARK : HEAT_RAMP },
+    },
+    series: [
+      {
+        type: "heatmap",
+        data,
+        progressive: 0,
+        emphasis: { itemStyle: { borderColor: th.text, borderWidth: 1 } },
+      },
+    ],
+  };
 }
 
 /** A box per category and subject, side by side (the cardiac study's day, night and resting,

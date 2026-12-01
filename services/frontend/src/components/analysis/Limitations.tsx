@@ -223,6 +223,46 @@ export function CardiacLimitations() {
   );
 }
 
+/** What a motion run can and cannot say: the page's short list; the report prints the long
+ * one (`MOTION_LIMITATIONS`). */
+export function MotionLimitations() {
+  const { t } = useTranslation();
+  return (
+    <details className="rounded-md border px-3 py-2 text-sm">
+      <summary className="cursor-pointer font-medium">
+        {t("What these figures can and cannot say")}
+      </summary>
+      <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">
+        <li>
+          {t(
+            "A sample is one snapshot of the accelerometer, sent with a status message, about one an hour. Activity is the change between two samples in a row: it says the device changed how it hangs, not how hard the animal worked.",
+          )}
+        </li>
+        <li>
+          {t(
+            "A steady walk that leaves the device in the same posture at both samples reads as still. Active hours per day is an estimate from about 24 samples.",
+          )}
+        </li>
+        <li>
+          {t(
+            "A silence counts neither as active nor as still. Read what the device sent before reading the figures.",
+          )}
+        </li>
+        <li>
+          {t(
+            "Pitch and roll are the device's own, by how it was mounted. They show a device that turned or fell, not the posture of the animal.",
+          )}
+        </li>
+        <li>
+          {t(
+            "There is no normal range here and no behaviour is named. One sample an hour cannot carry that.",
+          )}
+        </li>
+      </ul>
+    </details>
+  );
+}
+
 export function ContactTracingLimitations() {
   const { t } = useTranslation();
   return (

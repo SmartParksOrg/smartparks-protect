@@ -19,6 +19,8 @@ MAX_RASTER_CELLS = 4_000_000
 MAX_SURFACE_CELLS = 2_000
 #: Fewer animals than this and a habitat run skips the leave-one-individual-out validation.
 MIN_SUBJECTS_LOIO = 3
+#: A motion run reads one series per subject, like the cardiac run (phase 51).
+MAX_SUBJECTS_MOTION = 25
 MAX_DEVICES = 100
 MAX_ROWS_PER_DEVICE = 500_000
 MAX_ANIMALS_GRAZING = 100

@@ -63,6 +63,11 @@ export interface ResultChartSeries {
   /** Contact tracing: a network has nodes and edges where every other chart has points. */
   nodes?: ResultNetworkNode[];
   edges?: ResultNetworkEdge[];
+  /** A heat grid (decision D437): the names along both sides and a row of values per `y`,
+   * null for a cell without one. The motion module's actogram: hours across, dates down. */
+  x?: string[];
+  y?: string[];
+  rows?: (number | null)[][];
 }
 export interface ResultChartMark {
   /** Epoch milliseconds on the time axis. */
@@ -80,7 +85,7 @@ export interface ResultChartLimit {
 }
 export interface ResultChart {
   key: string;
-  kind: "line" | "bar" | "rose" | "stacked" | "network" | "box";
+  kind: "line" | "bar" | "rose" | "stacked" | "network" | "box" | "heat";
   unit?: string | null;
   series: ResultChartSeries[];
   /** Moments marked on a time axis, such as the event a cardiac run is read around. */
@@ -325,6 +330,16 @@ export interface CardiacOptions {
   restless: number;
 }
 
+export interface MotionOptions {
+  /** A moment inside the period to read the motion before and after (decision D438), as the
+   * datetime-local text of the form; null for none. */
+  event: string | null;
+  /** A stretch without motion shorter than this many hours is not listed. */
+  still: number;
+}
+
+export const DEFAULT_MOTION: MotionOptions = { event: null, still: 6 };
+
 export const DEFAULT_CARDIAC: CardiacOptions = {
   quietFrom: 0,
   quietTo: 5,
@@ -365,6 +380,7 @@ export interface FormState {
   grazing: GrazingOptions;
   contact: ContactOptions;
   cardiac: CardiacOptions;
+  motion: MotionOptions;
   vehicle: VehicleOptions;
   habitat: HabitatOptions;
 }
@@ -406,6 +422,10 @@ export function readFormState(params: URLSearchParams): FormState {
       quantile: numberOr(params.get("quantile"), DEFAULT_CARDIAC.quantile),
       event: params.get("event"),
       restless: numberOr(params.get("restless"), DEFAULT_CARDIAC.restless),
+    },
+    motion: {
+      event: params.get("motion_event"),
+      still: numberOr(params.get("still"), DEFAULT_MOTION.still),
     },
     contact: {
       bluetooth: params.get("bluetooth") !== "0",
@@ -517,7 +537,8 @@ export function writeFormState(state: FormState): URLSearchParams {
     params.set("quantile_mcp", String(hb.quantile));
   if (hb.sampling !== DEFAULT_HABITAT.sampling)
     params.set("sampling", String(hb.sampling));
-  if (hb.thin !== DEFAULT_HABITAT.thin) params.set("thin", String(hb.thin ?? 0));
+  if (hb.thin !== DEFAULT_HABITAT.thin)
+    params.set("thin", String(hb.thin ?? 0));
   if (hb.buffer !== DEFAULT_HABITAT.buffer)
     params.set("buffer", String(hb.buffer));
   if (!hb.loio) params.set("loio", "0");
@@ -542,6 +563,9 @@ export function writeFormState(state: FormState): URLSearchParams {
   if (cd.event) params.set("event", cd.event);
   if (cd.restless !== DEFAULT_CARDIAC.restless)
     params.set("restless", String(cd.restless));
+  const mo = state.motion;
+  if (mo.event) params.set("motion_event", mo.event);
+  if (mo.still !== DEFAULT_MOTION.still) params.set("still", String(mo.still));
   const g = state.grazing;
   for (const id of g.areas) params.append("area", id);
   if (g.weighting !== "equal") params.set("weighting", g.weighting);
@@ -694,8 +718,11 @@ export function contactTracingParameters(
 
 /** Whether the cardiac form's event date falls inside the period, which the module requires
  * (decision D289); true when there is no event. */
-export function eventInside(state: FormState, now: Date = new Date()): boolean {
-  const event = state.cardiac.event;
+export function eventInside(
+  state: FormState,
+  now: Date = new Date(),
+  event: string | null = state.cardiac.event,
+): boolean {
   const window = windowOf(state, now);
   if (!event || !window) return true;
   const at = new Date(event).getTime();
@@ -725,6 +752,26 @@ export function cardiacParameters(
     resting_quantile: c.quantile,
     ...(c.event ? { event_at: new Date(c.event).toISOString() } : {}),
     restless_activity: c.restless,
+  };
+}
+
+/** The parameters the motion module takes (decisions D434 and D438): the subjects, the period,
+ * the comparison period, the event to compare around and how long a still stretch must last;
+ * null while no subject is chosen or a custom range lacks a date. */
+export function motionParameters(
+  state: FormState,
+  now: Date = new Date(),
+): Record<string, unknown> | null {
+  const window = windowOf(state, now);
+  if (!window || state.entities.length === 0) return null;
+  const comparison = comparisonOf(state, window);
+  const m = state.motion;
+  return {
+    entity_ids: state.entities,
+    ...window,
+    ...(comparison ? { comparison } : {}),
+    ...(m.event ? { event_at: new Date(m.event).toISOString() } : {}),
+    still_hours: m.still,
   };
 }
 
@@ -1206,6 +1253,10 @@ export function formStateOfRun(run: AnalysisRun, base: FormState): FormState {
       quantile: num("resting_quantile", DEFAULT_CARDIAC.quantile),
       event: typeof p.event_at === "string" ? p.event_at : null,
       restless: num("restless_activity", DEFAULT_CARDIAC.restless),
+    },
+    motion: {
+      event: typeof p.event_at === "string" ? p.event_at : null,
+      still: num("still_hours", DEFAULT_MOTION.still),
     },
     contact: {
       bluetooth: p.bluetooth !== false,

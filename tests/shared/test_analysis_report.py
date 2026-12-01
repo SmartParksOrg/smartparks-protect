@@ -741,3 +741,55 @@ def test_a_trip_is_coloured_by_its_speed_and_outlined_over_the_limit():
     shapes = shapes_from_geometries(rows, {})
     assert [s.color for s in shapes] == [SPEED_RAMP[3], SPEED_RAMP[4]]
     assert [s.outlined for s in shapes] == [False, True]
+
+
+def test_a_motion_run_prints_its_figures_and_an_actogram_per_subject():
+    """Phase 51: the motion document's key figures as words, the heat grid drawn once per
+    subject (decision D437) and the module's own limitations."""
+    from shared.analysis.base import Period, Subject
+    from shared.analysis.modules.motion import (
+        MotionParameters,
+        build_document,
+        series_from_samples,
+        subject_figures,
+    )
+
+    start = datetime(2026, 6, 1, tzinfo=UTC)
+    period = Period(time_from=start, time_to=start + timedelta(days=3))
+    params = MotionParameters(time_from=period.time_from, time_to=period.time_to)
+    subjects = [Subject(id=A, name="Hooglander 3"), Subject(id=B, name="Hooglander 4")]
+    device = uuid.uuid4()
+    times, vectors = [], []
+    for hour in range(72):
+        at = start + timedelta(hours=hour)
+        times.append(at.timestamp())
+        by_day = 6 <= at.hour < 18
+        vectors.append(
+            ((9.81, 0.0, 0.0) if hour % 2 else (0.0, 9.81, 0.0)) if by_day else (0.0, 0.0, 9.81)
+        )
+    per_subject = {}
+    for subject in subjects:
+        series = series_from_samples(times, vectors, [device] * 72, 4 * 3600.0)
+        per_subject[(subject.id, "main")] = subject_figures(
+            series, period, UTC, params, 3600.0, None
+        )
+    document = build_document(subjects, [period], per_subject, params, [], 432, 0).model_dump(
+        mode="json"
+    )
+    inp = _input(document, module="motion", run_name=None, map=None)
+    labels = labels_for("motion", document)
+    figures = key_figures(inp, labels)
+    assert figures["columns"][:2] == ["Mean activity", "Active"]
+    assert figures["rows"][0]["cells"][1].endswith("%")
+    assert not figures["rows"][0]["cells"][1].startswith("5000")  # a percentage, once
+
+    grid = next(c for c in document["charts"] if c["kind"] == "heat")
+    svg = chart_svg(grid, labels, {})
+    assert svg.startswith("<?xml") and "2026-06-01" in svg
+
+    html = render_html(inp)
+    assert "Motion analysis" in html
+    assert "Activity by date and hour · Hooglander 3" in html
+    assert "Activity by date and hour · Hooglander 4" in html
+    assert "one sample an hour cannot carry that" in html
+    assert render_pdf(inp).startswith(b"%PDF")

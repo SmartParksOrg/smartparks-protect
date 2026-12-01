@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRightLeft,
+  Axis3d,
   Car,
   Footprints,
   HeartPulse,
@@ -110,6 +111,10 @@ export function EntityPage() {
   });
   const hasHeart = (metricsSeen.data ?? []).some(
     (m) => m.metric_key === "heart_rate",
+  );
+  // and one whose device sent accelerometer samples is offered the motion study
+  const hasMotion = (metricsSeen.data ?? []).some(
+    (m) => m.metric_key === "acceleration_x",
   );
   const now = useNow();
   const [editing, setEditing] = useState(false);
@@ -422,6 +427,15 @@ export function EntityPage() {
                   to={`/projects/${projectId}/analyze/cardiac?entity=${e.id}`}
                 >
                   <HeartPulse className="size-4" /> {t("Analyse heart")}
+                </Link>
+              </Button>
+            )}
+            {hasMotion && modules.includes("motion") && can("analysis:run") && (
+              <Button asChild variant="outline" size="sm">
+                <Link
+                  to={`/projects/${projectId}/analyze/motion?entity=${e.id}`}
+                >
+                  <Axis3d className="size-4" /> {t("Analyse motion")}
                 </Link>
               </Button>
             )}

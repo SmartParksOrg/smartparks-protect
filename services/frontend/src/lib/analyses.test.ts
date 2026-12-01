@@ -17,6 +17,7 @@ import {
   deviceSelection,
   devicePerformanceParameters,
   eventInside,
+  motionParameters,
   farFromZero,
   intensityFeatures,
   isActive,
@@ -194,6 +195,31 @@ describe("analysis form state", () => {
     const none = readFormState(new URLSearchParams("entity=a&range=7d"));
     expect(eventInside(none, now)).toBe(true);
     expect(cardiacParameters(none, now)).not.toHaveProperty("event_at");
+  });
+  it("builds the motion parameters with the event and the still length", () => {
+    const now = new Date("2026-12-01T10:00:00Z");
+    const state = readFormState(
+      new URLSearchParams(
+        "entity=a&range=30d&compare=previous&motion_event=2026-11-25T00:00:00Z&still=12",
+      ),
+    );
+    expect(motionParameters(state, now)).toMatchObject({
+      entity_ids: ["a"],
+      event_at: "2026-11-25T00:00:00.000Z",
+      still_hours: 12,
+      comparison: { time_to: "2026-11-01T10:00:00.000Z" },
+    });
+    expect(eventInside(state, now, state.motion.event)).toBe(true);
+    const round = writeFormState(state);
+    expect(round.get("motion_event")).toBe("2026-11-25T00:00:00Z");
+    expect(round.get("still")).toBe("12");
+    // the defaults stay out of the link, and no subject is no run
+    const plain = readFormState(new URLSearchParams("entity=a&range=7d"));
+    expect(writeFormState(plain).has("still")).toBe(false);
+    expect(motionParameters(plain, now)).toMatchObject({ still_hours: 6 });
+    expect(
+      motionParameters(readFormState(new URLSearchParams("range=7d")), now),
+    ).toBeNull();
   });
   it("lets a line far above zero read its own range", () => {
     const line = (values: number[]) => ({

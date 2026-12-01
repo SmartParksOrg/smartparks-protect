@@ -65,7 +65,10 @@ class Chart(BaseModel):
     #: its series carry `nodes` and `edges` instead of `points` (design section 4.3).
     #: `box` draws a box plot per category: its points carry the five numbers low, q1, median,
     #: q3 and high rather than one value (the cardiac study, decision D290).
-    kind: Literal["line", "bar", "rose", "stacked", "network", "box"]
+    #: `heat` draws a grid of categories against categories (decision D437): each series
+    #: carries `x` and `y`, the names along both sides, and `rows`, one list per `y` with a
+    #: value or nothing per `x`, instead of `data`. The motion module's actogram.
+    kind: Literal["line", "bar", "rose", "stacked", "network", "box", "heat"]
     unit: str | None = None
     series: list[dict[str, Any]]
     #: Moments to mark on a time axis, each `{at: epoch ms, label}`: an event the chart is read

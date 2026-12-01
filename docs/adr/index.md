@@ -49,3 +49,4 @@ Copy `template.md` for a new record. Number sequentially. Link the ADR from `PRO
 - [0041 An assignment boundary moves after the fact, with its neighbour, under audit](0041-assignment-boundaries-moved-after-the-fact.md)
 - [0042 Motion that explains, never decorates](0042-motion-that-explains.md)
 - [0043 An entity's fields are defined by its type, as an ordered list](0043-entity-fields-by-type.md)
+- [0044 Motion is read from accelerometer snapshots, through a source, under honest names](0044-motion-from-snapshots-through-a-source.md)

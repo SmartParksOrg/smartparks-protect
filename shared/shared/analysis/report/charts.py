@@ -15,6 +15,7 @@ matplotlib.use("Agg")
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.figure import Figure
 
 #: The frontend's `PALETTE` in `lib/chartStyle.ts`; the first entry is the brand green.
@@ -35,8 +36,8 @@ GRID = "#DCE3DE"
 #: A speed limit across a chart (vehicle use, decision D307).
 LIMIT = "#A13D2D"
 #: The parts of a day or of a figure drawn dashed beside their solid partner: the night
-#: beside the day, the fastest beside the typical.
-DASHED_PARTS = frozenset({"night", "top"})
+#: beside the day, the fastest beside the typical, the roll beside the pitch.
+DASHED_PARTS = frozenset({"night", "top", "roll"})
 #: The bars of the time per speed band in the colours of the map (`mapimage.SPEED_RAMP`).
 BAND_COLORS = ["#3C8D5A", "#B7D968", "#FBE251", "#F39A2B", "#CE3B25", "#55113A"]
 BAND_CHART = "speed_bands"
@@ -109,6 +110,8 @@ def chart_svg(
         _network(fig, series, labels)
     elif kind == "box":
         _box(fig, series, chart.get("unit"), labels, colors)
+    elif kind == "heat":
+        _heat(fig, series, chart.get("unit"))
     else:
         marks = chart.get("marks") or []
         _cartesian(
@@ -360,6 +363,37 @@ def _box(
         ax.legend(
             loc="upper center", bbox_to_anchor=(0.5, -0.14), fontsize=6.5, frameon=False, ncol=2
         )
+
+
+#: The heat grid's ramp, from the paper to the darkest brand green: more is darker.
+HEAT_RAMP = ["#EEF3EF", "#90AE9B", "#52735E", "#2B3F33"]
+
+
+def _heat(fig: Figure, series: list[dict[str, Any]], unit: str | None) -> None:
+    """A grid of categories against categories with a value per cell (decision D437): the
+    first series, since a grid holds one subject. A cell without a value stays blank."""
+    ax = fig.add_subplot(111)
+    ax.grid(visible=False)
+    grid = series[0] if series else {}
+    rows = grid.get("rows") or []
+    if not rows:
+        ax.text(0.5, 0.5, "no data", ha="center", va="center", transform=ax.transAxes)
+        ax.set_axis_off()
+        return
+    values = np.array([[np.nan if v is None else float(v) for v in row] for row in rows])
+    ramp = LinearSegmentedColormap.from_list("protect_heat", HEAT_RAMP)
+    image = ax.imshow(values, aspect="auto", cmap=ramp, interpolation="nearest", vmin=0)
+    xs, ys = grid.get("x") or [], grid.get("y") or []
+    x_step = max(1, len(xs) // 8)
+    ax.set_xticks(range(0, len(xs), x_step))
+    ax.set_xticklabels([str(x) for x in xs[::x_step]])
+    y_step = max(1, len(ys) // 6)
+    ax.set_yticks(range(0, len(ys), y_step))
+    ax.set_yticklabels([str(y) for y in ys[::y_step]])
+    bar = fig.colorbar(image, ax=ax, fraction=0.04, pad=0.02)
+    bar.outline.set_visible(False)
+    if unit:
+        bar.set_label(unit)
 
 
 def _rose(

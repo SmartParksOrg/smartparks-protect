@@ -114,11 +114,13 @@ nav:
       - Cardiac monitoring: analytics/cardiac.md
       - Vehicle use: analytics/vehicle-use.md
       - Habitat selection: analytics/habitat-selection.md
+      - Motion: analytics/motion.md
       - Analysis design (phase 1): ANALYTICS_PHASE1_PLAN.md
       - Analysis design (device performance): ANALYTICS_DEVICE_PERFORMANCE_PLAN.md
       - Analysis design (phase 2): ANALYTICS_PHASE2_PLAN.md
       - Analysis design (contact tracing): ANALYTICS_CONTACT_TRACING_PLAN.md
       - Analysis design (habitat selection): HABITAT_SELECTION_PLAN.md
+      - Analysis design (motion): MOTION_PLAN.md
       - Offload stations design (LP0 files): LP0_OFFLOAD_PLAN.md
   - Rules:
       - rules/index.md

@@ -43,6 +43,7 @@ from shared.analysis.limits import (
     MAX_SUBJECTS_CARDIAC,
     MAX_SUBJECTS_CONTACT,
     MAX_SUBJECTS_HABITAT,
+    MAX_SUBJECTS_MOTION,
     MAX_SUBJECTS_MOVEMENT,
     MAX_SUBJECTS_VEHICLE,
 )
@@ -83,6 +84,7 @@ SUBJECT_LIMITS = {
     "cardiac": MAX_SUBJECTS_CARDIAC,
     "vehicle_use": MAX_SUBJECTS_VEHICLE,
     "habitat_selection": MAX_SUBJECTS_HABITAT,
+    "motion": MAX_SUBJECTS_MOTION,
 }
 
 

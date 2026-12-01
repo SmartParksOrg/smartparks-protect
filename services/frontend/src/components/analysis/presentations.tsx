@@ -16,9 +16,13 @@ import {
   DevicePerformanceLimitations,
   GrazingLimitations,
   HabitatLimitations,
+  MotionLimitations,
   MovementLimitations,
   VehicleLimitations,
 } from "@/components/analysis/Limitations";
+import { MotionCharts } from "@/components/analysis/MotionCharts";
+import { MotionSummary } from "@/components/analysis/MotionSummary";
+import { MotionTables } from "@/components/analysis/MotionTables";
 import { RestStrip } from "@/components/analysis/RestStrip";
 import { ResultMap } from "@/components/analysis/ResultMap";
 import { ResultTable } from "@/components/analysis/ResultTable";
@@ -289,6 +293,27 @@ export function cardiacPresentation(t: Translate): Presentation {
   };
 }
 
+/** The motion study (docs/analytics/motion.md): a card per subject with what the device sent
+ * first, the actogram and the charts by question, the tables with their moments and figures
+ * in words, and no map: motion from an accelerometer has no place on one. */
+export function motionPresentation(t: Translate): Presentation {
+  const labels = motionLabels(t);
+  return {
+    labels,
+    render: {
+      summary: (document) => <MotionSummary document={document} />,
+      map: () => null,
+      charts: (document, _run, colors) => (
+        <MotionCharts document={document} labels={labels} colors={colors} />
+      ),
+      tables: (document) => (
+        <MotionTables document={document} labels={labels} />
+      ),
+      after: () => <MotionLimitations />,
+    },
+  };
+}
+
 /** The document tables drawn as plain tables under the map; the others live in the cards. */
 const TABLES_SHOWN = new Set(["errors", "reboots"]);
 
@@ -361,6 +386,7 @@ export const devicePerformanceLabels = (
   device: t("Device"),
   period: t("Period"),
   main: t("This period"),
+  previous: t("The period before"),
   comparison: t("Before"),
   level: t("Level"),
   source: t("Data source"),
@@ -469,6 +495,7 @@ export const movementLabels = (t: Translate): Record<string, string> => ({
   subject: t("Subject"),
   period: t("Period"),
   main: t("This period"),
+  previous: t("The period before"),
   comparison: t("Before"),
   mean: t("Mean"),
   sd: t("Standard deviation"),
@@ -525,6 +552,7 @@ export const habitatLabels = (t: Translate): Record<string, string> => ({
   subject: t("Animal"),
   period: t("Period"),
   main: t("This period"),
+  previous: t("The period before"),
   mean: t("Mean"),
   fixes: t("Fixes"),
   domain_ha: t("Available area (ha)"),
@@ -564,6 +592,7 @@ export const vehicleLabels = (t: Translate): Record<string, string> => ({
   subject: t("Vehicle"),
   period: t("Period"),
   main: t("This period"),
+  previous: t("The period before"),
   comparison: t("Before"),
   mean: t("Mean"),
   fixes: t("Fixes"),
@@ -659,6 +688,63 @@ export const cardiacLabels = (t: Translate): Record<string, string> => ({
   daily_temperature: t("Tag temperature per day, by day and by night"),
 });
 
+/** The human names of the motion result's keys; the report's `MOTION_LABELS` in English. */
+export const motionLabels = (t: Translate): Record<string, string> => ({
+  motion: t("Motion"),
+  coverage: t("What the device sent"),
+  still: t("Still stretches"),
+  event: t("Before and after the event"),
+  comparison: t("Against the period before"),
+  event_at: t("Event"),
+  subject: t("Subject"),
+  figure: t("Figure"),
+  mean: t("Mean activity"),
+  active_share: t("Active"),
+  longest_still: t("Longest still stretch"),
+  pitch: t("Pitch"),
+  roll: t("Roll"),
+  day: t("Day"),
+  night: t("Night"),
+  from: t("From"),
+  to: t("To"),
+  hours: t("Hours"),
+  samples: t("Samples"),
+  before: t("Before"),
+  after: t("After"),
+  main: t("This period"),
+  previous: t("The period before"),
+  change: t("Difference"),
+  day_night: t("Day against night"),
+  dates: t("Over the dates"),
+  rhythm_activity: t("Activity by hour of the day"),
+  rhythm_active: t("Active share by hour of the day"),
+  parts_activity: t("Activity by day and by night"),
+  parts_active: t("Active share by day and by night"),
+  daily_activity: t("Activity per day"),
+  daily_active: t("Active share per day"),
+  daily_posture: t("Posture per day"),
+  actogram: t("Activity by date and hour"),
+  // the columns of the tables the module writes in words
+  Subject: t("Subject"),
+  Samples: t("Samples"),
+  Pairs: t("Pairs"),
+  Expected: t("Expected"),
+  Devices: t("Devices"),
+  "Mean activity (m/s²)": t("Mean activity (m/s²)"),
+  "Median activity (m/s²)": t("Median activity (m/s²)"),
+  "High activity (p90, m/s²)": t("High activity (p90, m/s²)"),
+  "Active (%)": t("Active (%)"),
+  "Active by day (%)": t("Active by day (%)"),
+  "Active by night (%)": t("Active by night (%)"),
+  "Active hours per day": t("Active hours per day"),
+  "Pitch (°)": t("Pitch (°)"),
+  "Roll (°)": t("Roll (°)"),
+  "Longest still stretch (hours)": t("Longest still stretch (hours)"),
+  "Usual interval (minutes)": t("Usual interval (minutes)"),
+  "Share received (%)": t("Share received (%)"),
+  "Longest silence (hours)": t("Longest silence (hours)"),
+});
+
 export const contactTracingLabels = (t: Translate): Record<string, string> => ({
   pairs: t("Pairs"),
   subjects: t("Subjects"),
@@ -678,6 +764,7 @@ export const contactTracingLabels = (t: Translate): Record<string, string> => ({
   contacts_by_hour: t("Contacts by hour of day"),
   network: t("Contact network"),
   main: t("This period"),
+  previous: t("The period before"),
   comparison: t("Before"),
 });
 
@@ -688,6 +775,7 @@ export const grazingLabels = (t: Translate): Record<string, string> => ({
   animal: t("Animal"),
   metric: t("Figure"),
   main: t("This period"),
+  previous: t("The period before"),
   comparison: t("Before"),
   change_percent: t("Change (%)"),
   area_a: t("Area"),

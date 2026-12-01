@@ -334,6 +334,9 @@ class AnalysisModuleKey(StrEnum):
     #: Which habitat an animal selected against what was available, through hrHSA (phase 41,
     #: decision D313).
     HABITAT_SELECTION = "habitat_selection"
+    #: How active an animal was, from its device's accelerometer samples (phase 51, decision
+    #: D434).
+    MOTION = "motion"
 
 
 class NotificationChannel(StrEnum):

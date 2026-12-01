@@ -6,6 +6,7 @@ import type { LucideIcon } from "lucide-react";
 import type { PermissionKey } from "@/lib/permissions";
 import {
   Activity,
+  Axis3d,
   Bell,
   Bot,
   Boxes,
@@ -151,6 +152,12 @@ export const projectSections: NavSection[] = [
         icon: TreePine,
         to: "analyze/habitat",
         module: "habitat_selection",
+      },
+      {
+        label: t("Motion"),
+        icon: Axis3d,
+        to: "analyze/motion",
+        module: "motion",
       },
     ],
   },

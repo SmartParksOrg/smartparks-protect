@@ -30,6 +30,7 @@ MODULE_LABELS = {
     "cardiac": "Cardiac monitoring",
     "vehicle_use": "Vehicle use",
     "habitat_selection": "Habitat selection",
+    "motion": "Motion",
 }
 
 #: The human names of the result keys, the frontend's `presentations.tsx` in English.
@@ -37,6 +38,7 @@ MOVEMENT_LABELS: dict[str, str] = {
     "subject": "Subject",
     "period": "Period",
     "main": "This period",
+    "previous": "Comparison period",
     "comparison": "Before",
     "mean": "Mean",
     "sd": "Standard deviation",
@@ -87,6 +89,7 @@ VEHICLE_LABELS: dict[str, str] = {
     "subject": "Vehicle",
     "period": "Period",
     "main": "This period",
+    "previous": "Comparison period",
     "comparison": "Before",
     "mean": "Mean",
     "fixes": "Fixes",
@@ -164,6 +167,7 @@ HABITAT_LABELS: dict[str, str] = {
     "subject": "Animal",
     "period": "Period",
     "main": "This period",
+    "previous": "Comparison period",
     "mean": "Mean",
     "fixes": "Fixes",
     "domain_ha": "Available area (ha)",
@@ -228,6 +232,7 @@ GRAZING_LABELS: dict[str, str] = {
     "animal": "Animal",
     "metric": "Figure",
     "main": "This period",
+    "previous": "Comparison period",
     "comparison": "Before",
     "change_percent": "Change (%)",
     "area_a": "Area",
@@ -273,6 +278,7 @@ DEVICE_PERFORMANCE_LABELS: dict[str, str] = {
     "device": "Device",
     "period": "Period",
     "main": "This period",
+    "previous": "Comparison period",
     "comparison": "Before",
     "level": "Level",
     "source": "Data source",
@@ -577,6 +583,69 @@ CARDIAC_LIMITATIONS = [
     "with no model and no p-value. One animal's record is not a sample.",
     "The tag's activity maximum, active minutes, impedance and mode sum are not interpreted.",
 ]
+#: The motion study's keys (phase 51, decisions D434 to D440), the frontend's `motionLabels`.
+MOTION_LABELS: dict[str, str] = {
+    "subject": "Subject",
+    "motion": "Motion",
+    "coverage": "What the device sent",
+    "still": "Still stretches",
+    "event": "Before and after the event",
+    "comparison": "Against the comparison period",
+    "mean": "Mean activity",
+    "active_share": "Active",
+    "active_hours": "Active hours per day",
+    "longest_still": "Longest still stretch",
+    "pitch": "Pitch",
+    "roll": "Roll",
+    "day": "Day",
+    "night": "Night",
+    "event_at": "Event",
+    "figure": "Figure",
+    "from": "From",
+    "to": "To",
+    "hours": "Hours",
+    "samples": "Samples",
+    "before": "Before",
+    "after": "After",
+    "main": "This period",
+    "previous": "Comparison period",
+    "change": "Difference",
+    "rhythm_activity": "Activity by hour of the day",
+    "rhythm_active": "Active share by hour of the day",
+    "parts_activity": "Activity by day and by night",
+    "parts_active": "Active share by day and by night",
+    "daily_activity": "Activity per day",
+    "daily_active": "Active share per day",
+    "daily_posture": "Posture per day",
+    "actogram": "Activity by date and hour",
+}
+MOTION_KEY_FIGURES: list[tuple[str, str]] = [
+    ("mean", "m/s²"),
+    ("active_share", "%"),
+    ("active_hours", "h"),
+    ("longest_still", "h"),
+    ("pitch", "°"),
+    ("roll", "°"),
+]
+MOTION_LIMITATIONS = [
+    "What the device sent comes first: a quiet hour and a missing hour look the same in a "
+    "chart, and only the coverage table tells them apart.",
+    "A sample is one snapshot of the accelerometer, sent with a status message, about one an "
+    "hour. Activity is the change of that vector between two samples in a row. It says the "
+    "device changed how it hangs, not how hard the animal worked.",
+    "A sample counts as active on one change of 2.0 m/s² or more, or on the second of two "
+    "changes in a row of 1.4 m/s² or more: the rule of the Movement line on the device page. "
+    "A steady walk that leaves the device in the same posture at both samples reads as still.",
+    "Active hours per day is the active share times 24, an estimate from about 24 samples.",
+    "Two samples farther apart than the gap, or from two devices, are not compared. A silence "
+    "counts neither as active nor as still.",
+    "Pitch and roll are the device's own, by how it was mounted. They show a device that "
+    "turned or fell, not the posture of the animal.",
+    "There is no normal range and no behaviour is named: one sample an hour cannot carry that.",
+    "Day and night split at the horizon, by the sun at the animal's mean position in the "
+    "period; without a position they fall back to 06:00 and 18:00 on the local clock.",
+    "Before and after an event is descriptive, with no model and no p-value.",
+]
 #: Options every run carries that a module does not read, left off its settings block: the
 #: cardiac study has no fixes, so no gap between them.
 UNUSED_OPTIONS: dict[str, tuple[str, ...]] = {"cardiac": ("gap_hours",)}
@@ -596,6 +665,7 @@ OPTION_LABELS: list[tuple[str, str]] = [
     ("quiet_to_hour", "Quiet hours to"),
     ("resting_quantile", "Resting quantile"),
     ("restless_activity", "Restless above (activity)"),
+    ("still_hours", "Still stretch from (hours)"),
     ("stop_radius_m", "Stop radius (m)"),
     ("moving_kmh", "Moving above (km/h)"),
     ("stop_minutes", "Stop after (minutes)"),
@@ -673,6 +743,7 @@ def labels_for(module: str, document: dict[str, Any]) -> dict[str, str]:
         "cardiac": CARDIAC_LABELS,
         "vehicle_use": VEHICLE_LABELS,
         "habitat_selection": HABITAT_LABELS,
+        "motion": MOTION_LABELS,
     }
     labels = dict(by_module.get(module, MOVEMENT_LABELS))
     for subject in document.get("subjects", []):
@@ -977,6 +1048,8 @@ def key_figures(inp: ReportInput, labels: dict[str, str]) -> dict[str, Any]:
         return _device_figures(inp, labels)
     if inp.module == "cardiac":
         return _cardiac_figures(inp, labels)
+    if inp.module == "motion":
+        return _motion_figures(inp, labels)
     if inp.module == "grazing":
         metrics = GRAZING_KEY_FIGURES
         rows_source = [
@@ -1033,6 +1106,52 @@ def _cardiac_figure(figures: dict[str, Any], key: str) -> Any:
         return (figures.get("restless") or {}).get("median_minutes")
     spread = figures.get("tag_temperature" if key == "temperature" else key)
     return spread.get("median") if isinstance(spread, dict) else None
+
+
+def _motion_figure(figures: dict[str, Any], key: str) -> Any:
+    """One key figure of a subject of a motion run."""
+    if key == "mean":
+        return (figures.get("activity") or {}).get("mean")
+    if key == "active_hours":
+        return figures.get("active_hours_per_day")
+    if key == "longest_still":
+        return (figures.get("still") or {}).get("longest_hours")
+    if key in ("pitch", "roll"):
+        return (figures.get("posture") or {}).get(key)
+    if key == "active_share":
+        # the document holds a percentage, the cards' format takes a share
+        value = figures.get(key)
+        return None if value is None else float(value) / 100
+    return figures.get(key)
+
+
+def _motion_figures(inp: ReportInput, labels: dict[str, str]) -> dict[str, Any]:
+    """The motion cards as one table: a row per subject, the comparison period's figure in
+    brackets."""
+    summary = inp.document.get("summary", {})
+    main = summary.get("subjects") or {}
+    before = summary.get("comparison") or {}
+    rows = []
+    for subject in inp.document.get("subjects", []):
+        key = str(subject["id"])
+        figures = main.get(key)
+        cells = []
+        for metric, unit in MOTION_KEY_FIGURES:
+            if not isinstance(figures, dict) or not (figures.get("coverage") or {}).get("samples"):
+                cells.append("no samples")
+                continue
+            text = fmt_figure(_motion_figure(figures, metric), unit)
+            if isinstance(before.get(key), dict):
+                text += f" ({fmt_figure(_motion_figure(before[key], metric), unit)})"
+            cells.append(text)
+        rows.append({"name": subject["name"], "note": subject.get("type") or "", "cells": cells})
+    return {
+        "first": "Subject",
+        "columns": [labels.get(m, m) for m, _ in MOTION_KEY_FIGURES],
+        "rows": rows,
+        "note": "The figure in brackets is the comparison period." if before else "",
+        "herd": None,
+    }
 
 
 def _cardiac_figures(inp: ReportInput, labels: dict[str, str]) -> dict[str, Any]:
@@ -1156,6 +1275,21 @@ def map_legend(document: dict[str, Any], colors: dict[str, str]) -> list[dict[st
     return entries
 
 
+def _per_page(charts: list[dict[str, Any]], labels: dict[str, str]) -> list[dict[str, Any]]:
+    """The charts as the paper prints them: a heat grid holds one subject, so a chart with a
+    grid per subject becomes a chart per subject, named after it (decision D437)."""
+    out: list[dict[str, Any]] = []
+    for chart in charts:
+        if chart.get("kind") != "heat":
+            out.append(chart)
+            continue
+        base = labels.get(chart["key"], chart["key"])
+        for series in chart.get("series", []):
+            name = labels.get(str(series.get("subject")), "")
+            out.append({**chart, "series": [series], "title": f"{base} · {name}" if name else base})
+    return out
+
+
 def render_html(inp: ReportInput) -> str:
     document = inp.document
     labels = labels_for(inp.module, document)
@@ -1167,7 +1301,7 @@ def render_html(inp: ReportInput) -> str:
         if devices
         else [
             {
-                "title": labels.get(c["key"], c["key"]),
+                "title": c.get("title") or labels.get(c["key"], c["key"]),
                 "svg": _data_uri(
                     chart_svg(
                         c, labels, colors, width_in=CHART_WIDTH_IN, height_in=CHART_HEIGHT_IN
@@ -1175,7 +1309,7 @@ def render_html(inp: ReportInput) -> str:
                     "image/svg+xml",
                 ),
             }
-            for c in document.get("charts", [])
+            for c in _per_page(document.get("charts", []), labels)
         ]
     )
     # a device run prints the fleet table as its key figures and the area cards per device,
@@ -1245,6 +1379,8 @@ def render_html(inp: ReportInput) -> str:
             if inp.module == "vehicle_use"
             else HABITAT_LIMITATIONS
             if inp.module == "habitat_selection"
+            else MOTION_LIMITATIONS
+            if inp.module == "motion"
             else MOVEMENT_LIMITATIONS
         ),
         version=inp.version,

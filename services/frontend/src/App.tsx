@@ -79,6 +79,11 @@ const CardiacPage = lazy(() =>
     default: m.CardiacPage,
   })),
 );
+const MotionPage = lazy(() =>
+  import("@/pages/project/MotionPage").then((m) => ({
+    default: m.MotionPage,
+  })),
+);
 const VehiclePage = lazy(() =>
   import("@/pages/project/VehiclePage").then((m) => ({
     default: m.VehiclePage,
@@ -329,6 +334,9 @@ export default function App() {
                   element={<RequireAnalysisModule module="habitat_selection" />}
                 >
                   <Route path="analyze/habitat" element={<HabitatPage />} />
+                </Route>
+                <Route element={<RequireAnalysisModule module="motion" />}>
+                  <Route path="analyze/motion" element={<MotionPage />} />
                 </Route>
                 <Route
                   element={

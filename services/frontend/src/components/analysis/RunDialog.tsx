@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import type { AnalysisRun } from "@/api/types";
 import { CardiacForm } from "@/components/analysis/CardiacForm";
+import { MotionForm } from "@/components/analysis/MotionForm";
 import { ContactTracingForm } from "@/components/analysis/ContactTracingForm";
 import { DevicePerformanceForm } from "@/components/analysis/DevicePerformanceForm";
 import { GrazingForm } from "@/components/analysis/GrazingForm";
@@ -26,7 +27,8 @@ export type AnalysisModuleKey =
   | "contact_tracing"
   | "cardiac"
   | "vehicle_use"
-  | "habitat_selection";
+  | "habitat_selection"
+  | "motion";
 
 /** The one place an analysis is set up: a dialog with the module's form, for a new run or
  * for a change to an existing one (its settings filled in; "Run as new" keeps the old run,
@@ -69,7 +71,9 @@ export function RunDialog({
                         ? t("New vehicle use analysis")
                         : module === "habitat_selection"
                           ? t("New habitat selection analysis")
-                          : t("New device performance analysis")}
+                          : module === "motion"
+                            ? t("New motion analysis")
+                            : t("New device performance analysis")}
           </DialogTitle>
           <DialogDescription>
             {editing
@@ -129,5 +133,6 @@ function RunDialogBody({
   if (module === "cardiac") return <CardiacForm {...props} />;
   if (module === "vehicle_use") return <VehicleForm {...props} />;
   if (module === "habitat_selection") return <HabitatForm {...props} />;
+  if (module === "motion") return <MotionForm {...props} />;
   return <DevicePerformanceForm {...props} />;
 }
