@@ -252,11 +252,7 @@ export function HabitatForm({
           </Select>
         </div>
         {state.range === "custom" && (
-          <DateRangeField
-            from={state.from}
-            to={state.to}
-            onChange={onChange}
-          />
+          <DateRangeField from={state.from} to={state.to} onChange={onChange} />
         )}
         {mayRun && !editing && (
           <Button
@@ -270,7 +266,7 @@ export function HabitatForm({
           </Button>
         )}
         {mayRun && editing && (
-          <>
+          <div className="flex w-full flex-wrap gap-2 sm:w-auto">
             <Button
               type="button"
               size="sm"
@@ -290,7 +286,7 @@ export function HabitatForm({
             >
               <Play className="size-4" /> {t("Run and replace")}
             </Button>
-          </>
+          </div>
         )}
       </div>
       {chosen.some((c) => c.kind === "continuous") && (

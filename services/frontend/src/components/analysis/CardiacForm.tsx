@@ -258,7 +258,7 @@ export function CardiacForm({
           <Input
             type="datetime-local"
             aria-label={t("Event, to compare before and after")}
-            className="h-8 w-48"
+            className="h-8 w-60"
             value={inputValue(c.event)}
             onChange={(ev) => cardiac({ event: ev.target.value || null })}
           />
@@ -275,7 +275,7 @@ export function CardiacForm({
           </Button>
         )}
         {mayRun && editing && (
-          <>
+          <div className="flex w-full flex-wrap gap-2 sm:w-auto">
             <Button
               type="button"
               size="sm"
@@ -295,7 +295,7 @@ export function CardiacForm({
             >
               {t("Run and replace")}
             </Button>
-          </>
+          </div>
         )}
       </div>
 

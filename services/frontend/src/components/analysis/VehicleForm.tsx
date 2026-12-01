@@ -276,7 +276,7 @@ export function VehicleForm({
           </Button>
         )}
         {mayRun && editing && (
-          <>
+          <div className="flex w-full flex-wrap gap-2 sm:w-auto">
             <Button
               type="button"
               size="sm"
@@ -296,7 +296,7 @@ export function VehicleForm({
             >
               <Play className="size-4" /> {t("Run and replace")}
             </Button>
-          </>
+          </div>
         )}
       </div>
       <button

@@ -11,6 +11,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { useIsPhone } from "@/hooks/useMediaQuery";
 
 /** The text of a `datetime-local` input for a day's start or end, in the browser's zone. */
 function dayText(date: Date, end: boolean): string {
@@ -32,9 +33,11 @@ function dayOf(value: string | null): Date | undefined {
 /**
  * One From to To control for a custom period (Tim, 2026-09-27: two separate inputs read as
  * two questions): a button naming the range and a two month calendar under it, where the first
- * click is the start and the second the end. The period covers whole days, from the start of
- * the first to the end of the last, in the browser's zone, which is what the two inputs carried
- * as well.
+ * click after opening is the start and the second the end. On a phone it is one month, since
+ * two under each other are taller than the screen and the top with its arrows fell off it
+ * (Tim, 2026-12-01), and the calendar never grows past the room the screen leaves. The period
+ * covers whole days, from the start of the first to the end of the last, in the browser's
+ * zone, which is what the two inputs carried as well.
  */
 export function DateRangeField({
   from,
@@ -47,6 +50,9 @@ export function DateRangeField({
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  // the day tapped first since the calendar opened
+  const [start, setStart] = useState<Date | null>(null);
+  const phone = useIsPhone();
   const range: DateRange | undefined = dayOf(from)
     ? { from: dayOf(from), to: dayOf(to) }
     : undefined;
@@ -64,7 +70,13 @@ export function DateRangeField({
   return (
     <div className="space-y-1">
       <Label className="text-xs">{t("From – To")}</Label>
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover
+        open={open}
+        onOpenChange={(next) => {
+          setStart(null);
+          setOpen(next);
+        }}
+      >
         <PopoverTrigger asChild>
           <Button
             type="button"
@@ -76,21 +88,35 @@ export function DateRangeField({
             {text}
           </Button>
         </PopoverTrigger>
-        <PopoverContent className="w-auto p-0" align="start">
+        <PopoverContent
+          className="max-h-(--radix-popover-content-available-height) w-auto max-w-(--radix-popover-content-available-width) overflow-auto p-0"
+          align="start"
+          collisionPadding={8}
+        >
           <Calendar
             mode="range"
-            numberOfMonths={2}
+            numberOfMonths={phone ? 1 : 2}
             selected={range}
-            // an analysis looks back: the month before this one and this one open first
-            defaultMonth={range?.from ?? lastMonth()}
+            // an analysis looks back: the month before this one and this one open first, or
+            // this month alone on a phone
+            defaultMonth={range?.from ?? (phone ? new Date() : lastMonth())}
             weekStartsOn={1}
             disabled={{ after: new Date() }}
-            onSelect={(next) => {
+            onSelect={(_next, day) => {
+              // the first tap after opening starts a new range and the second ends it,
+              // whatever was chosen before: the picker's own rule moves one end of a
+              // complete range, which closed the calendar after a single tap
+              if (!start) {
+                setStart(day);
+                onChange({ from: dayText(day, false), to: null });
+                return;
+              }
+              const [first, last] = day < start ? [day, start] : [start, day];
               onChange({
-                from: next?.from ? dayText(next.from, false) : null,
-                to: next?.to ? dayText(next.to, true) : null,
+                from: dayText(first, false),
+                to: dayText(last, true),
               });
-              if (next?.from && next?.to) setOpen(false);
+              setOpen(false);
             }}
           />
         </PopoverContent>
