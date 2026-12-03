@@ -15,7 +15,7 @@ from datetime import datetime, timedelta
 from typing import Any, Literal, cast
 
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import Select, func, select
+from sqlalchemy import Select, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shared.bus import RedisStreamsBus, Topic
@@ -67,7 +67,10 @@ log = get_logger("curation")
 MAX_JOB_ROWS = 200_000
 PREVIEW_SAMPLES = 10
 IMPACT_SCAN = 5_000
-BATCH = 500
+#: Records per transaction of a job. The job's row counts them after each, so this is also how
+#: often a person watching sees the figure move (it was 500, about 25 s on dev, which read
+#: as a job that stood still; Tim, 2026-12-03).
+BATCH = 100
 
 
 class Transformation(BaseModel):
@@ -158,7 +161,13 @@ def validate_job(job: CurationJob) -> Transformation:
 def conditions(job: CurationJob, transformation: Transformation) -> list[Any]:
     model = model_for(job.target_type)
     conditions: list[Any] = [
-        model.project_id == job.project_id,
+        # a clock repair takes the device's records without a project too: a record dated in
+        # the future was stamped by its wrong time, which may lie outside every assignment,
+        # and the time correction gives it the project and entity of its real time. The
+        # endpoint checks that the device is the project's
+        or_(model.project_id == job.project_id, model.project_id.is_(None))
+        if transformation.kind == "clock_repair"
+        else model.project_id == job.project_id,
         in_window(model, job.time_from, job.time_to),
     ]
     if job.device_ids:

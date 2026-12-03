@@ -237,7 +237,6 @@
   "{{done}} of {{total}} done, {{queued}} waiting": "{{done}} van {{total}} gedaan, {{queued}} wachtend",
   "{{done}} of {{total}} frames decoded, {{percent}}%": "{{done}} van {{total}} frames gedecodeerd, {{percent}}%",
   "{{done}} of {{total}} records given their project and entity": "{{done}} van {{total}} records hebben hun project en entiteit gekregen",
-  "{{email}} already has an account and is a member of every project chosen; nothing to add.": "{{email}} heeft al een account en is lid van elk gekozen project; niets toe te voegen.",
   "{{email}} already has an account, so no mail went out: added to {{projects}}.": "{{email}} heeft al een account, dus er is geen mail verstuurd: toegevoegd aan {{projects}}.",
   "{{email}} is deleted with every membership and session. The audit trail keeps the deletion. This cannot be undone.": "{{email}} wordt verwijderd met elk lidmaatschap en elke sessie. Het auditlogboek bewaart de verwijdering. Dit kan niet ongedaan worden gemaakt.",
   "{{email}} loses access to {{project}}.": "{{email}} verliest toegang tot {{project}}.",
@@ -3738,5 +3737,16 @@
   "This device's clock runs {{error}} ahead. A record that arrives live with that error is corrected at once; {{count}} so far._one": "De klok van dit apparaat loopt {{error}} voor. Een record dat live aankomt met die fout wordt meteen gecorrigeerd; {{count}} tot nu toe.",
   "This device's clock runs {{error}} ahead. A record that arrives live with that error is corrected at once; {{count}} so far._other": "De klok van dit apparaat loopt {{error}} voor. Een record dat live aankomt met die fout wordt meteen gecorrigeerd; {{count}} tot nu toe.",
   "This project requires approval: the repair is proposed and runs once another person approves it.": "Dit project vereist goedkeuring: de reparatie wordt voorgesteld en loopt zodra iemand anders haar goedkeurt.",
-  "What was corrected stays corrected. Records that arrive from now on with a clock ahead are held invalid again until someone repairs them.": "Wat gecorrigeerd is, blijft gecorrigeerd. Records die vanaf nu aankomen met een klok die voorloopt, worden weer ongeldig vastgehouden tot iemand ze repareert."
+  "What was corrected stays corrected. Records that arrive from now on with a clock ahead are held invalid again until someone repairs them.": "Wat gecorrigeerd is, blijft gecorrigeerd. Records die vanaf nu aankomen met een klok die voorloopt, worden weer ongeldig vastgehouden tot iemand ze repareert.",
+  "{{email}} already has an account and is a member of every project chosen; nothing to add. Someone who cannot sign in asks for a new password on the sign-in page, or open the user and send the password reset mail.": "{{email}} heeft al een account en is lid van elk gekozen project; niets toe te voegen. Wie niet kan inloggen vraagt een nieuw wachtwoord aan op de inlogpagina, of open de gebruiker en stuur de mail voor een nieuw wachtwoord.",
+  "{{email}} already has an account, so no invitation went out: added to this project as a member.": "{{email}} heeft al een account, dus er ging geen uitnodiging uit: toegevoegd aan dit project als lid.",
+  "An account with this email address exists, so there is nothing to register. Sign in with it.": "Er bestaat al een account met dit e-mailadres, dus er valt niets te registreren. Log daarmee in.",
+  "Forgot your password? Ask for a new one": "Wachtwoord vergeten? Vraag een nieuw aan",
+  "Member added": "Lid toegevoegd",
+  "Send password reset mail": "Stuur mail voor nieuw wachtwoord",
+  "You have an account already": "Je hebt al een account",
+  "A repair of {{count}} records waits for another person's approval._one": "Een reparatie van {{count}} record wacht op goedkeuring door iemand anders.",
+  "A repair of {{count}} records waits for another person's approval._other": "Een reparatie van {{count}} records wacht op goedkeuring door iemand anders.",
+  "Correcting the times: {{done}} of {{total}} records done, {{percent}}%.": "De tijden worden gecorrigeerd: {{done}} van {{total}} records klaar, {{percent}}%.",
+  "This runs in the background, about twenty records a second. You can leave the page; the notice goes when it is done.": "Dit loopt op de achtergrond, ongeveer twintig records per seconde. Je kunt de pagina verlaten; de melding verdwijnt als het klaar is."
 }

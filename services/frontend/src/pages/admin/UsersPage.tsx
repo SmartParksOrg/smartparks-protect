@@ -74,7 +74,7 @@ export function UsersPage() {
       if (d.invitation) {
         setNote(d.invitation.mail_sent ? null : t("The invitation was not mailed ({{reason}}). Share this registration link with the person instead: {{link}}", { reason: d.invitation.mail_reason ?? t("unknown reason"), link: d.invitation.registration_link ?? "" }));
       } else {
-        setNote((d.added_projects ?? []).length ? t("{{email}} already has an account, so no mail went out: added to {{projects}}.", { email: known?.email ?? "", projects: (d.added_projects ?? []).join(", ") }) : t("{{email}} already has an account and is a member of every project chosen; nothing to add.", { email: known?.email ?? "" }));
+        setNote((d.added_projects ?? []).length ? t("{{email}} already has an account, so no mail went out: added to {{projects}}.", { email: known?.email ?? "", projects: (d.added_projects ?? []).join(", ") }) : t("{{email}} already has an account and is a member of every project chosen; nothing to add. Someone who cannot sign in asks for a new password on the sign-in page, or open the user and send the password reset mail.", { email: known?.email ?? "" }));
       }
     },
   });

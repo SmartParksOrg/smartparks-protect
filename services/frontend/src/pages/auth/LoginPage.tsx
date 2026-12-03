@@ -50,11 +50,11 @@ export function LoginPage() {
     try {
       await login(values.email, values.password);
     } catch (error) {
+      const wrong = error instanceof ApiError && error.status === 400;
       form.setError("root", {
-        message:
-          error instanceof ApiError && error.status === 400
-            ? t("Wrong email or password")
-            : (error as Error).message,
+        // the type tells the form to offer the password reset beside the message
+        type: wrong ? "credentials" : "server",
+        message: wrong ? t("Wrong email or password") : (error as Error).message,
       });
     }
   });
@@ -114,7 +114,17 @@ export function LoginPage() {
           )}
         </div>
         {form.formState.errors.root && (
-          <Callout kind="error">{form.formState.errors.root.message}</Callout>
+          <Callout kind="error">
+            {form.formState.errors.root.message}
+            {form.formState.errors.root.type === "credentials" && (
+              <>
+                {" "}
+                <Link to="/forgot-password" className="underline">
+                  {t("Forgot your password? Ask for a new one")}
+                </Link>
+              </>
+            )}
+          </Callout>
         )}
         <Button type="submit" disabled={form.formState.isSubmitting}>
           {form.formState.isSubmitting ? t("Signing in…") : t("Sign in")}

@@ -58,6 +58,10 @@ A device in a project is its project admins' to manage (decision D337, Tim, 2026
 
 Nobody can register without an invitation. Server admins invite a person as server admin and/or into any projects at once, each with a role and, when wanted, a scope (decision D190); members with `members:write` invite members of their own project, with a role and, when wanted, a scope. The new account receives every membership the invitation carries. The invitation link proves ownership of the email address, so accounts are verified on creation. Invitations expire (168 hours by default) and can be revoked before use.
 
+An invitation is for someone without an account (decision D453). An address that has an account gets no invitation, from a project's Members page as little as from the server admin's Users page: on the Members page the account joins the project as a member with the role and scope chosen and no mail goes out, and for someone who is a member already the page says so. An invitation that is still open for an address that got an account in the meantime tells its reader to sign in.
+
+**A forgotten password** is reset by the person: "Forgot your password?" on the sign-in page mails a link to the address of the account, and the link asks for a new password. The sign-in page offers it again beside "Wrong email or password". The link works once and for a limited time, the old password and every open session end with the new one, and the page answers the same for an address without an account. Whoever manages the members of a project can send the same mail for a member from the key button on the member's row; a server admin can from the user's page. A new invitation is never the way: the account exists.
+
 ## Audit
 
 Every mutating admin action writes an `audit_log` row with the actor, action, object, project, request id and a summary of what changed, role and scope changes included. Project admins read their project's log at `/api/v1/projects/{id}/audit`; server admins read everything at `/api/v1/admin/audit`.

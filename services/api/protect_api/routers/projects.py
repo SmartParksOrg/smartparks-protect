@@ -10,7 +10,8 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from protect_api.audit import record_audit
-from protect_api.auth.users import current_active_user
+from protect_api.auth.manager import UserManager
+from protect_api.auth.users import current_active_user, get_user_manager
 from protect_api.crud import apply_patch, flush_or_409, get_or_404
 from protect_api.deps import (
     ProjectContext,
@@ -358,7 +359,9 @@ async def add_member(
     session: AsyncSession = Depends(get_session),
 ) -> MemberRead:
     """Add an existing account. Someone without an account gets an invitation instead."""
-    user = await session.scalar(select(User).where(User.email == body.email.lower()))
+    user = await session.scalar(
+        select(User).where(func.lower(User.email) == body.email.strip().lower())
+    )
     if user is None:
         raise HTTPException(
             status.HTTP_404_NOT_FOUND, "No account with this email; send an invitation"
@@ -432,6 +435,38 @@ async def update_member(
     user = await get_or_404(session, User, membership.user_id, "User")
     custom_role = await _check_role_id(session, context.project.id, membership.role_id)
     return _member_read(membership, user, custom_role)
+
+
+@router.post(
+    "/{project_id}/members/{membership_id}/password-reset", status_code=status.HTTP_202_ACCEPTED
+)
+async def send_member_password_reset(
+    membership_id: uuid.UUID,
+    context: ProjectContext = Depends(require_permission(Permission.MEMBERS_WRITE)),
+    session: AsyncSession = Depends(get_session),
+    user_manager: UserManager = Depends(get_user_manager),
+) -> dict[str, str]:
+    """Mail a member the password reset link, the one the sign-in page sends (decision D453).
+    The link goes to the address of the account and nowhere else, so whoever manages the
+    members of a project may send it for someone who cannot sign in."""
+    membership = await get_or_404(session, ProjectMembership, membership_id, "Membership")
+    if membership.project_id != context.project.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Membership not found")
+    user = await get_or_404(session, User, membership.user_id, "User")
+    if not user.is_active:
+        raise HTTPException(status.HTTP_409_CONFLICT, "The account is not active")
+    await user_manager.forgot_password(user)
+    await record_audit(
+        session,
+        user=context.user,
+        action="user.password_reset_sent",
+        object_type="user",
+        object_id=str(user.id),
+        project_id=context.project.id,
+        details={"email": user.email},
+    )
+    await session.commit()
+    return {"status": "sent"}
 
 
 @router.delete("/{project_id}/members/{membership_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -543,6 +578,28 @@ async def invite_member(
     context: ProjectContext = Depends(require_permission(Permission.MEMBERS_WRITE)),
     session: AsyncSession = Depends(get_session),
 ) -> InvitationRead:
+    # an invitation is for someone without an account (decision D453): a registration link for
+    # an address that has one can never be used, and it tells a person who forgot a password
+    # to register again
+    user = await session.scalar(
+        select(User).where(func.lower(User.email) == body.email.strip().lower())
+    )
+    if user is not None:
+        member = await session.scalar(
+            select(ProjectMembership.id).where(
+                ProjectMembership.user_id == user.id,
+                ProjectMembership.project_id == context.project.id,
+            )
+        )
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"{user.email} already has an account and is a member of this project. Someone "
+            'who cannot sign in asks for a new password with "Forgot your password?" on the '
+            "sign-in page, or gets the reset link from the member's row here"
+            if member is not None
+            else f"{user.email} already has an account; add the account as a member instead "
+            "of inviting it",
+        )
     custom = await _check_role_id(session, context.project.id, body.role_id)
     scope = await _check_scope(session, context.project.id, body.scope)
     return await create_invitation_row(

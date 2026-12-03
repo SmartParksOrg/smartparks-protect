@@ -78,6 +78,27 @@ export function RegisterPage() {
     );
   if (invitation.isError) {
     const error = invitation.error as ApiError;
+    // the address has an account already (decision D453): the way in is the sign-in page
+    if (error.status === 409)
+      return (
+        <AuthShell
+          title={t("You have an account already")}
+          footer={
+            <Link to="/login" className="underline">
+              {t("Back to sign in")}
+            </Link>
+          }
+        >
+          <Callout kind="info">
+            {t(
+              "An account with this email address exists, so there is nothing to register. Sign in with it.",
+            )}{" "}
+            <Link to="/forgot-password" className="underline">
+              {t("Forgot your password? Ask for a new one")}
+            </Link>
+          </Callout>
+        </AuthShell>
+      );
     return (
       <AuthShell
         title={t("Invitation not valid")}

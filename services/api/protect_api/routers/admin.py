@@ -258,7 +258,9 @@ async def invite_person(
         )
     names = sorted(projects[m.project_id].name for m in body.memberships)
 
-    user = await session.scalar(select(User).where(User.email == body.email.lower()))
+    user = await session.scalar(
+        select(User).where(func.lower(User.email) == body.email.strip().lower())
+    )
     if user is None:
         invitation = await create_invitation_row(
             session,

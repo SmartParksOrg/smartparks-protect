@@ -5,7 +5,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from protect_api.schemas.common import GeoJSONGeometry, ORMModel
-from protect_api.schemas.curation import KnownClockErrorRead
+from protect_api.schemas.curation import ClockRepairProgress, KnownClockErrorRead
 from shared.catalog.entity_fields import EffectiveField
 from shared.domain.health import DeviceHealth
 from shared.enums import (
@@ -771,6 +771,10 @@ class DeviceDataSpan(BaseModel):
         default=None,
         description="The device's known clock error, waiting or applied to records as they "
         "arrive (decision D451)",
+    )
+    clock_repair: ClockRepairProgress | None = Field(
+        default=None,
+        description="A clock repair of the device that has not finished, with its progress",
     )
     outliers_waiting: int = Field(
         default=0,

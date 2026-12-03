@@ -222,7 +222,10 @@ async def measure(
                 )
                 .where(
                     model.device_id == device_id,
-                    model.project_id == project_id,
+                    # a record dated in the future may carry no project: its wrong time
+                    # lay outside every assignment when it was stamped (SP051117 on dev
+                    # held 1,362 such fixes, which the first repair left behind)
+                    or_(model.project_id == project_id, model.project_id.is_(None)),
                     *held_by_the_clock(model, horizon),
                 )
                 .group_by(model.time, SourceDelivery.acquisition_channel)
@@ -302,6 +305,30 @@ async def create_repair_jobs(
             jobs.append((stretch, job))
     await session.flush()
     return jobs
+
+
+async def repair_progress(
+    session: AsyncSession, device_id: uuid.UUID
+) -> tuple[str, int, int] | None:
+    """The clock repair of a device that has not finished: its status (applying when any job
+    runs, else pending), the records its jobs hold and how many are done."""
+    rows = (
+        await session.execute(
+            select(CurationJob.status, CurationJob.affected_count, CurationJob.applied_count).where(
+                CurationJob.status.in_([CurationJobStatus.PENDING, CurationJobStatus.APPLYING]),
+                CurationJob.transformation["kind"].astext == "clock_repair",
+                CurationJob.device_ids.contains([str(device_id)]),
+            )
+        )
+    ).all()
+    if not rows:
+        return None
+    status = (
+        CurationJobStatus.APPLYING
+        if any(r[0] == CurationJobStatus.APPLYING for r in rows)
+        else CurationJobStatus.PENDING
+    )
+    return str(status.value), sum(int(r[1]) for r in rows), sum(int(r[2]) for r in rows)
 
 
 async def open_correction(

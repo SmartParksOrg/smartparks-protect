@@ -429,6 +429,28 @@ export interface paths {
         patch: operations["update_member_api_v1_projects__project_id__members__membership_id__patch"];
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/members/{membership_id}/password-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Member Password Reset
+         * @description Mail a member the password reset link, the one the sign-in page sends (decision D453).
+         *     The link goes to the address of the account and nowhere else, so whoever manages the
+         *     members of a project may send it for someone who cannot sign in.
+         */
+        post: operations["send_member_password_reset_api_v1_projects__project_id__members__membership_id__password_reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/invitations": {
         parameters: {
             query?: never;
@@ -7793,6 +7815,21 @@ export interface components {
             comment?: string | null;
         };
         /**
+         * ClockRepairProgress
+         * @description A clock repair of a device that has not finished, for the page that follows it.
+         */
+        ClockRepairProgress: {
+            /**
+             * Status
+             * @description applying, or pending while it waits for approval
+             */
+            status: string;
+            /** Affected */
+            affected: number;
+            /** Applied */
+            applied: number;
+        };
+        /**
          * ClockRepairRead
          * @description What a clock repair of a device would do, read before anything is changed.
          */
@@ -9346,6 +9383,8 @@ export interface components {
             clock_ahead_until?: string | null;
             /** @description The device's known clock error, waiting or applied to records as they arrive (decision D451) */
             known_clock_error?: components["schemas"]["KnownClockErrorRead"] | null;
+            /** @description A clock repair of the device that has not finished, with its progress */
+            clock_repair?: components["schemas"]["ClockRepairProgress"] | null;
             /**
              * Outliers Waiting
              * @description GNSS fixes flagged as outliers and not yet approved (decision D221)
@@ -17893,6 +17932,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemberRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_member_password_reset_api_v1_projects__project_id__members__membership_id__password_reset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                membership_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
                 };
             };
             /** @description Validation Error */

@@ -20,7 +20,7 @@ from shared.models import (
     Position,
     Project,
 )
-from tests.api.conftest import project_actor
+from tests.api.conftest import create_project, project_actor
 from tests.api.test_network_and_map import _setup
 
 pytestmark = pytest.mark.asyncio
@@ -787,14 +787,19 @@ async def test_a_clock_ahead_is_measured_and_repaired_in_one_go(client, db):
     from shared.models import DeviceClockCorrection, DeviceCurrentState
 
     admin, project, entity, _, device, _ = await _setup(client, db)
-    h, user_id = admin.headers, admin.user.id
+    h, user_id, project_id = admin.headers, admin.user.id, project.id
     device_id, entity_id = uuid.UUID(device["id"]), uuid.UUID(entity["id"])
     now = datetime.now(UTC).replace(microsecond=0)
     error = 133 * 86400 + 360
     common = {"device_id": device_id, "project_id": project.id, "entity_id": entity_id}
+    # the older half carries no project: a fix dated in the future was stamped by its wrong
+    # time (SP051117 on dev held 1,362 such fixes, which the first repair left behind)
     live = [
         await _held_fix(
-            db, **common, delivered=now - timedelta(hours=6 * i), error_s=error + (i % 3) * 30
+            db,
+            **{**common, "project_id": project.id if i < 4 else None},
+            delivered=now - timedelta(hours=6 * i),
+            error_s=error + (i % 3) * 30,
         )
         for i in range(8)
     ]
@@ -846,12 +851,30 @@ async def test_a_clock_ahead_is_measured_and_repaired_in_one_go(client, db):
     )
     assert again.status_code == 409, again.text
 
+    # the device page follows the repair by the span: the job's records and how many are done
+    span = (await client.get(f"/api/v1/devices/{device['id']}/data-span", headers=h)).json()
+    assert span["clock_repair"] == {"status": "applying", "affected": 9, "applied": 0}
+    # a project the device is not in cannot read or repair its clock
+    elsewhere = await create_project(db)
+    elsewhere_id = elsewhere.id
+    other = await project_actor(client, db, elsewhere, Role.PROJECT_ADMIN)
+    foreign = await client.get(
+        f"/api/v1/projects/{elsewhere_id}/curation/clock-repair",
+        params={"device_id": device["id"]},
+        headers=other.headers,
+    )
+    assert foreign.status_code == 404, foreign.text
+
     await apply_job(uuid.UUID(job["id"]), user_id=user_id)
     db.expire_all()
     for row in [*live, logged]:
         await db.refresh(row)
         assert row.valid is True
         assert row.curated_time == row.time - timedelta(seconds=error + 30)
+        # the time correction gave every record the project of its real time
+        assert row.project_id == project_id
+    span = (await client.get(f"/api/v1/devices/{device['id']}/data-span", headers=h)).json()
+    assert span["clock_repair"] is None
     await db.refresh(stray)
     assert stray.valid is False and stray.curated_time is None
     state = await db.get(DeviceCurrentState, device_id)

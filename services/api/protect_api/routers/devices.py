@@ -34,7 +34,7 @@ from protect_api.moves import audit_plan, move_result, require_admin_of_every_pr
 from protect_api.pagination import Page, PageResponse, page, paginate
 from protect_api.pictures import drop_picture, picture_response, store_picture
 from protect_api.routers.entities import assignment_read
-from protect_api.schemas.curation import KnownClockErrorRead
+from protect_api.schemas.curation import ClockRepairProgress, KnownClockErrorRead
 from protect_api.schemas.domain import (
     AssignmentEnd,
     AssignmentStart,
@@ -82,7 +82,7 @@ from shared.config import get_settings
 from shared.connectivity.registry import ADAPTERS
 from shared.connectivity.satellite import SatelliteSession
 from shared.curation.apply import recompute_current_state
-from shared.curation.clock import open_correction
+from shared.curation.clock import open_correction, repair_progress
 from shared.curation.effective import effective_time
 from shared.database import get_session
 from shared.device_drivers.registry import DRIVERS
@@ -1031,6 +1031,7 @@ async def device_data_span(
         if until is not None and (ahead_until is None or until > ahead_until):
             ahead_until = until
     known = await open_correction(session, device.id)
+    running = await repair_progress(session, device.id)
     outliers_waiting = int(
         await session.scalar(
             select(func.count()).where(
@@ -1056,6 +1057,9 @@ async def device_data_span(
         clock_ahead=ahead,
         clock_ahead_until=ahead_until,
         known_clock_error=KnownClockErrorRead.model_validate(known) if known else None,
+        clock_repair=ClockRepairProgress(status=running[0], affected=running[1], applied=running[2])
+        if running
+        else None,
         outliers_waiting=outliers_waiting,
     )
 

@@ -66,6 +66,7 @@ from shared.models import (
     CurationJob,
     DataCorrection,
     Device,
+    DeviceProjectAssignment,
     Entity,
     IntegrationDelivery,
     Position,
@@ -796,6 +797,24 @@ async def _repair_in_progress(
     return found
 
 
+async def _project_device(
+    session: AsyncSession, context: ProjectContext, device_id: uuid.UUID
+) -> Device:
+    """The device, when it is this project's today. A clock repair reaches records of the
+    device that carry no project, so the device must be the project's own."""
+    device = await get_or_404(session, Device, device_id, "Device")
+    assigned = await session.scalar(
+        select(DeviceProjectAssignment.id).where(
+            DeviceProjectAssignment.device_id == device.id,
+            DeviceProjectAssignment.project_id == context.project.id,
+            DeviceProjectAssignment.validity.op("@>")(func.now()),
+        )
+    )
+    if assigned is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Device not found")
+    return device
+
+
 async def _known(session: AsyncSession, device_id: uuid.UUID) -> KnownClockErrorRead | None:
     correction = await open_correction(session, device_id)
     return KnownClockErrorRead.model_validate(correction) if correction is not None else None
@@ -811,7 +830,7 @@ async def read_clock_repair(
     holds (decision D119) in stretches of one clock error each, measured from the records
     that arrived live, and the device's known error if it has one. Nothing is changed."""
     _need(context, Permission.DATA_CURATE)
-    await get_or_404(session, Device, device_id, "Device")
+    await _project_device(session, context, device_id)
     return _clock_repair_read(
         device_id,
         await measure(session, device_id, context.project.id),
@@ -832,7 +851,7 @@ async def repair_clock(
     and record kind moves the records back by the measured error and makes them valid again,
     applied at once or left for approval as the project has it. With `remember` the newest
     error becomes the device's known one, so the decoder corrects what arrives next (D451)."""
-    device = await get_or_404(session, Device, body.device_id, "Device")
+    device = await _project_device(session, context, body.device_id)
     if await _repair_in_progress(session, context.project.id, device.id) is not None:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "A clock repair of this device has not finished yet"
@@ -915,6 +934,7 @@ async def forget_known_clock_error(
 ) -> None:
     """Stop correcting the device's records on arrival (decision D451). What was corrected
     stays corrected; records that arrive from now on with a clock ahead are held again."""
+    await _project_device(session, context, device_id)
     correction = await open_correction(session, device_id)
     if correction is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "The device has no known clock error")

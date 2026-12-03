@@ -138,6 +138,14 @@ class KnownClockErrorRead(ORMModel):
     created_at: datetime
 
 
+class ClockRepairProgress(BaseModel):
+    """A clock repair of a device that has not finished, for the page that follows it."""
+
+    status: str = Field(description="applying, or pending while it waits for approval")
+    affected: int
+    applied: int
+
+
 class ClockRepairRead(BaseModel):
     """What a clock repair of a device would do, read before anything is changed."""
 

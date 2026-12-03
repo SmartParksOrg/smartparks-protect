@@ -1522,6 +1522,69 @@
     }
    }
   },
+  "/api/v1/projects/{project_id}/members/{membership_id}/password-reset": {
+   "post": {
+    "tags": [
+     "projects"
+    ],
+    "summary": "Send Member Password Reset",
+    "description": "Mail a member the password reset link, the one the sign-in page sends (decision D453).\nThe link goes to the address of the account and nowhere else, so whoever manages the\nmembers of a project may send it for someone who cannot sign in.",
+    "operationId": "send_member_password_reset_api_v1_projects__project_id__members__membership_id__password_reset_post",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "membership_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Membership Id"
+      }
+     },
+     {
+      "name": "project_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Project Id"
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": {
+          "type": "string"
+         },
+         "title": "Response Send Member Password Reset Api V1 Projects  Project Id  Members  Membership Id  Password Reset Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/projects/{project_id}/invitations": {
    "get": {
     "tags": [
@@ -29673,6 +29736,31 @@
     ],
     "title": "ClockRepairCreate"
    },
+   "ClockRepairProgress": {
+    "properties": {
+     "status": {
+      "type": "string",
+      "title": "Status",
+      "description": "applying, or pending while it waits for approval"
+     },
+     "affected": {
+      "type": "integer",
+      "title": "Affected"
+     },
+     "applied": {
+      "type": "integer",
+      "title": "Applied"
+     }
+    },
+    "type": "object",
+    "required": [
+     "status",
+     "affected",
+     "applied"
+    ],
+    "title": "ClockRepairProgress",
+    "description": "A clock repair of a device that has not finished, for the page that follows it."
+   },
    "ClockRepairRead": {
     "properties": {
      "device_id": {
@@ -33663,6 +33751,17 @@
        }
       ],
       "description": "The device's known clock error, waiting or applied to records as they arrive (decision D451)"
+     },
+     "clock_repair": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ClockRepairProgress"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "A clock repair of the device that has not finished, with its progress"
      },
      "outliers_waiting": {
       "type": "integer",

@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRightLeft,
   Clock,
+  Loader2,
   ExternalLink,
   Footprints,
   Gauge,
@@ -36,6 +37,7 @@ import { Page, PageHeader } from "@/components/common/PageHeader";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { DeviceControl } from "@/components/control/DeviceControl";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { ProgressBar } from "@/components/common/ProgressBar";
 import { ClockRepairDialog } from "@/components/curation/ClockRepairDialog";
 import {
   CuratedBadge,
@@ -137,10 +139,9 @@ export function DevicePage() {
   const [assigning, setAssigning] = useState<"entity" | "project" | null>(null);
   const [moving, setMoving] = useState(false);
   const [boundary, setBoundary] = useState<BoundaryTarget | null>(null);
-  // the clock repair (decision D450): its dialog, and until when the notice follows a repair
-  // that was just started, since the job runs in a worker
+  // the clock repair (decision D450): its dialog; the notice follows a running repair by
+  // what the server says of it
   const [clockRepair, setClockRepair] = useState(false);
-  const [clockFollowUntil, setClockFollowUntil] = useState(0);
   const [forgetClock, setForgetClock] = useState(false);
   const navigate = useNavigate();
   const device = useQuery({
@@ -198,11 +199,11 @@ export function DevicePage() {
     queryKey: queryKeys.deviceSpan(deviceId),
     queryFn: () =>
       api.get<DeviceDataSpan>(`/api/v1/devices/${deviceId}/data-span`),
-    refetchInterval: (q) => {
-      const ahead = q.state.data?.clock_ahead;
-      const held = (ahead?.positions ?? 0) + (ahead?.measurements ?? 0);
-      return held > 0 && Date.now() < clockFollowUntil ? 4_000 : false;
-    },
+    // a clock repair runs in a worker for minutes: its progress is read every two seconds
+    // for as long as the server says it runs (a fixed three minutes ended before a repair
+    // of 4,916 records did, and the page looked stuck; Tim, 2026-12-03)
+    refetchInterval: (q) =>
+      q.state.data?.clock_repair?.status === "applying" ? 2_000 : false,
   });
   const now = useNow();
   const [tab, setTab] = useTab(TABS, { network: "traffic" });
@@ -488,9 +489,49 @@ export function DevicePage() {
                   until: formatTime(sp.clock_ahead_until),
                 },
               )}{" "}
-              {deviceProjectId && (
+              {sp.clock_repair?.status === "applying" && (
+                <span className="mt-2 block">
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">
+                    <Loader2 className="size-4 shrink-0 animate-spin" />
+                    {t(
+                      "Correcting the times: {{done}} of {{total}} records done, {{percent}}%.",
+                      {
+                        done: sp.clock_repair.applied,
+                        total: sp.clock_repair.affected,
+                        percent: Math.floor(
+                          (sp.clock_repair.applied /
+                            Math.max(1, sp.clock_repair.affected)) *
+                            100,
+                        ),
+                      },
+                    )}
+                  </span>
+                  <span className="mt-1 block text-xs text-muted-foreground">
+                    {t(
+                      "This runs in the background, about twenty records a second. You can leave the page; the notice goes when it is done.",
+                    )}
+                  </span>
+                  <ProgressBar
+                    className="mt-2 max-w-md"
+                    percent={
+                      (sp.clock_repair.applied /
+                        Math.max(1, sp.clock_repair.affected)) *
+                      100
+                    }
+                  />
+                </span>
+              )}
+              {sp.clock_repair?.status === "pending" && (
+                <span className="mt-2 block font-medium">
+                  {t(
+                    "A repair of {{count}} records waits for another person's approval.",
+                    { count: sp.clock_repair.affected },
+                  )}
+                </span>
+              )}
+              {deviceProjectId && sp.clock_repair?.status !== "applying" && (
                 <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
-                  {can("data:curate_bulk") && (
+                  {can("data:curate_bulk") && !sp.clock_repair && (
                     <Button
                       size="sm"
                       variant="outline"
@@ -1188,11 +1229,7 @@ export function DevicePage() {
           deviceName={d?.name}
           open={clockRepair}
           onOpenChange={setClockRepair}
-          onStarted={(r) => {
-            // the job runs in a worker: the notice is read again until the records are back
-            if (!r.pending) setClockFollowUntil(Date.now() + 180_000);
-            void span.refetch();
-          }}
+          onStarted={() => void span.refetch()}
         />
       )}
       <ConfirmDialog

@@ -3,13 +3,13 @@ import { useTranslation } from "react-i18next";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { KeyRound, Pencil, Plus, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useParams, useSearchParams } from "react-router";
 import { z } from "zod";
 
-import { api } from "@/api/client";
+import { api, ApiError } from "@/api/client";
 import { queryKeys } from "@/api/queryKeys";
 import type {
   Invitation,
@@ -133,19 +133,46 @@ export function MembersPage() {
   const roleNameOf = (value: string) =>
     roleOptions.find((o) => o.value === value)?.label ?? value;
 
+  // an address that has an account gets no invitation (decision D453): the server refuses
+  // it, and the account joins the project as a member with the same role and scope instead.
+  // Someone who is a member already keeps the server's words, which name the password reset
   const invite = useMutationToast({
-    mutationFn: (values: InviteValues) =>
-      api.post<Invitation>(`${base}/invitations`, {
-        body: {
-          email: values.email,
-          ...roleBody(values.role),
-          scope: inviteScope,
-        },
-      }),
-    invalidate: [queryKeys.invitations(projectId)],
+    mutationFn: async (
+      values: InviteValues,
+    ): Promise<Invitation | { added: string }> => {
+      const body = {
+        email: values.email,
+        ...roleBody(values.role),
+        scope: inviteScope,
+      };
+      try {
+        return await api.post<Invitation>(`${base}/invitations`, { body });
+      } catch (error) {
+        if (!(error instanceof ApiError) || error.status !== 409) throw error;
+        try {
+          const member = await api.post<Member>(`${base}/members`, { body });
+          return { added: member.email };
+        } catch {
+          throw error;
+        }
+      }
+    },
+    invalidate: [
+      queryKeys.invitations(projectId),
+      queryKeys.members(projectId),
+    ],
     onSuccess: (data) => {
       form.reset();
       setInviteScope(null);
+      if ("added" in data) {
+        setLastLink(
+          t(
+            "{{email}} already has an account, so no invitation went out: added to this project as a member.",
+            { email: data.added },
+          ),
+        );
+        return;
+      }
       setLastLink(
         data.mail_sent
           ? null
@@ -159,8 +186,17 @@ export function MembersPage() {
       );
     },
     success: (data) =>
-      data.mail_sent ? t("Invitation sent") : t("Invitation created"),
+      "added" in data
+        ? t("Member added")
+        : data.mail_sent
+          ? t("Invitation sent")
+          : t("Invitation created"),
     onError: (error) => form.setError("root", { message: error.message }),
+  });
+  const sendReset = useMutationToast({
+    mutationFn: (m: Member) =>
+      api.post(`${base}/members/${m.id}/password-reset`),
+    success: t("Password reset mail sent"),
   });
   const changeMember = useMutationToast({
     mutationFn: ({ id, body }: { id: string; body: Record<string, unknown> }) =>
@@ -258,17 +294,32 @@ export function MembersPage() {
       id: "actions",
       header: "",
       cell: ({ row }) => (
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={t("Remove member")}
-          onClick={(e) => {
-            e.stopPropagation();
-            setRemoving(row.original);
-          }}
-        >
-          <Trash2 className="size-4" />
-        </Button>
+        <span className="flex justify-end">
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={t("Send password reset mail")}
+            title={t("Send password reset mail")}
+            disabled={sendReset.isPending}
+            onClick={(e) => {
+              e.stopPropagation();
+              sendReset.mutate(row.original);
+            }}
+          >
+            <KeyRound className="size-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={t("Remove member")}
+            onClick={(e) => {
+              e.stopPropagation();
+              setRemoving(row.original);
+            }}
+          >
+            <Trash2 className="size-4" />
+          </Button>
+        </span>
       ),
     },
   ];

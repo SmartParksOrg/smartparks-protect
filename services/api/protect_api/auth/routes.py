@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi_users import exceptions
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from protect_api.audit import record_audit
@@ -34,6 +34,11 @@ from shared.models import Invitation, Project, ProjectMembership, User
 
 log = get_logger("api.auth")
 
+ACCOUNT_EXISTS = (
+    "An account with this email exists already. Sign in, or ask for a new password with "
+    '"Forgot your password?" on the sign-in page'
+)
+
 router = APIRouter()
 router.include_router(fastapi_users.get_auth_router(auth_backend), prefix="/auth", tags=["auth"])
 router.include_router(fastapi_users.get_reset_password_router(), prefix="/auth", tags=["auth"])
@@ -51,6 +56,13 @@ async def _valid_invitation(session: AsyncSession, token: str) -> Invitation:
         raise HTTPException(status.HTTP_410_GONE, "This invitation has already been used")
     if invitation.expires_at < datetime.now(UTC):
         raise HTTPException(status.HTTP_410_GONE, "This invitation has expired")
+    # an invitation made before its address had an account, or before decision D453 refused
+    # one for an existing account: say what the person can do instead of offering a form
+    # that ends in an error
+    if await session.scalar(
+        select(User.id).where(func.lower(User.email) == invitation.email.lower())
+    ):
+        raise HTTPException(status.HTTP_409_CONFLICT, ACCOUNT_EXISTS)
     return invitation
 
 
@@ -107,9 +119,7 @@ async def register(
             request=request,
         )
     except exceptions.UserAlreadyExists:
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, "An account with this email exists"
-        ) from None
+        raise HTTPException(status.HTTP_409_CONFLICT, ACCOUNT_EXISTS) from None
     except exceptions.InvalidPasswordException as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, exc.reason) from None
     if invitation.project_id is not None and invitation.role is not None:
