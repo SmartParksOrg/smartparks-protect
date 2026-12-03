@@ -26,6 +26,7 @@ import { Field } from "@/components/common/FormField";
 import { JsonView } from "@/components/common/JsonView";
 import { Page, PageHeader } from "@/components/common/PageHeader";
 import { StatusBadge } from "@/components/common/StatusBadge";
+import { ClockRepairDialog } from "@/components/curation/ClockRepairDialog";
 import { RecordHistoryDialog } from "@/components/curation/CurationDialogs";
 import { DataTable } from "@/components/data/DataTable";
 import { Badge } from "@/components/ui/badge";
@@ -59,8 +60,9 @@ import {
   FIELD_LABELS,
   formatValue,
   REASON_LABELS,
+  toLocalInput,
 } from "@/lib/curation";
-import { formatAgo, formatTime } from "@/lib/format";
+import { formatAgo, formatDuration, formatTime } from "@/lib/format";
 import { useAuthStore } from "@/stores/auth";
 
 type Tab = "pending" | "applied" | "outliers" | "jobs" | "reverted" | "impact";
@@ -78,6 +80,7 @@ const KINDS: Record<string, string> = {
   value_offset: "add to value",
   value_scale: "scale value",
   flag_outliers: "flag GNSS outliers",
+  clock_repair: "repair a clock ahead",
 };
 
 function describeTransformation(t: Record<string, unknown>): string {
@@ -85,6 +88,8 @@ function describeTransformation(t: Record<string, unknown>): string {
     const s = Number(t.seconds);
     return `time ${s >= 0 ? "+" : "-"} ${Math.abs(s)} s (${(Math.abs(s) / 3600).toFixed(2)} h)`;
   }
+  if (t.kind === "clock_repair")
+    return `clock ${formatDuration(Math.abs(Number(t.seconds)))} ahead: time moved back, valid again`;
   if (t.kind === "set_valid") return t.valid ? "mark valid" : "mark invalid";
   if (t.kind === "flag_outliers") return "flag GNSS outliers";
   if (t.kind === "value_offset")
@@ -163,7 +168,22 @@ export function CurationPage() {
     id: string;
   } | null>(null);
   const [revertComment, setRevertComment] = useState("");
-  const [newJob, setNewJob] = useState<false | "any" | "outliers">(false);
+  // a link from a device's clock notice opens the page on that device (Tim, 2026-12-03: the
+  // link gave an empty page): `clock` the repair, `new=clock` a bulk job filled in for it
+  const clockDevice = params.get("clock");
+  const presetDevice = params.get("new") === "clock" ? params.get("device") : null;
+  const presetUntil = params.get("until");
+  const dropParams = (...keys: string[]) =>
+    setParams(
+      (p) => {
+        for (const key of keys) p.delete(key);
+        return p;
+      },
+      { replace: true },
+    );
+  const [newJob, setNewJob] = useState<false | "any" | "outliers" | "clock">(
+    presetDevice ? "clock" : false,
+  );
   const [job, setJob] = useState<CurationJob | null>(null);
   // every waiting fix in one go (decision D362): the same correction the row's button writes
   const [approvingAll, setApprovingAll] = useState(false);
@@ -546,40 +566,40 @@ export function CurationPage() {
       />
       <Page>
         {s && (
-          <div className="grid gap-3 sm:grid-cols-4">
-            <Card>
-              <CardHeader className="pb-1">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Card className="gap-1 py-3 sm:gap-6 sm:py-6">
+              <CardHeader className="px-4 pb-1 sm:px-6">
                 <CardTitle className="text-sm">{t("Pending")}</CardTitle>
               </CardHeader>
-              <CardContent className="text-2xl">
+              <CardContent className="px-4 text-2xl sm:px-6">
                 {s.pending_corrections + (s.jobs.pending ?? 0)}
               </CardContent>
             </Card>
-            <Card>
-              <CardHeader className="pb-1">
+            <Card className="gap-1 py-3 sm:gap-6 sm:py-6">
+              <CardHeader className="px-4 pb-1 sm:px-6">
                 <CardTitle className="text-sm">
                   {t("Active corrections")}
                 </CardTitle>
               </CardHeader>
-              <CardContent className="text-2xl">
+              <CardContent className="px-4 text-2xl sm:px-6">
                 {s.active_corrections}
               </CardContent>
             </Card>
-            <Card>
-              <CardHeader className="pb-1">
+            <Card className="gap-1 py-3 sm:gap-6 sm:py-6">
+              <CardHeader className="px-4 pb-1 sm:px-6">
                 <CardTitle className="text-sm">{t("Bulk jobs")}</CardTitle>
               </CardHeader>
-              <CardContent className="text-2xl">
+              <CardContent className="px-4 text-2xl sm:px-6">
                 {Object.values(s.jobs).reduce((a, b) => a + b, 0)}
               </CardContent>
             </Card>
-            <Card>
-              <CardHeader className="pb-1">
+            <Card className="gap-1 py-3 sm:gap-6 sm:py-6">
+              <CardHeader className="px-4 pb-1 sm:px-6">
                 <CardTitle className="text-sm">
                   {t("Stale deliveries")}
                 </CardTitle>
               </CardHeader>
-              <CardContent className="text-2xl">
+              <CardContent className="px-4 text-2xl sm:px-6">
                 {s.stale_deliveries}
               </CardContent>
             </Card>
@@ -604,7 +624,7 @@ export function CurationPage() {
             )
           }
         >
-          <TabsList>
+          <TabsList className="max-w-full justify-start overflow-x-auto overflow-y-hidden [scrollbar-width:none] sm:overflow-visible">
             {TABS.map(([key, label]) => (
               <TabsTrigger key={key} value={key}>
                 {t(label)}
@@ -790,12 +810,32 @@ export function CurationPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {clockDevice && (
+        <ClockRepairDialog
+          projectId={projectId}
+          deviceId={clockDevice}
+          open
+          onOpenChange={(o) => !o && dropParams("clock")}
+          onStarted={() => {
+            void jobs.refetch();
+            void summary.refetch();
+          }}
+        />
+      )}
       <NewJobDialog
         key={String(newJob)}
         projectId={projectId}
         open={newJob !== false}
         preset={newJob === "outliers" ? "flag_outliers" : null}
-        onOpenChange={(o) => setNewJob(o ? "any" : false)}
+        clock={
+          newJob === "clock" && presetDevice
+            ? { deviceId: presetDevice, until: presetUntil }
+            : null
+        }
+        onOpenChange={(o) => {
+          setNewJob(o ? "any" : false);
+          if (!o) dropParams("new", "device", "until");
+        }}
         onCreated={(j) => {
           setNewJob(false);
           void jobs.refetch();
@@ -831,6 +871,7 @@ function NewJobDialog({
   onCreated,
   reasons,
   preset = null,
+  clock = null,
 }: {
   projectId: string;
   open: boolean;
@@ -838,23 +879,40 @@ function NewJobDialog({
   onCreated: (job: CurationJob) => void;
   reasons: string[];
   preset?: "flag_outliers" | null;
+  /** A device whose clock-ahead records no live arrival measures: the device, the window
+   * from now to its furthest device time and the reason are filled in. */
+  clock?: { deviceId: string; until: string | null } | null;
 }) {
   const { t } = useTranslation();
   const [targetType, setTargetType] = useState<"position" | "measurement">(
     "position",
   );
-  const [deviceIds, setDeviceIds] = useState<string[]>([]);
+  const [deviceIds, setDeviceIds] = useState<string[]>(
+    clock ? [clock.deviceId] : [],
+  );
   const [entityIds, setEntityIds] = useState<string[]>([]);
   const [metricKeys, setMetricKeys] = useState<string[]>([]);
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const [from, setFrom] = useState(() =>
+    clock ? toLocalInput(new Date().toISOString()) : "",
+  );
+  const [to, setTo] = useState(() =>
+    clock?.until
+      ? toLocalInput(
+          new Date(new Date(clock.until).getTime() + 60_000).toISOString(),
+        )
+      : "",
+  );
   const [kind, setKind] = useState(preset ?? "time_offset");
-  const [hours, setHours] = useState("12");
+  const [hours, setHours] = useState(clock ? "" : "12");
   const [valid, setValid] = useState(false);
   const [delta, setDelta] = useState("0");
   const [factor, setFactor] = useState("1");
   const [reason, setReason] = useState(
-    preset === "flag_outliers" ? "GPS_OUTLIER" : "DEVICE_FIRMWARE_BUG",
+    preset === "flag_outliers"
+      ? "GPS_OUTLIER"
+      : clock
+        ? "DEVICE_CLOCK_ERROR"
+        : "DEVICE_FIRMWARE_BUG",
   );
   const [comment, setComment] = useState("");
   const [replay, setReplay] = useState(false);
@@ -935,7 +993,7 @@ function NewJobDialog({
                 setKind("time_offset");
               }}
             >
-              <SelectTrigger id="job-target">
+              <SelectTrigger id="job-target" className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -993,7 +1051,7 @@ function NewJobDialog({
               />
             </Field>
           )}
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid gap-3 sm:grid-cols-2 sm:gap-2">
             <Field label={t("From (effective time, local)")} htmlFor="job-from">
               <Input
                 id="job-from"
@@ -1013,7 +1071,7 @@ function NewJobDialog({
           </div>
           <Field label={t("Transformation")} htmlFor="job-kind">
             <Select value={kind} onValueChange={setKind}>
-              <SelectTrigger id="job-kind">
+              <SelectTrigger id="job-kind" className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -1084,7 +1142,7 @@ function NewJobDialog({
           )}
           <Field label={t("Reason")} htmlFor="job-reason">
             <Select value={reason} onValueChange={setReason}>
-              <SelectTrigger id="job-reason">
+              <SelectTrigger id="job-reason" className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

@@ -1186,7 +1186,7 @@ export function AttentionPage() {
             <div className="rounded-md border">
               <p className="border-b px-3 py-2 text-xs text-muted-foreground">
                 {t(
-                  "Devices whose records carry a device time ahead of the clock. The records are kept but invalid, so they stay off the map and out of the analysis, and the device's last seen does not move. Fix: on the device's project, Analyze, Curation, a bulk job with a time offset and the reason Device clock error.",
+                  "Devices whose records carry a device time ahead of the clock. The records are kept but invalid, so they stay off the map and out of the analysis, and the device's last seen does not move. Fix: open the device and press Correct the times; Protect measures the clock's error from the records that arrived live.",
                 )}
               </p>
               <DataTable

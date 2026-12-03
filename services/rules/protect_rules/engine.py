@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from shared.bus import RedisStreamsBus
 from shared.config import get_settings
 from shared.connectivity.network_location import ESTIMATE_RECORD_TYPES
+from shared.curation.effective import effective_time, visible
 from shared.database import session_scope
 from shared.enums import ErrorCode, LocationSource, TraceClass
 from shared.logger import get_logger
@@ -342,7 +343,9 @@ async def handle_position(bus: RedisStreamsBus, cache: RuleCache, payload: dict[
                 return
         point = to_shape(position.geom)
         sample = Sample(
-            time=position.time,
+            # the effective time: a fix corrected on arrival for a known clock error carries
+            # a device time in the future on its row (decision D452)
+            time=position.curated_time or position.time,
             kind=TriggerKind.POSITION,
             values=position_values(
                 position.speed_mps, position.altitude_m, point.x, point.y, position.accuracy_m
@@ -376,7 +379,7 @@ async def handle_measurements(
         rows = (
             await session.execute(
                 select(
-                    Measurement.time,
+                    effective_time(Measurement),
                     Measurement.project_id,
                     Measurement.entity_id,
                     Measurement.device_id,
@@ -386,8 +389,8 @@ async def handle_measurements(
                     Measurement.source_event_ingested_at,
                     Measurement.ingested_at,
                 )
-                .where(Measurement.id.in_(ids), *_time_bounds(payload))
-                .order_by(Measurement.time)
+                .where(Measurement.id.in_(ids), *_time_bounds(payload), visible(Measurement))
+                .order_by(effective_time(Measurement))
             )
         ).all()
         types: dict[uuid.UUID, frozenset[uuid.UUID]] = {}

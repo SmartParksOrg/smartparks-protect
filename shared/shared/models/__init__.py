@@ -21,7 +21,7 @@ from shared.models.attribution import AttributionJob
 from shared.models.backup import BackupRun
 from shared.models.base import Base
 from shared.models.control import Command, CommandExecution
-from shared.models.curation import CurationJob, DataCorrection
+from shared.models.curation import CurationJob, DataCorrection, DeviceClockCorrection
 from shared.models.domain import (
     DataSource,
     DataSourceProjectScope,
@@ -98,6 +98,7 @@ __all__ = [
     "DataSourceCursor",
     "DataSourceProjectScope",
     "Device",
+    "DeviceClockCorrection",
     "DeviceContact",
     "DeviceCurrentState",
     "DeviceEntityAssignment",

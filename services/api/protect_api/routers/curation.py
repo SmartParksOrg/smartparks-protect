@@ -3,7 +3,7 @@ bulk jobs with preview and impact, the optional approval step, reverts, and the 
 history behind a curated value. Everything is audited; raw source events are never touched."""
 
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
@@ -15,12 +15,17 @@ from protect_api.crud import get_or_404
 from protect_api.deps import ProjectContext, get_project_context, require_permission
 from protect_api.pagination import Page, PageResponse, page, paginate
 from protect_api.schemas.curation import (
+    ClockRepairCreate,
+    ClockRepairRead,
+    ClockRepairResult,
+    ClockStretchRead,
     CorrectionCreate,
     CorrectionRead,
     CorrectionRevert,
     CurationSummary,
     JobCreate,
     JobRead,
+    KnownClockErrorRead,
     OutlierApproveAll,
     OutlierApproveAllResult,
     OutlierList,
@@ -37,6 +42,15 @@ from shared.curation.apply import (
     original_of,
     recompute_current_state,
     revert_correction,
+)
+from shared.curation.clock import (
+    ClockMeasurement,
+    create_repair_jobs,
+    end_correction,
+    follow_job,
+    measure,
+    open_correction,
+    remember,
 )
 from shared.curation.effective import effective_geom, effective_time
 from shared.curation.jobs import Transformation, preview, validate_job
@@ -678,6 +692,8 @@ async def approve_job(
     job.status = CurationJobStatus.APPLYING
     job.approved_by_user_id = context.user.id
     job.approved_at = utc_now()
+    # a clock repair's known error starts with the approval of the repair (decision D451)
+    await follow_job(session, job.id, approved=True, user_id=context.user.id)
     await record_audit(
         session,
         user=context.user,
@@ -706,11 +722,14 @@ async def revert_job(
         job.status = CurationJobStatus.REVERTED
         job.reverted_at = utc_now()
         job.reverted_by_user_id = context.user.id
+        await follow_job(session, job.id, approved=False, user_id=context.user.id)
         await session.commit()
         return job
     if job.status not in (CurationJobStatus.APPLIED, CurationJobStatus.FAILED):
         raise HTTPException(status.HTTP_409_CONFLICT, f"The job is {job.status}")
     job.status = CurationJobStatus.REVERTING
+    # reverting the repair says its measurement was wrong: the known error ends with it
+    await follow_job(session, job.id, approved=False, user_id=context.user.id)
     await record_audit(
         session,
         user=context.user,
@@ -723,3 +742,190 @@ async def revert_job(
     await session.commit()
     await _publish_job(bus, job, "revert", context.user.id, body.comment)
     return job
+
+
+def _clock_repair_read(
+    device_id: uuid.UUID,
+    measurement: ClockMeasurement,
+    known: KnownClockErrorRead | None,
+    in_progress: str | None,
+    requires_approval: bool,
+) -> ClockRepairRead:
+    return ClockRepairRead(
+        device_id=device_id,
+        positions=measurement.counts.get(CurationTarget.POSITION.value, 0),
+        measurements=measurement.counts.get(CurationTarget.MEASUREMENT.value, 0),
+        until=measurement.until,
+        stretches=[
+            ClockStretchRead(
+                offset_seconds=s.offset_seconds,
+                time_from=s.time_from,
+                time_to=s.time_to,
+                corrected_from=s.time_from - timedelta(seconds=s.offset_seconds),
+                corrected_to=s.time_to - timedelta(seconds=s.offset_seconds),
+                positions=s.counts.get(CurationTarget.POSITION.value, 0),
+                measurements=s.counts.get(CurationTarget.MEASUREMENT.value, 0),
+                measured=s.measured,
+                spread_seconds=s.spread_seconds,
+                last_delivery=s.last_delivery,
+            )
+            for s in measurement.stretches
+        ],
+        unmeasured=measurement.unmeasured,
+        known=known,
+        in_progress=in_progress,
+        requires_approval=requires_approval,
+    )
+
+
+async def _repair_in_progress(
+    session: AsyncSession, project_id: uuid.UUID, device_id: uuid.UUID
+) -> str | None:
+    """The status of a clock repair job of the device that has not finished, if any."""
+    found: str | None = await session.scalar(
+        select(CurationJob.status)
+        .where(
+            CurationJob.project_id == project_id,
+            CurationJob.status.in_([CurationJobStatus.PENDING, CurationJobStatus.APPLYING]),
+            CurationJob.transformation["kind"].astext == "clock_repair",
+            CurationJob.device_ids.contains([str(device_id)]),
+        )
+        .order_by(CurationJob.created_at.desc())
+        .limit(1)
+    )
+    return found
+
+
+async def _known(session: AsyncSession, device_id: uuid.UUID) -> KnownClockErrorRead | None:
+    correction = await open_correction(session, device_id)
+    return KnownClockErrorRead.model_validate(correction) if correction is not None else None
+
+
+@router.get("/clock-repair", response_model=ClockRepairRead)
+async def read_clock_repair(
+    device_id: uuid.UUID = Query(),
+    context: ProjectContext = Depends(get_project_context),
+    session: AsyncSession = Depends(get_session),
+) -> ClockRepairRead:
+    """What a clock repair of the device would do (decision D450): the records the clock rule
+    holds (decision D119) in stretches of one clock error each, measured from the records
+    that arrived live, and the device's known error if it has one. Nothing is changed."""
+    _need(context, Permission.DATA_CURATE)
+    await get_or_404(session, Device, device_id, "Device")
+    return _clock_repair_read(
+        device_id,
+        await measure(session, device_id, context.project.id),
+        await _known(session, device_id),
+        await _repair_in_progress(session, context.project.id, device_id),
+        _requires_approval(context),
+    )
+
+
+@router.post("/clock-repair", response_model=ClockRepairResult)
+async def repair_clock(
+    body: ClockRepairCreate,
+    context: ProjectContext = Depends(require_permission(Permission.DATA_CURATE_BULK)),
+    session: AsyncSession = Depends(get_session),
+    bus: RedisStreamsBus = Depends(get_bus),
+) -> ClockRepairResult:
+    """Repair a device's clock-ahead records in one go (decision D450): a bulk job per stretch
+    and record kind moves the records back by the measured error and makes them valid again,
+    applied at once or left for approval as the project has it. With `remember` the newest
+    error becomes the device's known one, so the decoder corrects what arrives next (D451)."""
+    device = await get_or_404(session, Device, body.device_id, "Device")
+    if await _repair_in_progress(session, context.project.id, device.id) is not None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "A clock repair of this device has not finished yet"
+        )
+    measurement = await measure(session, device.id, context.project.id)
+    if not measurement.stretches:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "No record of this device arrived live with a clock ahead, so there is no error "
+            "to measure; a bulk job with a time offset by hand can still move the records",
+        )
+    pending = _requires_approval(context)
+    try:
+        jobs = await create_repair_jobs(
+            session,
+            project_id=context.project.id,
+            device_id=device.id,
+            stretches=measurement.stretches,
+            user_id=context.user.id,
+            comment=body.comment,
+            requires_approval=pending,
+        )
+    except ApplicationError as error:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from None
+    if not jobs:
+        raise HTTPException(status.HTTP_409_CONFLICT, "The selection holds no records")
+    known = None
+    if body.remember:
+        # the error the device has now: the stretch whose records arrived last
+        newest = max(
+            measurement.stretches,
+            key=lambda s: s.last_delivery or datetime.min.replace(tzinfo=UTC),
+        )
+        job = next((j for s, j in jobs if s is newest), None)
+        if job is not None:
+            known = await remember(
+                session,
+                device_id=device.id,
+                project_id=context.project.id,
+                offset_seconds=newest.offset_seconds,
+                job_id=job.id,
+                user_id=context.user.id,
+                pending=pending,
+            )
+    await record_audit(
+        session,
+        user=context.user,
+        action="curation.clock_repair_proposed" if pending else "curation.clock_repair_requested",
+        object_type="device",
+        object_id=str(device.id),
+        project_id=context.project.id,
+        details={
+            "jobs": [str(j.id) for _, j in jobs],
+            "offsets_seconds": [s.offset_seconds for s in measurement.stretches],
+            "affected": sum(j.affected_count for _, j in jobs),
+            "unmeasured": measurement.unmeasured,
+            "remembered": known is not None,
+        },
+    )
+    await session.commit()
+    for _, job in jobs:
+        await session.refresh(job)
+    if known is not None:
+        await session.refresh(known)
+    if not pending:
+        for _, job in jobs:
+            await _publish_job(bus, job, "apply", context.user.id)
+    return ClockRepairResult(
+        jobs=[JobRead.model_validate(j) for _, j in jobs],
+        known=KnownClockErrorRead.model_validate(known) if known is not None else None,
+        pending=pending,
+    )
+
+
+@router.delete("/clock-repair/known/{device_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def forget_known_clock_error(
+    device_id: uuid.UUID,
+    context: ProjectContext = Depends(require_permission(Permission.DATA_CURATE_BULK)),
+    session: AsyncSession = Depends(get_session),
+) -> None:
+    """Stop correcting the device's records on arrival (decision D451). What was corrected
+    stays corrected; records that arrive from now on with a clock ahead are held again."""
+    correction = await open_correction(session, device_id)
+    if correction is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "The device has no known clock error")
+    end_correction(correction, user_id=context.user.id, reason="stopped by a person")
+    await record_audit(
+        session,
+        user=context.user,
+        action="curation.known_clock_error_ended",
+        object_type="device",
+        object_id=str(device_id),
+        project_id=context.project.id,
+        details={"offset_seconds": int(correction.offset_seconds)},
+    )
+    await session.commit()

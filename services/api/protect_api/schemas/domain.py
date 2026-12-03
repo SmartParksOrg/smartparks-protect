@@ -5,6 +5,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from protect_api.schemas.common import GeoJSONGeometry, ORMModel
+from protect_api.schemas.curation import KnownClockErrorRead
 from shared.catalog.entity_fields import EffectiveField
 from shared.domain.health import DeviceHealth
 from shared.enums import (
@@ -766,6 +767,11 @@ class DeviceDataSpan(BaseModel):
         description="Records whose device time runs ahead of the clock (decision D119)",
     )
     clock_ahead_until: datetime | None = None
+    known_clock_error: KnownClockErrorRead | None = Field(
+        default=None,
+        description="The device's known clock error, waiting or applied to records as they "
+        "arrive (decision D451)",
+    )
     outliers_waiting: int = Field(
         default=0,
         description="GNSS fixes flagged as outliers and not yet approved (decision D221)",

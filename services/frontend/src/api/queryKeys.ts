@@ -188,6 +188,8 @@ export const queryKeys = {
     ["projects", projectId, "curation", "jobs", params] as const,
   curationJob: (projectId: string, id: string) =>
     ["projects", projectId, "curation", "jobs", id] as const,
+  clockRepair: (projectId: string, deviceId: string) =>
+    ["projects", projectId, "curation", "clock-repair", deviceId] as const,
   recordHistory: (
     projectId: string,
     targetType: string,

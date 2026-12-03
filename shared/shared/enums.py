@@ -111,6 +111,15 @@ class CurationJobStatus(StrEnum):
     FAILED = "failed"
 
 
+class ClockCorrectionStatus(StrEnum):
+    """A device's known clock error (decision D451): waiting for the approval of the repair
+    that measured it, applied to records as they arrive, or ended."""
+
+    PENDING = "pending"
+    ACTIVE = "active"
+    ENDED = "ended"
+
+
 class CurationTarget(StrEnum):
     POSITION = "position"
     MEASUREMENT = "measurement"

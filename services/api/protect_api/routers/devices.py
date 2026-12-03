@@ -34,6 +34,7 @@ from protect_api.moves import audit_plan, move_result, require_admin_of_every_pr
 from protect_api.pagination import Page, PageResponse, page, paginate
 from protect_api.pictures import drop_picture, picture_response, store_picture
 from protect_api.routers.entities import assignment_read
+from protect_api.schemas.curation import KnownClockErrorRead
 from protect_api.schemas.domain import (
     AssignmentEnd,
     AssignmentStart,
@@ -81,6 +82,7 @@ from shared.config import get_settings
 from shared.connectivity.registry import ADAPTERS
 from shared.connectivity.satellite import SatelliteSession
 from shared.curation.apply import recompute_current_state
+from shared.curation.clock import open_correction
 from shared.curation.effective import effective_time
 from shared.database import get_session
 from shared.device_drivers.registry import DRIVERS
@@ -1028,6 +1030,7 @@ async def device_data_span(
         setattr(ahead, attr, int(count or 0))
         if until is not None and (ahead_until is None or until > ahead_until):
             ahead_until = until
+    known = await open_correction(session, device.id)
     outliers_waiting = int(
         await session.scalar(
             select(func.count()).where(
@@ -1052,6 +1055,7 @@ async def device_data_span(
         before_entity=await _record_counts(session, device.id, entity_from),
         clock_ahead=ahead,
         clock_ahead_until=ahead_until,
+        known_clock_error=KnownClockErrorRead.model_validate(known) if known else None,
         outliers_waiting=outliers_waiting,
     )
 

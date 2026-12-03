@@ -34,6 +34,7 @@ from shared.control.commands import (
     apply_satellite_delivery,
     interpret_device_records,
 )
+from shared.curation.clock import correct_on_arrival
 from shared.curation.effective import device_fix, effective_geom, effective_time, visible
 from shared.device_drivers.base import (
     DecodedEvent,
@@ -158,6 +159,9 @@ class Outcome:
     # records whose device time ran ahead of the delivery (decision D119), kept invalid
     clock_ahead: int = 0
     clock_ahead_seconds: float = 0.0
+    #: The device times of the positions and measurements among them: the records a known
+    #: clock error may correct on arrival (decision D451).
+    clock_ahead_times: set[datetime] = field(default_factory=set)
     # fixes flagged as outliers (decision D221), kept invalid until approved; their times, so
     # the current state skips them
     outliers: int = 0
@@ -319,6 +323,40 @@ def _note_station_clock(event: SourceEvent, records: DecodedRecords, step: Any) 
                 meta["station_clock_behind_s"] = int(behind)
                 step.metadata["station_clock_behind_s"] = int(behind)
     event.provider_metadata = meta
+
+
+async def _correct_known_clock(
+    session: AsyncSession, tracer: Tracer, event: SourceEvent, device: Device, outcome: Outcome
+) -> None:
+    """A device with a known clock error (decision D451): the records of this live delivery
+    the clock rule just held are corrected when their own error is the known one, so the
+    device keeps its place on the map while its clock is wrong. The records were written
+    invalid a moment ago in this transaction; the corrections are the ones a clock repair
+    writes, so the record's history reads the same either way."""
+    arrival = await correct_on_arrival(
+        session,
+        device_id=device.id,
+        source_event_id=event.id,
+        delivered_at=event.network_received_at or event.ingested_at,
+        ingested_at=event.ingested_at,
+        times=outcome.clock_ahead_times,
+    )
+    if arrival is None:
+        return
+    async with tracer.step("decoder", "known clock error corrected") as step:
+        step.metadata.update(
+            clock_offset_seconds=arrival.offset_seconds,
+            corrected=arrival.corrected,
+            left_invalid=arrival.left,
+        )
+        if arrival.corrected:
+            step.metadata["note"] = (
+                f"{arrival.corrected} records moved back by the device's known clock error of "
+                f"{arrival.offset_seconds / 86400:.1f} days and made valid"
+            )
+        else:
+            step.skip("the records' clock error is not the device's known one; they stay invalid")
+    outcome.messages += arrival.messages
 
 
 def _ahead_of_delivery(event: SourceEvent, record_time: datetime) -> float:
@@ -711,6 +749,8 @@ async def process_source_event(
         await _update_current_state(
             session, event, device, records, attributions, outcome, movement
         )
+        if outcome.clock_ahead_times and delivers_live(event.acquisition_channel):
+            await _correct_known_clock(session, tracer, event, device, outcome)
         outcome.messages += await interpret_device_records(session, device, driver, event, records)
         satellite = SatelliteSession.from_dict(
             (event.provider_metadata or {}).get("satellite_session")
@@ -912,6 +952,7 @@ async def _write_positions(
         if ahead:
             outcome.clock_ahead += 1
             outcome.clock_ahead_seconds = max(outcome.clock_ahead_seconds, ahead)
+            outcome.clock_ahead_times.add(record.time)
         attributes = dict(record.attributes)
         outlier = None
         confirmed: _Flagged | None = None
@@ -1612,6 +1653,7 @@ async def _write_measurements(
         if ahead:
             outcome.clock_ahead += 1
             outcome.clock_ahead_seconds = max(outcome.clock_ahead_seconds, ahead)
+            outcome.clock_ahead_times.add(filed)
         new.append(
             {
                 "time": filed,

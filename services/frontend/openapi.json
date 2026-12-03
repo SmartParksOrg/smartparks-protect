@@ -19842,6 +19842,174 @@
     }
    }
   },
+  "/api/v1/projects/{project_id}/curation/clock-repair": {
+   "get": {
+    "tags": [
+     "curation"
+    ],
+    "summary": "Read Clock Repair",
+    "description": "What a clock repair of the device would do (decision D450): the records the clock rule\nholds (decision D119) in stretches of one clock error each, measured from the records\nthat arrived live, and the device's known error if it has one. Nothing is changed.",
+    "operationId": "read_clock_repair_api_v1_projects__project_id__curation_clock_repair_get",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "project_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Project Id"
+      }
+     },
+     {
+      "name": "device_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Device Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ClockRepairRead"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "curation"
+    ],
+    "summary": "Repair Clock",
+    "description": "Repair a device's clock-ahead records in one go (decision D450): a bulk job per stretch\nand record kind moves the records back by the measured error and makes them valid again,\napplied at once or left for approval as the project has it. With `remember` the newest\nerror becomes the device's known one, so the decoder corrects what arrives next (D451).",
+    "operationId": "repair_clock_api_v1_projects__project_id__curation_clock_repair_post",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "project_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Project Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ClockRepairCreate"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ClockRepairResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/projects/{project_id}/curation/clock-repair/known/{device_id}": {
+   "delete": {
+    "tags": [
+     "curation"
+    ],
+    "summary": "Forget Known Clock Error",
+    "description": "Stop correcting the device's records on arrival (decision D451). What was corrected\nstays corrected; records that arrive from now on with a clock ahead are held again.",
+    "operationId": "forget_known_clock_error_api_v1_projects__project_id__curation_clock_repair_known__device_id__delete",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "device_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Device Id"
+      }
+     },
+     {
+      "name": "project_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Project Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/devices/{device_id}/log-files": {
    "post": {
     "tags": [
@@ -29473,6 +29641,226 @@
     "title": "ClockAheadDevice",
     "description": "A device with records whose device time runs ahead of the delivery (decision D119):\nkept, invalid, waiting for a curation job with a time offset."
    },
+   "ClockRepairCreate": {
+    "properties": {
+     "device_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Device Id"
+     },
+     "remember": {
+      "type": "boolean",
+      "title": "Remember",
+      "description": "Keep the newest error as the device's known one for records that arrive",
+      "default": true
+     },
+     "comment": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 2000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Comment"
+     }
+    },
+    "type": "object",
+    "required": [
+     "device_id"
+    ],
+    "title": "ClockRepairCreate"
+   },
+   "ClockRepairRead": {
+    "properties": {
+     "device_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Device Id"
+     },
+     "positions": {
+      "type": "integer",
+      "title": "Positions"
+     },
+     "measurements": {
+      "type": "integer",
+      "title": "Measurements"
+     },
+     "until": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Until"
+     },
+     "stretches": {
+      "items": {
+       "$ref": "#/components/schemas/ClockStretchRead"
+      },
+      "type": "array",
+      "title": "Stretches"
+     },
+     "unmeasured": {
+      "type": "integer",
+      "title": "Unmeasured",
+      "description": "Held records no stretch covers; they stay for a bulk job by hand"
+     },
+     "known": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/KnownClockErrorRead"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "in_progress": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "In Progress",
+      "description": "The status of a repair job of this device that has not finished"
+     },
+     "requires_approval": {
+      "type": "boolean",
+      "title": "Requires Approval"
+     }
+    },
+    "type": "object",
+    "required": [
+     "device_id",
+     "positions",
+     "measurements",
+     "until",
+     "stretches",
+     "unmeasured",
+     "known",
+     "in_progress",
+     "requires_approval"
+    ],
+    "title": "ClockRepairRead",
+    "description": "What a clock repair of a device would do, read before anything is changed."
+   },
+   "ClockRepairResult": {
+    "properties": {
+     "jobs": {
+      "items": {
+       "$ref": "#/components/schemas/JobRead"
+      },
+      "type": "array",
+      "title": "Jobs"
+     },
+     "known": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/KnownClockErrorRead"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "pending": {
+      "type": "boolean",
+      "title": "Pending",
+      "description": "The jobs wait for another person's approval"
+     }
+    },
+    "type": "object",
+    "required": [
+     "jobs",
+     "known",
+     "pending"
+    ],
+    "title": "ClockRepairResult"
+   },
+   "ClockStretchRead": {
+    "properties": {
+     "offset_seconds": {
+      "type": "integer",
+      "title": "Offset Seconds",
+      "description": "How far the device's clock ran ahead"
+     },
+     "time_from": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Time From"
+     },
+     "time_to": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Time To"
+     },
+     "corrected_from": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Corrected From"
+     },
+     "corrected_to": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Corrected To"
+     },
+     "positions": {
+      "type": "integer",
+      "title": "Positions"
+     },
+     "measurements": {
+      "type": "integer",
+      "title": "Measurements"
+     },
+     "measured": {
+      "type": "integer",
+      "title": "Measured",
+      "description": "Records with a live delivery behind the figure"
+     },
+     "spread_seconds": {
+      "type": "integer",
+      "title": "Spread Seconds",
+      "description": "Largest minus smallest error among them"
+     },
+     "last_delivery": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Delivery"
+     }
+    },
+    "type": "object",
+    "required": [
+     "offset_seconds",
+     "time_from",
+     "time_to",
+     "corrected_from",
+     "corrected_to",
+     "positions",
+     "measurements",
+     "measured",
+     "spread_seconds",
+     "last_delivery"
+    ],
+    "title": "ClockStretchRead",
+    "description": "Records of a device with one clock error (decision D450): the device times they span,\nthe error measured from the live deliveries, and the times the repair gives them."
+   },
    "CombineFeaturesRequest": {
     "properties": {
      "name": {
@@ -33264,6 +33652,17 @@
        }
       ],
       "title": "Clock Ahead Until"
+     },
+     "known_clock_error": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/KnownClockErrorRead"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The device's known clock error, waiting or applied to records as they arrive (decision D451)"
      },
      "outliers_waiting": {
       "type": "integer",
@@ -42413,6 +42812,87 @@
      "updated_at"
     ],
     "title": "JobRead"
+   },
+   "KnownClockErrorRead": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "device_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Device Id"
+     },
+     "offset_seconds": {
+      "type": "integer",
+      "title": "Offset Seconds"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "curation_job_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Curation Job Id"
+     },
+     "corrected_count": {
+      "type": "integer",
+      "title": "Corrected Count"
+     },
+     "last_corrected_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Corrected At"
+     },
+     "created_by_user_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Created By User Id"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "device_id",
+     "offset_seconds",
+     "status",
+     "curation_job_id",
+     "corrected_count",
+     "last_corrected_at",
+     "created_by_user_id",
+     "created_at"
+    ],
+    "title": "KnownClockErrorRead",
+    "description": "A device's known clock error (decision D451), applied to records as they arrive."
    },
    "LastMessageRead": {
     "properties": {

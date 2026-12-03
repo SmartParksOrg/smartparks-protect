@@ -1013,7 +1013,9 @@ export function MapPage() {
   // and the heatmaps
   useProjectStream(projectId, (message) => {
     if (message.topic === "position.created") {
-      const time = message.time as string;
+      // a fix corrected on arrival for a known clock error carries its effective time
+      // beside the row's own, which lies in the future (decision D452)
+      const time = (message.effective_time ?? message.time) as string;
       const entityId = message.entity_id as string | null;
       const deviceId = message.device_id as string | null;
       const coordinates: [number, number] = [

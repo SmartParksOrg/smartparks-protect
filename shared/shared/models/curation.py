@@ -15,6 +15,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from shared.enums import (
+    ClockCorrectionStatus,
     CorrectionStatus,
     CurationField,
     CurationJobStatus,
@@ -145,3 +146,52 @@ class DataCorrection(UuidPrimaryKeyMixin, TimestampMixin, Base):
     reverted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     revert_comment: Mapped[str | None] = mapped_column(Text)
     trace_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
+
+
+class DeviceClockCorrection(UuidPrimaryKeyMixin, TimestampMixin, Base):
+    """A device's known clock error (decision D451): how far its clock runs ahead, measured by
+    a clock repair from the live deliveries and decided by a person. While it is active the
+    decoder corrects a record that arrives live with that same error; a record with another
+    error stays invalid as decision D119 has it. One open row per device."""
+
+    __tablename__ = "device_clock_corrections"
+    __table_args__ = (
+        Index(
+            "uq_device_clock_corrections_open",
+            "device_id",
+            unique=True,
+            postgresql_where=text("status IN ('pending', 'active')"),
+        ),
+        Index("ix_device_clock_corrections_job", "curation_job_id"),
+        enum_check("status", ClockCorrectionStatus, "ck_device_clock_corrections_status"),
+    )
+
+    device_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("devices.id", ondelete="CASCADE"), nullable=False
+    )
+    project_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid,
+        ForeignKey("projects.id", ondelete="SET NULL"),
+        comment="The project the repair was decided in",
+    )
+    offset_seconds: Mapped[int] = mapped_column(
+        BigInteger, nullable=False, comment="How far the device's clock runs ahead"
+    )
+    status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="active")
+    curation_job_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid,
+        ForeignKey("curation_jobs.id", ondelete="SET NULL"),
+        comment="The repair job that measured the error; its approval starts the correction",
+    )
+    corrected_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default=text("0"), comment="Records corrected on arrival"
+    )
+    last_corrected_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="SET NULL")
+    )
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ended_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="SET NULL")
+    )
+    end_reason: Mapped[str | None] = mapped_column(String(64))

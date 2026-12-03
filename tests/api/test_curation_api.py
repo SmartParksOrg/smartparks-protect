@@ -743,3 +743,204 @@ async def test_every_waiting_outlier_of_a_device_is_approved_in_one_go(client, d
     assert {c.comment for c in corrections} == {"the device travelled by plane"}
     again = await client.post(f"{base}/outliers/approve-all", json={}, headers=h)
     assert again.status_code == 200 and again.json() == {"approved": 0, "pending": 0}
+
+
+async def _held_fix(db, *, device_id, project_id, entity_id, delivered, error_s, channel="lorawan"):
+    """A fix the clock rule holds: dated `error_s` after its first delivery, invalid."""
+    from shared.models import SourceDelivery
+
+    time = delivered + timedelta(seconds=error_s)
+    position = Position(
+        time=time,
+        device_id=device_id,
+        project_id=project_id,
+        entity_id=entity_id,
+        record_type="gnss",
+        canonical_key=f"{device_id}:{time.isoformat()}:gnss",
+        geom=WKTElement("POINT(5.77 52.04)", srid=4326),
+        accuracy_m=10.0,
+        valid=False,
+        source_event_id=9000,
+        source_event_ingested_at=delivered,
+    )
+    db.add(position)
+    await db.flush()
+    db.add(
+        SourceDelivery(
+            canonical_type="position",
+            canonical_id=position.id,
+            canonical_time=time,
+            source_event_id=9000,
+            source_event_ingested_at=delivered,
+            acquisition_channel=channel,
+            first=True,
+        )
+    )
+    return position
+
+
+async def test_a_clock_ahead_is_measured_and_repaired_in_one_go(client, db):
+    """SP051117 on dev (Tim, 2026-12-03, decisions D450 and D451): every fix dated 133 days
+    after its LoRaWAN arrival. The repair measures that error from the deliveries, moves the
+    records back and makes them valid in one call, and keeps the error as the device's known
+    one; a fix from a log file in the same stretch follows, one far outside it stays."""
+    from shared.models import DeviceClockCorrection, DeviceCurrentState
+
+    admin, project, entity, _, device, _ = await _setup(client, db)
+    h, user_id = admin.headers, admin.user.id
+    device_id, entity_id = uuid.UUID(device["id"]), uuid.UUID(entity["id"])
+    now = datetime.now(UTC).replace(microsecond=0)
+    error = 133 * 86400 + 360
+    common = {"device_id": device_id, "project_id": project.id, "entity_id": entity_id}
+    live = [
+        await _held_fix(
+            db, **common, delivered=now - timedelta(hours=6 * i), error_s=error + (i % 3) * 30
+        )
+        for i in range(8)
+    ]
+    # read from a flash log a day ago: no live delivery, but made inside the stretch
+    logged = await _held_fix(
+        db,
+        **common,
+        delivered=now - timedelta(days=1),
+        error_s=error + 86400 - 3 * 3600,
+        channel="log_file",
+    )
+    # and one with a device time no live record is near: nothing to measure it against
+    stray = await _held_fix(
+        db, **common, delivered=now, error_s=40 * 365 * 86400, channel="log_file"
+    )
+    db.add(DeviceCurrentState(device_id=device_id, latest_state={}, latest_measurements={}))
+    await db.commit()
+
+    curation = f"/api/v1/projects/{project.id}/curation"
+    read = await client.get(
+        f"{curation}/clock-repair", params={"device_id": device["id"]}, headers=h
+    )
+    assert read.status_code == 200, read.text
+    body = read.json()
+    assert body["positions"] == 10 and body["measurements"] == 0
+    assert body["unmeasured"] == 1 and body["known"] is None and body["in_progress"] is None
+    assert len(body["stretches"]) == 1
+    stretch = body["stretches"][0]
+    assert stretch["offset_seconds"] == error + 30
+    assert stretch["positions"] == 9 and stretch["measured"] == 8
+    assert stretch["spread_seconds"] == 60
+    assert _t(stretch["corrected_to"]) == now - timedelta(seconds=30)
+
+    repaired = await client.post(
+        f"{curation}/clock-repair", json={"device_id": device["id"]}, headers=h
+    )
+    assert repaired.status_code == 200, repaired.text
+    result = repaired.json()
+    assert result["pending"] is False and len(result["jobs"]) == 1
+    job = result["jobs"][0]
+    assert job["status"] == "applying" and job["affected_count"] == 9
+    assert job["transformation"]["kind"] == "clock_repair"
+    assert job["reason_code"] == "DEVICE_CLOCK_ERROR"
+    assert result["known"]["status"] == "active"
+    assert result["known"]["offset_seconds"] == error + 30
+    # a second click while the job runs is refused
+    again = await client.post(
+        f"{curation}/clock-repair", json={"device_id": device["id"]}, headers=h
+    )
+    assert again.status_code == 409, again.text
+
+    await apply_job(uuid.UUID(job["id"]), user_id=user_id)
+    db.expire_all()
+    for row in [*live, logged]:
+        await db.refresh(row)
+        assert row.valid is True
+        assert row.curated_time == row.time - timedelta(seconds=error + 30)
+    await db.refresh(stray)
+    assert stray.valid is False and stray.curated_time is None
+    state = await db.get(DeviceCurrentState, device_id)
+    assert state is not None
+    assert state.latest_position_time == now - timedelta(seconds=30)
+    assert state.last_seen_at == now - timedelta(seconds=30)
+    # each record carries both corrections of the job, and the job's detail counts the records
+    listed = await client.get(
+        f"{curation}/corrections", params={"status": "active", "limit": 200}, headers=h
+    )
+    fields = sorted(c["field"] for c in listed.json()["items"])
+    assert fields == ["time"] * 9 + ["valid"] * 9
+    done = (await client.get(f"{curation}/jobs/{job['id']}", headers=h)).json()
+    assert done["status"] == "applied" and done["applied_count"] == 9
+
+    after = (
+        await client.get(f"{curation}/clock-repair", params={"device_id": device["id"]}, headers=h)
+    ).json()
+    assert after["positions"] == 1 and after["stretches"] == [] and after["unmeasured"] == 1
+    assert after["known"]["offset_seconds"] == error + 30
+    nothing = await client.post(
+        f"{curation}/clock-repair", json={"device_id": device["id"]}, headers=h
+    )
+    assert nothing.status_code == 409 and "no error to measure" in nothing.text
+
+    # reverting the repair takes both corrections back and ends the known error with it
+    reverted = await client.post(f"{curation}/jobs/{job['id']}/revert", json={}, headers=h)
+    assert reverted.status_code == 200, reverted.text
+    await revert_job(uuid.UUID(job["id"]), user_id=user_id, comment=None)
+    db.expire_all()
+    for row in live:
+        await db.refresh(row)
+        assert row.valid is False and row.curated_time is None
+    known = (
+        await db.scalars(
+            select(DeviceClockCorrection).where(DeviceClockCorrection.device_id == device_id)
+        )
+    ).one()
+    assert known.status == "ended" and known.end_reason == "the repair was reverted"
+    gone = await client.delete(f"{curation}/clock-repair/known/{device['id']}", headers=h)
+    assert gone.status_code == 404
+
+
+async def test_a_clock_repair_waits_for_approval_and_its_known_error_with_it(client, db):
+    """In a project that requires approval the repair is proposed: the jobs wait, and so does
+    the known error, until another person approves; a person may stop the known error."""
+    from shared.models import DeviceClockCorrection
+
+    admin, project, entity, _, device, _ = await _setup(client, db)
+    h = admin.headers
+    device_id = uuid.UUID(device["id"])
+    now = datetime.now(UTC).replace(microsecond=0)
+    for i in range(3):
+        await _held_fix(
+            db,
+            device_id=device_id,
+            project_id=project.id,
+            entity_id=uuid.UUID(entity["id"]),
+            delivered=now - timedelta(hours=i),
+            error_s=900 * 86400,
+        )
+    stored = await db.get(Project, project.id)
+    assert stored is not None
+    stored.settings = {**(stored.settings or {}), "curation_requires_approval": True}
+    await db.commit()
+
+    curation = f"/api/v1/projects/{project.id}/curation"
+    proposed = await client.post(
+        f"{curation}/clock-repair", json={"device_id": device["id"]}, headers=h
+    )
+    assert proposed.status_code == 200, proposed.text
+    result = proposed.json()
+    assert result["pending"] is True
+    assert result["jobs"][0]["status"] == "pending" and result["known"]["status"] == "pending"
+
+    other = await project_actor(client, db, project, Role.PROJECT_ADMIN)
+    approved = await client.post(
+        f"{curation}/jobs/{result['jobs'][0]['id']}/approve", headers=other.headers
+    )
+    assert approved.status_code == 200, approved.text
+    db.expire_all()
+    known = (
+        await db.scalars(
+            select(DeviceClockCorrection).where(DeviceClockCorrection.device_id == device_id)
+        )
+    ).one()
+    assert known.status == "active" and known.offset_seconds == 900 * 86400
+
+    stopped = await client.delete(f"{curation}/clock-repair/known/{device['id']}", headers=h)
+    assert stopped.status_code == 204, stopped.text
+    await db.refresh(known)
+    assert known.status == "ended" and known.end_reason == "stopped by a person"

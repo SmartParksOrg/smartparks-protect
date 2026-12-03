@@ -33,3 +33,21 @@ export function toLocalInput(iso: string): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
+
+/** The Curation page with the clock repair of one device open (decision D450). */
+export function clockRepairLink(projectId: string, deviceId: string): string {
+  return `/projects/${projectId}/analyze/curation?tab=jobs&clock=${deviceId}`;
+}
+
+/** The Curation page with a new bulk job filled in for a device's clock-ahead records: the
+ * device, the window from now to its furthest device time, a time shift and the reason. The
+ * person types the hours alone. For records no live arrival measures. */
+export function clockBulkJobLink(
+  projectId: string,
+  deviceId: string,
+  until: string | null | undefined,
+): string {
+  const params = new URLSearchParams({ tab: "jobs", new: "clock", device: deviceId });
+  if (until) params.set("until", until);
+  return `/projects/${projectId}/analyze/curation?${params.toString()}`;
+}

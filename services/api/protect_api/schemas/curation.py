@@ -108,6 +108,69 @@ class JobRead(ORMModel):
     updated_at: datetime
 
 
+class ClockStretchRead(BaseModel):
+    """Records of a device with one clock error (decision D450): the device times they span,
+    the error measured from the live deliveries, and the times the repair gives them."""
+
+    offset_seconds: int = Field(description="How far the device's clock ran ahead")
+    time_from: datetime
+    time_to: datetime
+    corrected_from: datetime
+    corrected_to: datetime
+    positions: int
+    measurements: int
+    measured: int = Field(description="Records with a live delivery behind the figure")
+    spread_seconds: int = Field(description="Largest minus smallest error among them")
+    last_delivery: datetime | None
+
+
+class KnownClockErrorRead(ORMModel):
+    """A device's known clock error (decision D451), applied to records as they arrive."""
+
+    id: uuid.UUID
+    device_id: uuid.UUID
+    offset_seconds: int
+    status: str
+    curation_job_id: uuid.UUID | None
+    corrected_count: int
+    last_corrected_at: datetime | None
+    created_by_user_id: uuid.UUID | None
+    created_at: datetime
+
+
+class ClockRepairRead(BaseModel):
+    """What a clock repair of a device would do, read before anything is changed."""
+
+    device_id: uuid.UUID
+    positions: int
+    measurements: int
+    until: datetime | None
+    stretches: list[ClockStretchRead]
+    unmeasured: int = Field(
+        description="Held records no stretch covers; they stay for a bulk job by hand"
+    )
+    known: KnownClockErrorRead | None
+    in_progress: str | None = Field(
+        description="The status of a repair job of this device that has not finished"
+    )
+    requires_approval: bool
+
+
+class ClockRepairCreate(BaseModel):
+    device_id: uuid.UUID
+    remember: bool = Field(
+        default=True,
+        description="Keep the newest error as the device's known one for records that arrive",
+    )
+    comment: str | None = Field(default=None, max_length=2000)
+
+
+class ClockRepairResult(BaseModel):
+    jobs: list[JobRead]
+    known: KnownClockErrorRead | None
+    pending: bool = Field(description="The jobs wait for another person's approval")
+
+
 class CurationSummary(BaseModel):
     requires_approval: bool
     pending_corrections: int

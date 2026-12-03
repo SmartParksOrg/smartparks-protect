@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRightLeft,
+  Clock,
   ExternalLink,
   Footprints,
   Gauge,
@@ -34,6 +35,8 @@ import { LoadingLines } from "@/components/common/LoadingLines";
 import { Page, PageHeader } from "@/components/common/PageHeader";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { DeviceControl } from "@/components/control/DeviceControl";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { ClockRepairDialog } from "@/components/curation/ClockRepairDialog";
 import {
   CuratedBadge,
   CurateDialog,
@@ -101,8 +104,8 @@ import {
   usePermissions,
   useProject,
 } from "@/hooks/useProjects";
-import { type CurationTarget } from "@/lib/curation";
-import { formatAgo, formatTime } from "@/lib/format";
+import { type CurationTarget, clockRepairLink } from "@/lib/curation";
+import { formatAgo, formatDuration, formatTime } from "@/lib/format";
 import { courseText, speedText } from "@/lib/speed";
 import { useAuthStore } from "@/stores/auth";
 
@@ -134,6 +137,11 @@ export function DevicePage() {
   const [assigning, setAssigning] = useState<"entity" | "project" | null>(null);
   const [moving, setMoving] = useState(false);
   const [boundary, setBoundary] = useState<BoundaryTarget | null>(null);
+  // the clock repair (decision D450): its dialog, and until when the notice follows a repair
+  // that was just started, since the job runs in a worker
+  const [clockRepair, setClockRepair] = useState(false);
+  const [clockFollowUntil, setClockFollowUntil] = useState(0);
+  const [forgetClock, setForgetClock] = useState(false);
   const navigate = useNavigate();
   const device = useQuery({
     queryKey: queryKeys.device(deviceId),
@@ -190,6 +198,11 @@ export function DevicePage() {
     queryKey: queryKeys.deviceSpan(deviceId),
     queryFn: () =>
       api.get<DeviceDataSpan>(`/api/v1/devices/${deviceId}/data-span`),
+    refetchInterval: (q) => {
+      const ahead = q.state.data?.clock_ahead;
+      const held = (ahead?.positions ?? 0) + (ahead?.measurements ?? 0);
+      return held > 0 && Date.now() < clockFollowUntil ? 4_000 : false;
+    },
   });
   const now = useNow();
   const [tab, setTab] = useTab(TABS, { network: "traffic" });
@@ -276,6 +289,15 @@ export function DevicePage() {
     projectId ??
     d?.project_assignments.find((a) => !a.valid_to)?.project_id ??
     null;
+  const forgetKnownClock = useMutationToast({
+    mutationFn: () =>
+      api.delete<void>(
+        `/api/v1/projects/${deviceProjectId}/curation/clock-repair/known/${deviceId}`,
+      ),
+    invalidate: [queryKeys.deviceSpan(deviceId)],
+    success: t("New records are no longer corrected on arrival"),
+    onSuccess: () => setForgetClock(false),
+  });
   const attribution = useAttributionJob(deviceId, [
     ...repairInvalidate,
     ...(deviceProjectId
@@ -466,16 +488,60 @@ export function DevicePage() {
                   until: formatTime(sp.clock_ahead_until),
                 },
               )}{" "}
-              {projectId && (
-                <Link
-                  className="underline"
-                  to={`/projects/${projectId}/analyze/curation`}
-                >
-                  {t("Correct the times under Curation")}
-                </Link>
+              {deviceProjectId && (
+                <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+                  {can("data:curate_bulk") && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setClockRepair(true)}
+                    >
+                      <Clock className="size-4" /> {t("Correct the times")}
+                    </Button>
+                  )}
+                  <Link
+                    className="underline"
+                    to={clockRepairLink(deviceProjectId, deviceId)}
+                  >
+                    {t("Open in Curation")}
+                  </Link>
+                </span>
               )}
             </Callout>
           )}
+        {sp?.known_clock_error && (
+          <Callout kind="info">
+            {sp.known_clock_error.status === "pending"
+              ? t(
+                  "A clock error of {{error}} was measured for this device. New records are corrected as they arrive once the repair is approved.",
+                  { error: formatDuration(sp.known_clock_error.offset_seconds) },
+                )
+              : t(
+                  "This device's clock runs {{error}} ahead. A record that arrives live with that error is corrected at once; {{count}} so far.",
+                  {
+                    error: formatDuration(sp.known_clock_error.offset_seconds),
+                    count: sp.known_clock_error.corrected_count,
+                  },
+                )}
+            {sp.known_clock_error.last_corrected_at &&
+              ` ${t("Last one {{ago}}.", {
+                ago: formatAgo(sp.known_clock_error.last_corrected_at, now),
+              })}`}
+            {deviceProjectId && can("data:curate_bulk") && (
+              <>
+                {" "}
+                <Button
+                  variant="link"
+                  size="sm"
+                  className="h-auto p-0 underline"
+                  onClick={() => setForgetClock(true)}
+                >
+                  {t("Stop correcting")}
+                </Button>
+              </>
+            )}
+          </Callout>
+        )}
         {sp && (sp.outliers_waiting ?? 0) > 0 && projectId && (
           <Callout kind="info">
             {t(
@@ -1115,6 +1181,31 @@ export function DevicePage() {
           onClose={() => setHistory(null)}
         />
       )}
+      {deviceProjectId && (
+        <ClockRepairDialog
+          projectId={deviceProjectId}
+          deviceId={deviceId}
+          deviceName={d?.name}
+          open={clockRepair}
+          onOpenChange={setClockRepair}
+          onStarted={(r) => {
+            // the job runs in a worker: the notice is read again until the records are back
+            if (!r.pending) setClockFollowUntil(Date.now() + 180_000);
+            void span.refetch();
+          }}
+        />
+      )}
+      <ConfirmDialog
+        open={forgetClock}
+        onOpenChange={setForgetClock}
+        title={t("Stop correcting this device's clock?")}
+        description={t(
+          "What was corrected stays corrected. Records that arrive from now on with a clock ahead are held invalid again until someone repairs them.",
+        )}
+        confirmLabel={t("Stop correcting")}
+        onConfirm={() => forgetKnownClock.mutate()}
+        pending={forgetKnownClock.isPending}
+      />
     </>
   );
 }

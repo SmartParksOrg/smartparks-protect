@@ -36,7 +36,7 @@ from shared.curation.effective import (
     visible,
 )
 from shared.database import session_scope
-from shared.domain.assignments import resolve_attribution
+from shared.domain.assignments import resolve_attributions
 from shared.domain.outliers import ATTRIBUTE as OUTLIER_ATTRIBUTE
 from shared.domain.outliers import outlier_of
 from shared.enums import (
@@ -75,7 +75,9 @@ class Transformation(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    kind: Literal["time_offset", "set_valid", "value_offset", "value_scale", "flag_outliers"]
+    kind: Literal[
+        "time_offset", "set_valid", "value_offset", "value_scale", "flag_outliers", "clock_repair"
+    ]
     # up to a hundred years either way: a device clock started from a wrong epoch is off by
     # decades (a device's flash wrote its status records 39 years ahead, 2026-09-16)
     seconds: int = Field(default=0, ge=-100 * 366 * 86400, le=100 * 366 * 86400)
@@ -91,10 +93,15 @@ class Transformation(BaseModel):
             "value_offset": CurationField.VALUE,
             "value_scale": CurationField.VALUE,
             "flag_outliers": CurationField.VALID,
+            "clock_repair": CurationField.TIME,
         }[self.kind]
 
+    @property
+    def shifts_time(self) -> bool:
+        return self.kind in ("time_offset", "clock_repair")
+
     def apply(self, current: Any) -> Any:
-        if self.kind == "time_offset":
+        if self.shifts_time:
             return (
                 datetime.fromisoformat(str(current)) + timedelta(seconds=self.seconds)
             ).isoformat()
@@ -110,6 +117,8 @@ class Transformation(BaseModel):
         if self.kind == "time_offset":
             sign = "+" if self.seconds >= 0 else "-"
             return f"time {sign} {abs(self.seconds)} s"
+        if self.kind == "clock_repair":
+            return f"clock repair: time - {abs(self.seconds)} s, valid again"
         if self.kind == "set_valid":
             return "mark valid" if self.valid else "mark invalid"
         if self.kind == "flag_outliers":
@@ -139,6 +148,8 @@ def validate_job(job: CurationJob) -> Transformation:
         raise _error("value transformations apply to measurements")
     if transformation.kind == "time_offset" and transformation.seconds == 0:
         raise _error("a time offset of zero changes nothing")
+    if transformation.kind == "clock_repair" and transformation.seconds >= 0:
+        raise _error("a clock repair moves the records of a clock that runs ahead back in time")
     if transformation.kind == "flag_outliers" and job.target_type != CurationTarget.POSITION:
         raise _error("outliers are found among positions")
     return transformation
@@ -158,6 +169,13 @@ def conditions(job: CurationJob, transformation: Transformation) -> list[Any]:
         # only the valid own fixes are judged; the rule walks them in time order per device
         conditions.append(visible(model))
         conditions.append(device_fix())
+    if transformation.kind == "clock_repair":
+        # the records the clock rule holds invalid (decision D119), not a flagged outlier and
+        # not a record a person marked invalid at a sane time: the window holds the device
+        # times of the clock's error alone, and a record repaired already is valid
+        conditions.append(model.valid.is_(False))
+        if job.target_type == CurationTarget.POSITION:
+            conditions.append(~Position.attributes.has_key(OUTLIER_ATTRIBUTE))
     if job.target_type == CurationTarget.MEASUREMENT:
         if job.metric_keys:
             conditions.append(Measurement.metric_key.in_(list(job.metric_keys)))
@@ -211,17 +229,25 @@ async def preview(session: AsyncSession, job: CurationJob) -> dict[str, Any]:
     ]
     scanned = (await session.scalars(ordered.limit(IMPACT_SCAN))).all()
     attribution_changes = 0
-    if transformation.kind == "time_offset":
-        cache: dict[tuple[uuid.UUID, datetime], tuple[uuid.UUID | None, uuid.UUID | None]] = {}
+    if transformation.shifts_time:
+        # every new time of a device in two queries (a repair of thousands of records asked
+        # two queries per record before, which made the preview of a clock repair take long)
+        shift = timedelta(seconds=transformation.seconds)
+        new_times: dict[uuid.UUID, set[datetime]] = {}
         for record in scanned:
-            new_time = (record.curated_time or record.time) + timedelta(
-                seconds=transformation.seconds
+            new_times.setdefault(record.device_id, set()).add(
+                (record.curated_time or record.time) + shift
             )
-            key = (record.device_id, new_time)
-            if key not in cache:
-                attribution = await resolve_attribution(session, record.device_id, new_time)
-                cache[key] = (attribution.project_id, attribution.entity_id)
-            if cache[key] != (record.project_id, record.entity_id):
+        resolved = {
+            device_id: await resolve_attributions(session, device_id, times)
+            for device_id, times in new_times.items()
+        }
+        for record in scanned:
+            attribution = resolved[record.device_id][(record.curated_time or record.time) + shift]
+            if (attribution.project_id, attribution.entity_id) != (
+                record.project_id,
+                record.entity_id,
+            ):
                 attribution_changes += 1
     deliveries = 0
     ids = [str(r.id) for r in scanned]
@@ -269,11 +295,7 @@ async def replay_report(session: AsyncSession, job: CurationJob) -> dict[str, An
     """What the enabled rules would have fired over the corrected window (decision D82): a
     report, not events. The window covers the records before and after a time shift."""
     transformation = Transformation.model_validate(job.transformation)
-    shift = (
-        timedelta(seconds=transformation.seconds)
-        if transformation.kind == "time_offset"
-        else timedelta()
-    )
+    shift = timedelta(seconds=transformation.seconds) if transformation.shifts_time else timedelta()
     time_from = min(job.time_from, job.time_from + shift)
     time_to = max(job.time_to, job.time_to + shift)
     wanted = (
@@ -472,6 +494,30 @@ async def apply_job(job_id: uuid.UUID, *, user_id: uuid.UUID | None) -> None:
                 devices.setdefault(result.device_id, set()).update(result.entity_ids)
                 flagged += result.deliveries_flagged
                 applied += 1
+                if transformation.kind == "clock_repair":
+                    # the clock rule's hold ends with the clock's error: a correction of its
+                    # own, so the record's history shows both and a revert takes both back
+                    again = DataCorrection(
+                        project_id=project_id,
+                        target_type=target_type,
+                        target_id=record.id,
+                        target_time=record.time,
+                        device_id=record.device_id,
+                        entity_id=record.entity_id,
+                        metric_key=getattr(record, "metric_key", None),
+                        field=CurationField.VALID,
+                        original_value=effective_of(record, CurationField.VALID),
+                        corrected_value=True,
+                        reason_code=reason,
+                        comment=comment,
+                        status=CorrectionStatus.PENDING,
+                        curation_job_id=job_id,
+                        created_by_user_id=user_id,
+                        applied_at=None,
+                    )
+                    session.add(again)
+                    await session.flush()
+                    await apply_correction(session, again, flag=False)
             job.applied_count = applied
             await session.commit()
 

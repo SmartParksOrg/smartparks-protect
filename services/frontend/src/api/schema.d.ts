@@ -4743,6 +4743,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/curation/clock-repair": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Clock Repair
+         * @description What a clock repair of the device would do (decision D450): the records the clock rule
+         *     holds (decision D119) in stretches of one clock error each, measured from the records
+         *     that arrived live, and the device's known error if it has one. Nothing is changed.
+         */
+        get: operations["read_clock_repair_api_v1_projects__project_id__curation_clock_repair_get"];
+        put?: never;
+        /**
+         * Repair Clock
+         * @description Repair a device's clock-ahead records in one go (decision D450): a bulk job per stretch
+         *     and record kind moves the records back by the measured error and makes them valid again,
+         *     applied at once or left for approval as the project has it. With `remember` the newest
+         *     error becomes the device's known one, so the decoder corrects what arrives next (D451).
+         */
+        post: operations["repair_clock_api_v1_projects__project_id__curation_clock_repair_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/curation/clock-repair/known/{device_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Forget Known Clock Error
+         * @description Stop correcting the device's records on arrival (decision D451). What was corrected
+         *     stays corrected; records that arrive from now on with a clock ahead are held again.
+         */
+        delete: operations["forget_known_clock_error_api_v1_projects__project_id__curation_clock_repair_known__device_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/devices/{device_id}/log-files": {
         parameters: {
             query?: never;
@@ -7726,6 +7776,113 @@ export interface components {
              */
             until: string;
         };
+        /** ClockRepairCreate */
+        ClockRepairCreate: {
+            /**
+             * Device Id
+             * Format: uuid
+             */
+            device_id: string;
+            /**
+             * Remember
+             * @description Keep the newest error as the device's known one for records that arrive
+             * @default true
+             */
+            remember: boolean;
+            /** Comment */
+            comment?: string | null;
+        };
+        /**
+         * ClockRepairRead
+         * @description What a clock repair of a device would do, read before anything is changed.
+         */
+        ClockRepairRead: {
+            /**
+             * Device Id
+             * Format: uuid
+             */
+            device_id: string;
+            /** Positions */
+            positions: number;
+            /** Measurements */
+            measurements: number;
+            /** Until */
+            until: string | null;
+            /** Stretches */
+            stretches: components["schemas"]["ClockStretchRead"][];
+            /**
+             * Unmeasured
+             * @description Held records no stretch covers; they stay for a bulk job by hand
+             */
+            unmeasured: number;
+            known: components["schemas"]["KnownClockErrorRead"] | null;
+            /**
+             * In Progress
+             * @description The status of a repair job of this device that has not finished
+             */
+            in_progress: string | null;
+            /** Requires Approval */
+            requires_approval: boolean;
+        };
+        /** ClockRepairResult */
+        ClockRepairResult: {
+            /** Jobs */
+            jobs: components["schemas"]["JobRead"][];
+            known: components["schemas"]["KnownClockErrorRead"] | null;
+            /**
+             * Pending
+             * @description The jobs wait for another person's approval
+             */
+            pending: boolean;
+        };
+        /**
+         * ClockStretchRead
+         * @description Records of a device with one clock error (decision D450): the device times they span,
+         *     the error measured from the live deliveries, and the times the repair gives them.
+         */
+        ClockStretchRead: {
+            /**
+             * Offset Seconds
+             * @description How far the device's clock ran ahead
+             */
+            offset_seconds: number;
+            /**
+             * Time From
+             * Format: date-time
+             */
+            time_from: string;
+            /**
+             * Time To
+             * Format: date-time
+             */
+            time_to: string;
+            /**
+             * Corrected From
+             * Format: date-time
+             */
+            corrected_from: string;
+            /**
+             * Corrected To
+             * Format: date-time
+             */
+            corrected_to: string;
+            /** Positions */
+            positions: number;
+            /** Measurements */
+            measurements: number;
+            /**
+             * Measured
+             * @description Records with a live delivery behind the figure
+             */
+            measured: number;
+            /**
+             * Spread Seconds
+             * @description Largest minus smallest error among them
+             */
+            spread_seconds: number;
+            /** Last Delivery */
+            last_delivery: string | null;
+        };
         /**
          * CombineFeaturesRequest
          * @description Several of the project's features as one new feature (decision D274). The parts are
@@ -9187,6 +9344,8 @@ export interface components {
             clock_ahead?: components["schemas"]["RecordCounts"];
             /** Clock Ahead Until */
             clock_ahead_until?: string | null;
+            /** @description The device's known clock error, waiting or applied to records as they arrive (decision D451) */
+            known_clock_error?: components["schemas"]["KnownClockErrorRead"] | null;
             /**
              * Outliers Waiting
              * @description GNSS fixes flagged as outliers and not yet approved (decision D221)
@@ -12586,6 +12745,39 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /**
+         * KnownClockErrorRead
+         * @description A device's known clock error (decision D451), applied to records as they arrive.
+         */
+        KnownClockErrorRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Device Id
+             * Format: uuid
+             */
+            device_id: string;
+            /** Offset Seconds */
+            offset_seconds: number;
+            /** Status */
+            status: string;
+            /** Curation Job Id */
+            curation_job_id: string | null;
+            /** Corrected Count */
+            corrected_count: number;
+            /** Last Corrected At */
+            last_corrected_at: string | null;
+            /** Created By User Id */
+            created_by_user_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /**
          * LastMessageRead
@@ -26922,6 +27114,104 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["JobRead"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_clock_repair_api_v1_projects__project_id__curation_clock_repair_get: {
+        parameters: {
+            query: {
+                device_id: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClockRepairRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    repair_clock_api_v1_projects__project_id__curation_clock_repair_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClockRepairCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClockRepairResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forget_known_clock_error_api_v1_projects__project_id__curation_clock_repair_known__device_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

@@ -1057,3 +1057,86 @@ async def test_the_bluetooth_address_reaches_the_device_from_any_state(db, bus, 
     device = await db.get(Device, world.device.id)
     await db.refresh(device)
     assert device.ble_mac == "d4:22:11:0a:41:0c"
+
+
+async def test_a_known_clock_error_is_corrected_on_arrival(db, bus, world):
+    """Decision D451: a device with a known clock error keeps its place on the map. A fix that
+    arrives live with that error is moved back and made valid by the two corrections a clock
+    repair writes, and is announced with its effective time; a fix with another error stays
+    invalid, and so does one that did not arrive live."""
+    from datetime import timedelta
+
+    from shared.models import DataCorrection, DeviceClockCorrection
+
+    error = 133 * 86400 + 300
+    known = DeviceClockCorrection(
+        device_id=world.device.id,
+        project_id=world.project_b.id,
+        offset_seconds=error,
+        status="active",
+    )
+    db.add(known)
+    await db.commit()
+
+    async def arrive(ahead_s: int, lat: float, channel=AcquisitionChannel.LORAWAN):
+        now = datetime.now(UTC).replace(microsecond=0)
+        payload = {"time": (now + timedelta(seconds=ahead_s)).isoformat(), "lat": lat, "lon": 5.77}
+        stored = await store_inbound(
+            db, world.source, inbound(world.external_id, payload, acquisition_channel=channel)
+        )
+        await commit_and_publish(db, bus, [stored])
+        event = stored.source_event
+        outcome = await process_source_event(db, event.id, event.ingested_at)
+        await db.commit()
+        row = (
+            await db.execute(select(Position).where(Position.source_event_id == event.id))
+        ).scalar_one()
+        await db.refresh(row)
+        return now, event, outcome, row
+
+    now, event, outcome, row = await arrive(error + 40, 52.04)
+    assert outcome.clock_ahead == 1
+    assert row.valid is True
+    assert row.time == now + timedelta(seconds=error + 40)  # the device's claim, the row's key
+    assert row.curated_time == now + timedelta(seconds=40)
+    assert row.curated_fields == ["time"]
+    assert row.project_id == world.project_b.id
+    corrections = (
+        await db.scalars(
+            select(DataCorrection)
+            .where(DataCorrection.target_type == "position", DataCorrection.target_id == row.id)
+            .order_by(DataCorrection.created_at)
+        )
+    ).all()
+    assert [(c.field, c.status, c.reason_code) for c in corrections] == [
+        ("time", "active", "DEVICE_CLOCK_ERROR"),
+        ("valid", "active", "DEVICE_CLOCK_ERROR"),
+    ]
+    announced = [m for topic, m in outcome.messages if topic == Topic.POSITION_CREATED]
+    assert len(announced) == 1
+    assert announced[0]["time"] == row.time.isoformat()
+    assert announced[0]["effective_time"] == row.curated_time.isoformat()
+    assert announced[0]["project_id"] == str(world.project_b.id)
+    assert abs(announced[0]["age_seconds"] + 40) < 30
+    state = await db.get(DeviceCurrentState, world.device.id)
+    await db.refresh(state)
+    assert state.latest_position_time == row.curated_time
+    assert state.last_seen_at == row.curated_time
+    await db.refresh(known)
+    assert known.corrected_count == 1 and known.last_corrected_at is not None
+    trace = await db.get(ProcessingTrace, event.trace_id)
+    step = next(s for s in trace.compact_steps if s["operation"] == "known clock error corrected")
+    assert "made valid" in step["note"]
+
+    # the clock jumped: this error is not the known one, so nothing is guessed
+    _, _, outcome, other = await arrive(3 * error, 52.05)
+    assert other.valid is False and other.curated_time is None
+    assert not [m for topic, m in outcome.messages if topic == Topic.POSITION_CREATED]
+    # the same error from a path that carries the past says nothing of the clock
+    _, _, _, uploaded = await arrive(error + 80, 52.06, channel=AcquisitionChannel.LOG_FILE)
+    assert uploaded.valid is False and uploaded.curated_time is None
+    await db.refresh(known)
+    assert known.corrected_count == 1
+    state = await db.get(DeviceCurrentState, world.device.id)
+    await db.refresh(state)
+    assert state.latest_position_time == row.curated_time

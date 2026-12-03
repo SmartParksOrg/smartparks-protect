@@ -113,7 +113,8 @@ async def refs_from_message(session: AsyncSession, message: Message) -> list[Obj
         rows = (
             await session.scalars(select(Measurement).where(Measurement.id.in_(ids), *bounds))
         ).all()
-        return [measurement_ref(row) for row in rows if row.project_id]
+        # a record the clock rule or a curation holds invalid reaches no integration (D119)
+        return [measurement_ref(row) for row in rows if row.project_id and row.valid]
     return []
 
 
