@@ -42,6 +42,8 @@ All notable changes to Smart Parks Protect are recorded here. The format follows
 
 ### Changed
 
+- **Names can be read in the map's layer panel on a desktop** (Tim, 2026-12-04). The four small buttons at the end of an entity's or a device's row took most of the row, and the name was cut to a few letters. With a mouse they now stay out of the row until it is pointed at, and then lie over its end, so nothing moves; a toggle that is switched on stays in view. On a touch screen they are always there, as before. The panel is a little wider on a large screen.
+- **No text beside the track button of a map panel**: "12 of 40 points" pushed the other buttons aside and stands in the track's own window already. It is in the button's hint now.
 - **The Battery card is simple** (Tim, 2026-12-04): the share of charge, the voltage, a word for how it stands and the battery type. How the battery is judged is behind an info sign, with a picture of the type's voltage as it runs down, the amber and the red band and a dot for the last reading; the type is changed behind a settings sign.
 - **Red comes later for a lithium-ion battery**: nearly empty is below 3.30 V (about 5 percent) instead of 3.40 V (about 10 percent). Devices were coloured red that ran for weeks more. Amber stays at 3.65 V (about 30 percent).
 - **"Map" in the device and entity lists is an icon button**, not a word.

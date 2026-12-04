@@ -866,20 +866,19 @@ export function TrackButton({
         className="size-8"
         aria-pressed={on}
         aria-label={on ? t("Hide the track") : t("Show the track")}
+        // how many points the track shows stands in the track's own window; a text beside
+        // the button moved the other buttons (Tim, 2026-12-04), so it is in the hint alone
         title={
           on
-            ? t("Hide the track")
+            ? returned != null && total != null
+              ? `${t("Hide the track")} (${t("{{returned}} of {{total}} points", { returned, total })})`
+              : t("Hide the track")
             : t("Show the track, {{length}}", { length: lengthLabel })
         }
         onClick={onToggle}
       >
         <Route className="size-4" />
       </Button>
-      {returned != null && total != null && (
-        <span className="text-xs text-muted-foreground">
-          {t("{{returned}} of {{total}} points", { returned, total })}
-        </span>
-      )}
     </>
   );
 }

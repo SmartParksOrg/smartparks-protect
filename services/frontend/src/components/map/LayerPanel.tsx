@@ -135,11 +135,44 @@ function Row({
 }) {
   return (
     <div
-      className={`group flex h-9 items-center gap-2 overflow-x-auto rounded-md pr-1 [scrollbar-width:none] hover:bg-muted sm:overflow-visible ${header ? "bg-muted/40" : ""}`}
+      className={`group relative flex h-9 items-center gap-2 overflow-x-auto rounded-md pr-1 [scrollbar-width:none] hover:bg-muted sm:overflow-visible ${header ? "bg-muted/40" : ""}`}
       style={{ paddingLeft: 6 + depth * 18 }}
     >
       {children}
     </div>
+  );
+}
+
+/** With a mouse on a wider screen: out of the row until it is pointed at or holds the
+ * focus, then over its end, so nothing in the row moves. */
+const ON_HOVER =
+  "[@media(hover:hover)]:sm:absolute [@media(hover:hover)]:sm:inset-y-0 [@media(hover:hover)]:sm:right-1 [@media(hover:hover)]:sm:hidden [@media(hover:hover)]:sm:rounded-md [@media(hover:hover)]:sm:bg-muted [@media(hover:hover)]:sm:pl-2 [@media(hover:hover)]:sm:group-hover:flex [@media(hover:hover)]:sm:group-focus-within:flex";
+
+/** In a row with a toggle switched on: that toggle stays where it is, the others come
+ * beside it when the row is pointed at or holds the focus. */
+const ON_ONLY =
+  "[@media(hover:hover)]:sm:[&>:not([aria-pressed=true])]:hidden [@media(hover:hover)]:sm:group-hover:[&>:not([aria-pressed=true])]:inline-flex [@media(hover:hover)]:sm:group-focus-within:[&>:not([aria-pressed=true])]:inline-flex";
+
+/**
+ * The small toggles at the end of an entity's or a device's row (Tim, 2026-12-04: on a
+ * desktop the names could not be read, four buttons took the row). With a mouse they stay
+ * out of the way until the row is pointed at, so the name has the row's width; a row with a
+ * toggle that is on keeps that one in view, so what is switched on can be seen. On a touch
+ * screen they are always there, as before.
+ */
+function RowActions({
+  pinned,
+  children,
+}: {
+  pinned: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <span
+      className={`flex shrink-0 items-center gap-2 ${pinned ? ON_ONLY : ON_HOVER}`}
+    >
+      {children}
+    </span>
   );
 }
 
@@ -538,7 +571,8 @@ export function LayerPanel({
         >
           {formatAgo(m.last_seen_at, now)}
         </span>
-        <Button
+        <RowActions pinned={trackedIds.includes(m.entity_id) || heatIds.includes(m.entity_id) || heardIds.includes(m.entity_id)}>
+<Button
           variant={trackedIds.includes(m.entity_id) ? "default" : "ghost"}
           size="icon"
           className={`size-7 shrink-0 ${trackedIds.includes(m.entity_id) ? "" : "text-muted-foreground"}`}
@@ -601,6 +635,7 @@ export function LayerPanel({
           label={t("Show on map")}
           onClick={() => onPickEntity(m.entity_id)}
         />
+      </RowActions>
       </Row>
     );
   };
@@ -1245,7 +1280,8 @@ export function LayerPanel({
         >
           {formatAgo(d.last_seen_at, now)}
         </span>
-        <Button
+        <RowActions pinned={trackedDeviceIds.includes(d.device_id) || heatDeviceIds.includes(d.device_id) || heardDeviceIds.includes(d.device_id)}>
+<Button
           variant={trackedDeviceIds.includes(d.device_id) ? "default" : "ghost"}
           size="icon"
           className={`size-7 shrink-0 ${trackedDeviceIds.includes(d.device_id) ? "" : "text-muted-foreground"}`}
@@ -1310,6 +1346,7 @@ export function LayerPanel({
         ) : (
           <span className="size-7 shrink-0" title={t("No position yet")} />
         )}
+      </RowActions>
       </Row>
     );
   };
