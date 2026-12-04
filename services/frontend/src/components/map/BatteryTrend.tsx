@@ -138,26 +138,40 @@ export function MovementValue({
   const { t } = useTranslation();
   const { at, source } = lastMovement(lastMovementAt, lastFixMovementAt);
   const still = stillHours(at, now);
-  const sourceWord =
-    source === "positions" ? t("positions") : t("accelerometer samples");
+  // short on the panel (Tim, 2026-12-04: "moving, 31 min ago (accelerometer samples)" was
+  // too much text); where it was read from is in the hint and in the trend it unfolds
   const words = !at
-    ? t("no movement seen yet")
+    ? t("no movement yet")
     : still === null
-      ? t("moving, {{ago}}", { ago: formatAgo(at, now) })
+      ? t("moved {{ago}}", { ago: formatAgo(at, now) })
       : still >= 48
-        ? t("still for {{days}} d", { days: Math.floor(still / 24) })
-        : t("still for {{hours}} h", { hours: still });
-  const label = at ? `${words} (${sourceWord})` : words;
-  if (!deviceId) return <span className={className}>{label}</span>;
+        ? t("still {{days}} d", { days: Math.floor(still / 24) })
+        : t("still {{hours}} h", { hours: still });
+  const from = !at
+    ? ""
+    : source === "positions"
+      ? t("Read from the positions.")
+      : t("Read from the accelerometer samples.");
+  if (!deviceId)
+    return (
+      <span className={className} title={from || undefined}>
+        {words}
+      </span>
+    );
   return (
     <button
       type="button"
       className={`text-left underline underline-offset-2 hover:text-primary ${className ?? ""}`}
-      title={open ? t("Hide the movement trend") : t("Show the movement trend")}
+      title={[
+        from,
+        open ? t("Hide the movement trend") : t("Show the movement trend"),
+      ]
+        .filter(Boolean)
+        .join(" ")}
       aria-expanded={open}
       onClick={onToggle}
     >
-      {label}
+      {words}
     </button>
   );
 }

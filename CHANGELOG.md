@@ -42,6 +42,7 @@ All notable changes to Smart Parks Protect are recorded here. The format follows
 
 ### Changed
 
+- **The Movement line of a map panel is short** (Tim, 2026-12-04): "moved 31 min ago" or "still 20 h" instead of "moving, 31 min ago (accelerometer samples)". Which source it was read from is in the line's hint and in the trend it unfolds.
 - **Names can be read in the map's layer panel on a desktop** (Tim, 2026-12-04). The four small buttons at the end of an entity's or a device's row took most of the row, and the name was cut to a few letters. With a mouse they now stay out of the row until it is pointed at, and then lie over its end, so nothing moves; a toggle that is switched on stays in view. On a touch screen they are always there, as before. The panel is a little wider on a large screen.
 - **No text beside the track button of a map panel**: "12 of 40 points" pushed the other buttons aside and stands in the track's own window already. It is in the button's hint now.
 - **The Battery card is simple** (Tim, 2026-12-04): the share of charge, the voltage, a word for how it stands and the battery type. How the battery is judged is behind an info sign, with a picture of the type's voltage as it runs down, the amber and the red band and a dot for the last reading; the type is changed behind a settings sign.
@@ -76,6 +77,7 @@ All notable changes to Smart Parks Protect are recorded here. The format follows
 
 ### Fixed
 
+- **No scroll bar flashes in a map panel while a command waits** (Tim, 2026-12-04, on a phone). The pulse around the command button grew to twice the button and reached past the panel's edge with every beat. It is a glow that stays in place now.
 - **A battery line no longer reads "23% V"**: the unit was added once more behind the share of charge, in the lists and on the Health card.
 - **The Status of a connection follows a new key** (Tim, 2026-12-04). The API line of a connection's Status shows the last "Test connection". A new API key was saved and the line kept the refusal of the old key, tested a minute before. Saving the settings, the credentials or the channels of a connection now tests the API again at once.
 - **A new webhook token reaches the platform, and an old one is named** (Tim, 2026-12-04, decision D461). A new token on a ChirpStack source left its applications posting with the old one: every uplink of the tenant was refused for 38 minutes on dev, while the Applications dialog said "posts to this source", since it compared the address and not the token. A new token is now written at once to the applications that posted with the old one, and the dialog says how many, or why the platform refused. An application that posts with another token than the source's shows as "posts with an old token: every message is refused", with "Write the new token".

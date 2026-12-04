@@ -153,13 +153,13 @@ export function QuickCommands({ deviceId }: { deviceId: string }) {
           )}
         >
           {shown && !ended && (
+            // a glow that breathes in place: one that grows past the button made the
+            // panel show a scroll bar on a phone with every beat (Tim, 2026-12-04)
             <span
               aria-hidden
               className={cn(
-                "absolute inset-0 animate-ping rounded-md border-2 opacity-60",
-                shown.stage === "waiting"
-                  ? "border-amber-500"
-                  : "border-sky-500",
+                "absolute inset-0 animate-pulse rounded-md ring-2",
+                shown.stage === "waiting" ? "ring-amber-400" : "ring-sky-400",
               )}
             />
           )}
