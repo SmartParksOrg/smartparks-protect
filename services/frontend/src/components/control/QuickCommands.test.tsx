@@ -81,6 +81,13 @@ function show() {
 }
 
 beforeEach(() => {
+  // jsdom has no media queries; the sheet asks whether this is a phone
+  window.matchMedia ??= ((query: string) => ({
+    matches: false,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  })) as unknown as typeof window.matchMedia;
   commands = [];
   post.mockReset();
   post.mockResolvedValue(command("queued"));

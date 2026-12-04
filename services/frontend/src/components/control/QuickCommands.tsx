@@ -24,9 +24,11 @@ import type { ActionAvailability, CommandItem } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
+  PopoverAnchor,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { useIsPhone } from "@/hooks/useMediaQuery";
 import { useMutationToast } from "@/hooks/useMutationToast";
 import { type CommandStage, stageOf } from "@/lib/commandStage";
 import { cn } from "@/lib/utils";
@@ -68,6 +70,19 @@ export function QuickCommands({ deviceId }: { deviceId: string }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const phone = useIsPhone();
+  // the sheet lines up with the panel the button stands in, edge to edge, like the other
+  // cards on the map (Tim, 2026-12-04: hung on the button, it stuck out past the panel)
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<Element | null>(null);
+  const [anchored, setAnchored] = useState(false);
+  const toggle = (next: boolean) => {
+    if (next) {
+      panel.current = trigger.current?.closest("aside") ?? null;
+      setAnchored(panel.current !== null);
+    }
+    setOpen(next);
+  };
   const actions = useQuery({
     queryKey: queryKeys.deviceActions(deviceId),
     queryFn: () =>
@@ -131,9 +146,17 @@ export function QuickCommands({ deviceId }: { deviceId: string }) {
     failed: t("failed"),
   };
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={toggle}>
+      {anchored && (
+        <PopoverAnchor
+          virtualRef={
+            panel as React.RefObject<{ getBoundingClientRect(): DOMRect }>
+          }
+        />
+      )}
       <PopoverTrigger asChild>
         <Button
+          ref={trigger}
           variant="outline"
           size="icon"
           aria-label={
@@ -166,7 +189,15 @@ export function QuickCommands({ deviceId }: { deviceId: string }) {
           <Icon className="size-4" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-72 p-2">
+      <PopoverContent
+        side={phone ? "top" : "bottom"}
+        align={anchored ? "start" : "end"}
+        sideOffset={8}
+        className={cn(
+          "p-2",
+          anchored ? "w-[var(--radix-popover-trigger-width)]" : "w-72",
+        )}
+      >
         {shown && (
           <Link
             to={`/projects/${shown.command.project_id}/control/commands?command=${shown.command.id}`}
