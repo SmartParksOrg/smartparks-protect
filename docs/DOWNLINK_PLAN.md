@@ -162,7 +162,7 @@ Nothing is offered outside the marked test devices until every step below is tic
 
 ## 7. Not in this phase
 
-Several settings in one downlink, a settings file applied over the air, a schedule ("send at
+Several settings in one downlink (phase 53 sends several changes in one go, but each still as a downlink of its own, fed by Protect), a settings file applied over the air, a schedule ("send at
 night"), bulk writes to many devices, downlinks to other device families, LR messaging text,
 the LP0 commands on port 33, firmware updates.
 

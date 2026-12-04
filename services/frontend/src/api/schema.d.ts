@@ -4494,6 +4494,107 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/devices/{device_id}/setting-batches/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Setting Batch
+         * @description What the send would be and whether it may go, without sending or storing anything.
+         */
+        post: operations["preview_setting_batch_api_v1_devices__device_id__setting_batches_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/devices/{device_id}/setting-batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Setting Batch
+         * @description Send the changes and questions. Protect releases them to the device a few at a time;
+         *     a send while one is still on its way joins it.
+         */
+        post: operations["send_setting_batch_api_v1_devices__device_id__setting_batches_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/devices/{device_id}/setting-batches/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Current Setting Batch
+         * @description The send that is on its way, or the last one of the past day; none otherwise.
+         */
+        get: operations["current_setting_batch_api_v1_devices__device_id__setting_batches_current_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/devices/{device_id}/setting-batches/{batch_id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw Setting Batch
+         * @description Drop what Protect has not released to the network yet.
+         */
+        post: operations["withdraw_setting_batch_api_v1_devices__device_id__setting_batches__batch_id__withdraw_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/devices/{device_id}/setting-batches/{batch_id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume Setting Batch
+         * @description Send the rest of a batch that stopped on a failed change.
+         */
+        post: operations["resume_setting_batch_api_v1_devices__device_id__setting_batches__batch_id__resume_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/curation/summary": {
         parameters: {
             query?: never;
@@ -15889,6 +15990,148 @@ export interface components {
             /** Added Projects */
             added_projects?: string[];
         };
+        /**
+         * SettingBatchCreate
+         * @description Several setting changes and questions for one device in one send (phase 53).
+         */
+        SettingBatchCreate: {
+            /** Items */
+            items: components["schemas"]["SettingBatchItemCreate"][];
+            /** Route Data Source Id */
+            route_data_source_id?: string | null;
+            /**
+             * Read Back
+             * @description Ask the device for each changed setting afterwards; default yes, no over a satellite, where the answer costs a second message
+             */
+            read_back?: boolean | null;
+            /** Typed Name */
+            typed_name?: string | null;
+        };
+        /** SettingBatchItemCreate */
+        SettingBatchItemCreate: {
+            /** Kind */
+            kind: string;
+            /** Setting */
+            setting: string;
+            /**
+             * Value
+             * @description The new value of a write
+             */
+            value?: unknown;
+        };
+        /** SettingBatchItemPreview */
+        SettingBatchItemPreview: {
+            /** Kind */
+            kind: string;
+            /** Setting */
+            setting: string;
+            /** Value */
+            value?: unknown;
+            /** Allowed */
+            allowed: boolean;
+            /** Reason */
+            reason?: string | null;
+            /** Risk */
+            risk?: string | null;
+            /** Risk Why */
+            risk_why?: string | null;
+            /**
+             * Typed Name
+             * @default false
+             */
+            typed_name: boolean;
+            /** F Port */
+            f_port?: number | null;
+            /** Payload Hex */
+            payload_hex?: string | null;
+        };
+        /** SettingBatchItemRead */
+        SettingBatchItemRead: {
+            /** Id */
+            id: number;
+            /** Position */
+            position: number;
+            /** Kind */
+            kind: string;
+            /** Setting */
+            setting: string;
+            /** Value */
+            value?: unknown;
+            /**
+             * State
+             * @description waiting, queued, sent, confirmed, differs, failed or withdrawn
+             */
+            state: string;
+            /** Command Id */
+            command_id?: string | null;
+            /**
+             * Detail
+             * @description Why it failed, or what the device has
+             */
+            detail?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
+        };
+        /**
+         * SettingBatchPreview
+         * @description What a send would be, without sending it: each item with the gate's answer and its
+         *     bytes, the route, and what it costs the device in downlinks and receive windows.
+         */
+        SettingBatchPreview: {
+            /** Allowed */
+            allowed: boolean;
+            /** Reason */
+            reason?: string | null;
+            /** Items */
+            items: components["schemas"]["SettingBatchItemPreview"][];
+            /** Route */
+            route?: string | null;
+            /** Route Name */
+            route_name?: string | null;
+            /** Route Data Source Id */
+            route_data_source_id?: string | null;
+            /** Read Back */
+            read_back: boolean;
+            /** Downlinks */
+            downlinks: number;
+            /** Windows */
+            windows: number;
+            /**
+             * Interval Seconds
+             * @description How often the device sends a message, as far as is known
+             */
+            interval_seconds?: number | null;
+            /** Table Release */
+            table_release?: string | null;
+        };
+        /** SettingBatchRead */
+        SettingBatchRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Device Id
+             * Format: uuid
+             */
+            device_id: string;
+            /** Status */
+            status: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Read Back */
+            read_back: boolean;
+            /** Route Data Source Id */
+            route_data_source_id: string | null;
+            /** Route Name */
+            route_name?: string | null;
+            /** Items */
+            items: components["schemas"]["SettingBatchItemRead"][];
+        };
         /** SettingsFileList */
         SettingsFileList: {
             /** Items */
@@ -26643,6 +26886,171 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_setting_batch_api_v1_devices__device_id__setting_batches_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingBatchCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingBatchPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_setting_batch_api_v1_devices__device_id__setting_batches_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingBatchCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingBatchRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    current_setting_batch_api_v1_devices__device_id__setting_batches_current_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingBatchRead"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdraw_setting_batch_api_v1_devices__device_id__setting_batches__batch_id__withdraw_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingBatchRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_setting_batch_api_v1_devices__device_id__setting_batches__batch_id__resume_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingBatchRead"];
+                };
             };
             /** @description Validation Error */
             422: {

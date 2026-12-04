@@ -32,6 +32,8 @@ Since phase 52 (decisions D441 to D449, design in [the downlinks plan](../DOWNLI
 
 **Names from a list.** Where an action wants the name of a setting, a value or a command, the form offers the list of the device's own firmware release: search by name or by description, grouped by topic, each with its type and range. Nobody types a name, so nobody asks for one the device does not have. A change of a setting offers the settings of the release's table alone, and nothing for a device without a table. "Request one setting" falls back on the catalogue of the firmware's generation when the device has not reported its release.
 
+**Several at once.** From the topics of the Settings tab a person sends several changes and questions in one go (phase 53). Protect checks every one first, as it would a single command, and sends nothing when one is refused. Then it holds the batch and releases the items in order as ordinary commands while the device's queue has room: three per receive window, a change with its read-back counted as two. A change that fails, or that the device answers with another value, stops the batch until a person sends the rest on or withdraws it. One batch per device is fed at a time; a second send joins it.
+
 **The risk.** Every setting and command has a class: `safe`, `caution` (costs battery, data or credits), `cut_off` (can make the device unreachable) or `destructive` (erases data or settings). A name nobody classified counts as `cut_off`.
 
 **The gate.** A server is in one of three modes, changed by a server admin on a device's Control card:
@@ -96,6 +98,10 @@ An automation action of type `command` sends `action_key` with `parameters` to t
 | `POST /devices/{id}/commands/preview` | The bytes, the risk and the gate's answer, nothing sent |
 | `GET`, `PUT /admin/downlink-gate` | The server's mode and the count of test devices (server admin) |
 | `PATCH /devices/{id}` with `downlink_test` | Mark a downlink test device (server admin) |
+| `POST /devices/{id}/setting-batches/preview` | What a send of several changes and questions would be: each item with the gate's answer and its bytes, the route, the downlinks and receive windows it takes |
+| `POST /devices/{id}/setting-batches` | Send them; Protect feeds them to the device |
+| `GET /devices/{id}/setting-batches/current` | The send on its way, or the last one of the past day |
+| `POST /devices/{id}/setting-batches/{batch}/withdraw`, `.../resume` | Drop what has not left, or send the rest on after a failed change |
 | `GET /devices/{id}/commands` | The device's history |
 | `GET /commands/{id}` | Lifecycle timeline |
 | `GET /projects/{id}/commands` | Every command of the project, newest first |

@@ -20,7 +20,7 @@ from shared.models.analytics import ExportJob, SavedView
 from shared.models.attribution import AttributionJob
 from shared.models.backup import BackupRun
 from shared.models.base import Base
-from shared.models.control import Command, CommandExecution
+from shared.models.control import Command, CommandExecution, SettingBatch, SettingBatchItem
 from shared.models.curation import CurationJob, DataCorrection, DeviceClockCorrection
 from shared.models.domain import (
     DataSource,
@@ -150,6 +150,8 @@ __all__ = [
     "RuleVersion",
     "SavedView",
     "ServerSetting",
+    "SettingBatch",
+    "SettingBatchItem",
     "SourceDelivery",
     "SourceEvent",
     "User",

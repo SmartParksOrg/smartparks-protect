@@ -18791,6 +18791,299 @@
     }
    }
   },
+  "/api/v1/devices/{device_id}/setting-batches/preview": {
+   "post": {
+    "tags": [
+     "control"
+    ],
+    "summary": "Preview Setting Batch",
+    "description": "What the send would be and whether it may go, without sending or storing anything.",
+    "operationId": "preview_setting_batch_api_v1_devices__device_id__setting_batches_preview_post",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "device_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Device Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SettingBatchCreate"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SettingBatchPreview"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/devices/{device_id}/setting-batches": {
+   "post": {
+    "tags": [
+     "control"
+    ],
+    "summary": "Send Setting Batch",
+    "description": "Send the changes and questions. Protect releases them to the device a few at a time;\na send while one is still on its way joins it.",
+    "operationId": "send_setting_batch_api_v1_devices__device_id__setting_batches_post",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "device_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Device Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SettingBatchCreate"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SettingBatchRead"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/devices/{device_id}/setting-batches/current": {
+   "get": {
+    "tags": [
+     "control"
+    ],
+    "summary": "Current Setting Batch",
+    "description": "The send that is on its way, or the last one of the past day; none otherwise.",
+    "operationId": "current_setting_batch_api_v1_devices__device_id__setting_batches_current_get",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "device_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Device Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "anyOf": [
+          {
+           "$ref": "#/components/schemas/SettingBatchRead"
+          },
+          {
+           "type": "null"
+          }
+         ],
+         "title": "Response Current Setting Batch Api V1 Devices  Device Id  Setting Batches Current Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/devices/{device_id}/setting-batches/{batch_id}/withdraw": {
+   "post": {
+    "tags": [
+     "control"
+    ],
+    "summary": "Withdraw Setting Batch",
+    "description": "Drop what Protect has not released to the network yet.",
+    "operationId": "withdraw_setting_batch_api_v1_devices__device_id__setting_batches__batch_id__withdraw_post",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "device_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Device Id"
+      }
+     },
+     {
+      "name": "batch_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Batch Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SettingBatchRead"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/devices/{device_id}/setting-batches/{batch_id}/resume": {
+   "post": {
+    "tags": [
+     "control"
+    ],
+    "summary": "Resume Setting Batch",
+    "description": "Send the rest of a batch that stopped on a failed change.",
+    "operationId": "resume_setting_batch_api_v1_devices__device_id__setting_batches__batch_id__resume_post",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "device_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Device Id"
+      }
+     },
+     {
+      "name": "batch_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Batch Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SettingBatchRead"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/projects/{project_id}/curation/summary": {
    "get": {
     "tags": [
@@ -51070,6 +51363,418 @@
     "type": "object",
     "title": "ServerInvitationResult",
     "description": "What a server admin's invitation did: an invitation mailed (or its link to share), or\nfor an address that already has an account, the memberships added straight away."
+   },
+   "SettingBatchCreate": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/SettingBatchItemCreate"
+      },
+      "type": "array",
+      "maxItems": 60,
+      "minItems": 1,
+      "title": "Items"
+     },
+     "route_data_source_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Route Data Source Id"
+     },
+     "read_back": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Read Back",
+      "description": "Ask the device for each changed setting afterwards; default yes, no over a satellite, where the answer costs a second message"
+     },
+     "typed_name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Typed Name"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items"
+    ],
+    "title": "SettingBatchCreate",
+    "description": "Several setting changes and questions for one device in one send (phase 53)."
+   },
+   "SettingBatchItemCreate": {
+    "properties": {
+     "kind": {
+      "type": "string",
+      "pattern": "^(write|read)$",
+      "title": "Kind"
+     },
+     "setting": {
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Setting"
+     },
+     "value": {
+      "title": "Value",
+      "description": "The new value of a write"
+     }
+    },
+    "type": "object",
+    "required": [
+     "kind",
+     "setting"
+    ],
+    "title": "SettingBatchItemCreate"
+   },
+   "SettingBatchItemPreview": {
+    "properties": {
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "setting": {
+      "type": "string",
+      "title": "Setting"
+     },
+     "value": {
+      "title": "Value"
+     },
+     "allowed": {
+      "type": "boolean",
+      "title": "Allowed"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     },
+     "risk": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Risk"
+     },
+     "risk_why": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Risk Why"
+     },
+     "typed_name": {
+      "type": "boolean",
+      "title": "Typed Name",
+      "default": false
+     },
+     "f_port": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "F Port"
+     },
+     "payload_hex": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Payload Hex"
+     }
+    },
+    "type": "object",
+    "required": [
+     "kind",
+     "setting",
+     "allowed"
+    ],
+    "title": "SettingBatchItemPreview"
+   },
+   "SettingBatchItemRead": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "position": {
+      "type": "integer",
+      "title": "Position"
+     },
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "setting": {
+      "type": "string",
+      "title": "Setting"
+     },
+     "value": {
+      "title": "Value"
+     },
+     "state": {
+      "type": "string",
+      "title": "State",
+      "description": "waiting, queued, sent, confirmed, differs, failed or withdrawn"
+     },
+     "command_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Command Id"
+     },
+     "detail": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Detail",
+      "description": "Why it failed, or what the device has"
+     },
+     "updated_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Updated At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "position",
+     "kind",
+     "setting",
+     "state"
+    ],
+    "title": "SettingBatchItemRead"
+   },
+   "SettingBatchPreview": {
+    "properties": {
+     "allowed": {
+      "type": "boolean",
+      "title": "Allowed"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/SettingBatchItemPreview"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "route": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Route"
+     },
+     "route_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Route Name"
+     },
+     "route_data_source_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Route Data Source Id"
+     },
+     "read_back": {
+      "type": "boolean",
+      "title": "Read Back"
+     },
+     "downlinks": {
+      "type": "integer",
+      "title": "Downlinks"
+     },
+     "windows": {
+      "type": "integer",
+      "title": "Windows"
+     },
+     "interval_seconds": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Interval Seconds",
+      "description": "How often the device sends a message, as far as is known"
+     },
+     "table_release": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Table Release"
+     }
+    },
+    "type": "object",
+    "required": [
+     "allowed",
+     "items",
+     "read_back",
+     "downlinks",
+     "windows"
+    ],
+    "title": "SettingBatchPreview",
+    "description": "What a send would be, without sending it: each item with the gate's answer and its\nbytes, the route, and what it costs the device in downlinks and receive windows."
+   },
+   "SettingBatchRead": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "device_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Device Id"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "read_back": {
+      "type": "boolean",
+      "title": "Read Back"
+     },
+     "route_data_source_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Route Data Source Id"
+     },
+     "route_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Route Name"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/SettingBatchItemRead"
+      },
+      "type": "array",
+      "title": "Items"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "device_id",
+     "status",
+     "created_at",
+     "read_back",
+     "route_data_source_id",
+     "items"
+    ],
+    "title": "SettingBatchRead"
    },
    "SettingsFileList": {
     "properties": {

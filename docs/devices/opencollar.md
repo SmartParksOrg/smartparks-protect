@@ -111,6 +111,16 @@ The API: `GET` and `POST /devices/{id}/settings-files`, `POST .../settings-files
 
 The Settings tab opens with the device's settings by topic (decisions D431 and D432): the guided panels of the Smart Parks settings app, read against what Protect knows. A topic is one line with a sentence that says what the device does; a click opens its settings with readable names, durations in words, and where a setting has no meaning in the current choice, the reason. A topic says its sentence only when Protect knows every setting of it; until then it says how many it knows. Connect the device over Bluetooth once and everything is known.
 
+**Asking and changing in the topics** (phase 53). For who may control the device, a topic is also the place to work:
+
+- Under a value stands where it came from and how old it is: reported by the device, read over Bluetooth, sent by Protect and not yet confirmed, entered by a person, from a settings file.
+- The round arrow on a row asks the device for that one setting. "Ask the device for what is not known" at the foot of a topic asks for every setting of the topic Protect does not know yet, and says how many of the device's messages that takes.
+- The pencil changes a value in place with the input that fits it: a switch, a list of choices, a duration as an amount and a unit, a UTC hour with the time here beside it, or a number with its range. "Add to the changes" puts it in a draft; the row then shows the old value struck through and the new one. A row that depends on a drafted one follows it at once.
+- A bar at the foot of the tab counts the changes. "Review and send" shows each change in words, what the device's firmware and the server's rules say about it, the network it goes over and how long that takes for this device, and "Check each change with the device afterwards". Firmware names, port and bytes are under "Technical details".
+- After "Send" the card "On their way to the device" lists every change and question with how it stands: waits its turn, waits for the device's next message, sent, confirmed by the device, the device has another value, failed. Protect sends them a few at a time, since a device takes three downlinks per message it sends and a change with its check takes two. When a change fails, the rest is not sent until you choose "Send the rest" or "Withdraw the rest".
+
+A row with several settings behind it (a choice between modes, the table of message types, a key or a PIN) is changed under "All settings". The draft is kept in the browser tab until it is sent.
+
 Below the topics are the settings files and "All settings": every setting by its firmware name with where its value came from, and the pencil to change one.
 
 The names, panels and rules are three files of the app (`settings-meta.json`, `panels/panel-definitions.js`, `panels/panel-engine.js`), copied into `services/frontend/src/vendor/ble-settings-app/` at the commit in `pin.json`. The app releases them under MIT as well. They are never edited in Protect: change them in the app, then run `uv run scripts/sync_settings_panels.py`. Their texts are English in every interface language.

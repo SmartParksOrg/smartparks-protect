@@ -14,6 +14,7 @@ from protect_rules.retention import apply_trace_retention
 from protect_rules.system_checks import run_system_checks
 from shared.bus import Message, Topic
 from shared.config import get_settings
+from shared.control.batches import feed_all as feed_setting_batches
 from shared.control.commands import expire_commands
 from shared.database import session_scope
 from shared.logger import get_logger
@@ -49,6 +50,8 @@ def build_worker() -> Worker:
                 await scheduler.tick()
                 async with session_scope() as session:
                     expired = await expire_commands(session)
+                    # the safety net behind the feeds that follow a command's change
+                    expired += await feed_setting_batches(session)
                     await session.commit()
                 for topic, payload in expired:
                     await worker.bus.publish(topic, payload)

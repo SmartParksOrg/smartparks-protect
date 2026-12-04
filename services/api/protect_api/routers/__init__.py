@@ -48,6 +48,7 @@ from protect_api.routers.projects import router as projects_router
 from protect_api.routers.records import router as records_router
 from protect_api.routers.rules import router as rules_router
 from protect_api.routers.search import router as search_router
+from protect_api.routers.setting_batches import router as setting_batches_router
 from protect_api.routers.settings_files import router as settings_files_router
 
 v1_router = APIRouter()
@@ -82,6 +83,7 @@ for router in (
     automations_router,
     admin_automations_router,
     control_router,
+    setting_batches_router,
     curation_router,
     log_files_router,
     settings_files_router,

@@ -141,7 +141,9 @@ describe("a device's settings by topic", () => {
     // LP0 offload is firmware 8.1 and later
     expect(byId.lp0).toBeUndefined();
     expect(
-      buildPanels(context("catalog-v8.json", "8.2")).some((v) => v.id === "lp0"),
+      buildPanels(context("catalog-v8.json", "8.2")).some(
+        (v) => v.id === "lp0",
+      ),
     ).toBe(true);
   });
 
@@ -183,7 +185,10 @@ describe("a device's settings by topic", () => {
 
   it("draws the message types as a table of ticks", () => {
     const data = buildPanels(
-      context("catalog-v8.json", "8.0", { lr_send_flag: 0b1010, sat_send_flag: 0 }),
+      context("catalog-v8.json", "8.0", {
+        lr_send_flag: 0b1010,
+        sat_send_flag: 0,
+      }),
     ).find((v) => v.id === "data")!;
     const matrix = data.rows.find((r) => r.kind === "matrix") as MatrixRow;
     expect(matrix.columns.map((c) => c.label)).toEqual([
@@ -204,11 +209,15 @@ describe("a device's settings by topic", () => {
     const partial = context("catalog-v8.json", "8.0");
     for (const s of partial.settings)
       s.value = s.key === "ublox_send_interval" ? 300 : null;
-    const positioning = buildPanels(partial).find((v) => v.id === "positioning")!;
+    const positioning = buildPanels(partial).find(
+      (v) => v.id === "positioning",
+    )!;
     expect(positioning.summary).toBe("");
     expect(positioning.known).toBe(1);
     const rows = fields(positioning.rows);
-    expect(rows.find((f) => f.label === "Fix interval")!.value).toBe("5 minutes");
+    expect(rows.find((f) => f.label === "Fix interval")!.value).toBe(
+      "5 minutes",
+    );
     expect(rows.find((f) => f.label === "Active tracking")!.value).toBeNull();
     // nothing is greyed out for a reason Protect cannot know
     expect(rows.every((f) => !f.inactive)).toBe(true);
@@ -244,7 +253,12 @@ describe("a device's settings by topic", () => {
     const settings = [
       { key: "lr_region", type: "uint8", value: 1, since_firmware: "4.4.2" },
       { key: "lr_enabled", type: "bool", value: null, since_firmware: "8.2.0" },
-      { key: "lp0_master_key", type: "byte_array", value: null, since_firmware: "8.1.0" },
+      {
+        key: "lp0_master_key",
+        type: "byte_array",
+        value: null,
+        since_firmware: "8.1.0",
+      },
     ];
     const keys = (firmware: string | null) =>
       settingsOfFirmware(settings, firmware).map((s) => s.key);
@@ -255,5 +269,46 @@ describe("a device's settings by topic", () => {
     // a device that reports it has it, whatever its status says
     settings[1].value = true as never;
     expect(keys("8.0")).toEqual(["lr_region", "lr_enabled"]);
+  });
+
+  it("says how a row with one setting is changed in place", () => {
+    const rows = buildPanels(context("catalog-v8.json", "8.2")).flatMap((v) =>
+      fields(v.rows),
+    );
+    const edits = Object.fromEntries(
+      rows.filter((r) => r.edit).map((r) => [r.edit!.key, r.edit!]),
+    );
+    expect(edits.ublox_send_interval).toMatchObject({
+      control: "duration",
+      unit: "s",
+    });
+    expect(edits.status_send_interval.control).toBe("duration");
+    expect(Object.values(edits).some((e) => e.control === "toggle")).toBe(true);
+    for (const edit of Object.values(edits))
+      if (edit.control === "select")
+        expect(edit.options.length).toBeGreaterThan(0);
+    // a row that reads several settings, a key or a PIN has no input of its own here
+    for (const row of rows)
+      if (row.edit) expect(row.keys).toEqual([row.edit.key]);
+    expect(edits.app_key).toBeUndefined();
+    expect(edits.device_pin).toBeUndefined();
+  });
+
+  it("reads the topics with a draft laid over the device's values", () => {
+    const base = context("catalog-v8.json", "8.0", {
+      ublox_send_interval: 3600,
+    });
+    const drafted = {
+      ...base,
+      settings: base.settings.map((s) =>
+        s.key === "ublox_send_interval" ? { ...s, value: 900 } : s,
+      ),
+    };
+    const word = (views: ReturnType<typeof buildPanels>) =>
+      views
+        .flatMap((v) => fields(v.rows))
+        .find((r) => r.edit?.key === "ublox_send_interval")?.value;
+    expect(word(buildPanels(base))).toBe("1 hour");
+    expect(word(buildPanels(drafted))).toBe("15 minutes");
   });
 });

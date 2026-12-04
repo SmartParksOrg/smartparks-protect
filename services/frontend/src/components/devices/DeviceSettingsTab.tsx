@@ -12,6 +12,7 @@ import type {
   DeviceSetting,
   DeviceSettings,
   RouteOption,
+  SettingBatch,
 } from "@/api/types";
 import { Callout } from "@/components/common/Callout";
 import {
@@ -20,7 +21,15 @@ import {
 } from "@/components/control/DownlinkPreview";
 import { Field } from "@/components/common/FormField";
 import { SettingsFilesCard } from "@/components/devices/SettingsFilesCard";
-import { SettingsPanels } from "@/components/devices/SettingsPanels";
+import { SettingsOnTheirWay } from "@/components/devices/SettingsOnTheirWay";
+import {
+  type PanelWork,
+  SettingsPanels,
+} from "@/components/devices/SettingsPanels";
+import {
+  type ReviewChange,
+  SettingsReviewDialog,
+} from "@/components/devices/SettingsReviewDialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -40,8 +49,36 @@ import { t } from "@/lib/i18nMark";
 import {
   buildPanels,
   displayName,
+  type FieldRow,
+  type PanelView,
+  type Row,
   settingsOfFirmware,
 } from "@/lib/settingsPanels";
+import { ITEM_STATES } from "@/lib/settingStates";
+import { useSettingDraftStore } from "@/stores/settingDraft";
+
+const NO_DRAFT: Record<string, boolean | number> = {};
+
+/** The names an action offers for its `setting` parameter on this device (decision D455). */
+function namesOf(action: ActionAvailability | undefined): Set<string> {
+  const properties = (action?.parameters_schema.properties ?? {}) as Record<
+    string,
+    { oneOf?: Array<{ const: string }> }
+  >;
+  return new Set((properties.setting?.oneOf ?? []).map((c) => c.const));
+}
+
+/** Every field row of the topics, groups opened. */
+function fieldRows(views: PanelView[]): FieldRow[] {
+  const found: FieldRow[] = [];
+  const walk = (rows: Row[]) => {
+    for (const row of rows)
+      if (row.kind === "field") found.push(row);
+      else if (row.kind === "group") walk(row.rows);
+  };
+  for (const view of views) walk(view.rows);
+  return found;
+}
 
 const SOURCE_LABELS: Record<string, string> = {
   frame: t("the device reported it"),
@@ -133,18 +170,122 @@ export function DeviceSettingsTab({
   // the topics, names and rules are those of the Smart Parks settings app, which knows
   // OpenCollar devices alone (decision D432)
   const named = s?.driver_key === "opencollar";
-  const topics = useMemo(
-    () =>
-      s && named
-        ? buildPanels({
-            settings: settingsOfFirmware(s.items, s.device_firmware ?? null),
-            families: s.families ?? false,
-            ports: s.ports ?? {},
-            firmware: s.device_firmware ?? null,
-          })
-        : [],
-    [s, named],
+  const draft = useSettingDraftStore((d) => d.drafts[deviceId]) ?? NO_DRAFT;
+  const setDraft = useSettingDraftStore((d) => d.set);
+  const removeDraft = useSettingDraftStore((d) => d.remove);
+  const clearDraft = useSettingDraftStore((d) => d.clear);
+  const [reviewing, setReviewing] = useState(false);
+  // the topics as the device has them, and as they would be with the draft: a row that
+  // depends on a drafted one follows it
+  const [plain, topics] = useMemo(() => {
+    if (!s || !named) return [[], []];
+    const build = (over: Record<string, boolean | number>) =>
+      buildPanels({
+        settings: settingsOfFirmware(s.items, s.device_firmware ?? null).map(
+          (item) =>
+            item.key in over ? { ...item, value: over[item.key] } : item,
+        ),
+        families: s.families ?? false,
+        ports: s.ports ?? {},
+        firmware: s.device_firmware ?? null,
+      });
+    const base = build({});
+    return [base, Object.keys(draft).length > 0 ? build(draft) : base];
+  }, [s, named, draft]);
+  const batch = useQuery({
+    queryKey: queryKeys.settingBatch(deviceId),
+    queryFn: () =>
+      api.get<SettingBatch | null>(
+        `/api/v1/devices/${deviceId}/setting-batches/current`,
+      ),
+    enabled: named,
+    refetchInterval: (query) =>
+      ["active", "stopped"].includes(query.state.data?.status ?? "")
+        ? 15_000
+        : 60_000,
+  });
+  const askFor = useMutationToast({
+    mutationFn: (keys: string[]) =>
+      api.post<SettingBatch>(`/api/v1/devices/${deviceId}/setting-batches`, {
+        body: { items: keys.map((key) => ({ kind: "read", setting: key })) },
+      }),
+    success: t("Asked; the value shows here when the device answers"),
+    invalidate: [
+      queryKeys.settingBatch(deviceId),
+      queryKeys.deviceCommands(deviceId),
+    ],
+  });
+  const byKey = useMemo(
+    () => new Map((s?.items ?? []).map((item) => [item.key, item])),
+    [s],
   );
+  const find = (key: string) => (actions.data ?? []).find((a) => a.key === key);
+  const writable = namesOf(find("SET_SETTING"));
+  const askable = namesOf(find("REQUEST_SETTING"));
+  const maySend = canControl && available.has("SET_SETTING");
+  const mayAsk = canControl && available.has("REQUEST_SETTING");
+  const whyNot = canControl
+    ? ((find("SET_SETTING")?.available === false
+        ? find("SET_SETTING")?.reason
+        : null) ?? null)
+    : null;
+  const before = useMemo(
+    () => new Map(fieldRows(plain).map((row) => [row.id, row.value])),
+    [plain],
+  );
+  // the newest item per setting of a send that is still under way
+  const under = new Map<string, string>();
+  if (["active", "stopped"].includes(batch.data?.status ?? ""))
+    for (const item of batch.data?.items ?? [])
+      if (!["confirmed", "withdrawn"].includes(item.state))
+        under.set(item.setting, item.state);
+  const work: PanelWork | null =
+    named && (maySend || mayAsk)
+      ? {
+          before,
+          draft,
+          origin: (key) => {
+            const item = byKey.get(key);
+            if (!item || item.value === null || item.value === undefined)
+              return null;
+            return [
+              t(SOURCE_LABELS[item.source ?? ""] ?? item.source ?? ""),
+              item.status === "sent" ? t("not yet confirmed") : "",
+              item.observed_at ? formatAgo(item.observed_at) : "",
+            ]
+              .filter(Boolean)
+              .join(" · ");
+          },
+          fact: (key) => {
+            const item = byKey.get(key);
+            return {
+              value: item?.value ?? null,
+              min: typeof item?.min === "number" ? item.min : null,
+              max: typeof item?.max === "number" ? item.max : null,
+            };
+          },
+          onItsWay: (key) =>
+            under.has(key) ? t(ITEM_STATES[under.get(key) ?? ""] ?? "") : null,
+          canAsk: (key) => mayAsk && askable.has(key),
+          canChange: (key) => maySend && writable.has(key),
+          onDraft: (key, value) =>
+            value === undefined
+              ? removeDraft(deviceId, key)
+              : setDraft(deviceId, key, value),
+          onAsk: (keys) => askFor.mutate(keys),
+          asking: askFor.isPending,
+        }
+      : null;
+  const changes: ReviewChange[] = fieldRows(topics)
+    .filter((row) => row.edit && row.edit.key in draft)
+    .map((row) => ({
+      key: row.edit!.key,
+      label: row.label,
+      before: before.get(row.id) ?? null,
+      after: row.value,
+      value: draft[row.edit!.key],
+      warnings: row.warnings,
+    }));
   const rows = (s?.items ?? []).filter(
     (row) =>
       (unknownToo || row.value !== null) &&
@@ -203,15 +344,67 @@ export function DeviceSettingsTab({
       </div>
       {!ble.session && (
         <p className="text-xs text-muted-foreground">
-          {t(
-            "A device connected over Bluetooth (Data tab) reports its whole table at no cost. Over LoRaWAN or satellite, ask for one setting at a time with the pencil: a full report costs the device power and only its first part arrives.",
-          )}
+          {work
+            ? t(
+                "Open a topic to ask the device for a value or to change it. Changes collect below and leave together when you send them. A device connected over Bluetooth (Data tab) reports its whole table at no cost.",
+              )
+            : t(
+                "A device connected over Bluetooth (Data tab) reports its whole table at no cost.",
+              )}
         </p>
+      )}
+      {named && canControl && whyNot && (
+        <Callout kind="info">
+          {t("Settings cannot be changed from here: {{reason}}.", {
+            reason: whyNot.replace(/\.$/, ""),
+          })}
+        </Callout>
+      )}
+      {batch.data && (
+        <SettingsOnTheirWay
+          deviceId={deviceId}
+          batch={batch.data}
+          label={(key) => (named ? displayName(key) : key)}
+          words={(key, value) => {
+            const item = byKey.get(key);
+            return item ? showValue(item, value) : String(value);
+          }}
+          canAct={canControl}
+        />
       )}
       {settings.isError && (
         <Callout kind="error">{settings.error.message}</Callout>
       )}
-      {topics.length > 0 && <SettingsPanels views={topics} />}
+      {topics.length > 0 && <SettingsPanels views={topics} work={work} />}
+      {changes.length > 0 && (
+        <div className="sticky bottom-2 z-10 flex flex-wrap items-center gap-2 rounded-md border bg-background px-3 py-2 shadow-md">
+          <span className="text-sm font-medium">
+            {t("{{count}} changes ready", { count: changes.length })}
+          </span>
+          <span className="ml-auto flex gap-2">
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => clearDraft(deviceId)}
+            >
+              {t("Discard")}
+            </Button>
+            <Button size="sm" onClick={() => setReviewing(true)}>
+              {t("Review and send")}
+            </Button>
+          </span>
+        </div>
+      )}
+      <SettingsReviewDialog
+        deviceId={deviceId}
+        changes={changes}
+        open={reviewing && changes.length > 0}
+        onClose={() => setReviewing(false)}
+        onSent={() => {
+          clearDraft(deviceId);
+          setReviewing(false);
+        }}
+      />
       {settingsFiles && (
         <SettingsFilesCard deviceId={deviceId} settings={s?.items ?? []} />
       )}

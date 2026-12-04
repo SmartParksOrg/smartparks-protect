@@ -88,7 +88,19 @@ export interface FieldRow {
   inactive: boolean;
   reason: string;
   warnings: string[];
+  /** How the row is changed in place; absent when it reads several settings or its control
+   * has no simple input here, and then "All settings" is the place (phase 53). */
+  edit?: FieldEdit;
   advanced: boolean;
+}
+
+/** The input of a row with one setting behind it. A duration is kept in the setting's own
+ * unit (`unit` "s" or "h"); a select carries the app's options. */
+export interface FieldEdit {
+  key: string;
+  control: "toggle" | "duration" | "select" | "utc-hour" | "number";
+  unit: string;
+  options: Array<{ value: number; label: string }>;
 }
 
 export interface MatrixRow {
@@ -352,7 +364,9 @@ export function buildPanels(context: PanelContext): PanelView[] {
       }
       const keys = fieldKeys(field).filter(has);
       if (keys.length === 0) return; // this firmware does not have the setting
+      const edit = editOf(field, keys);
       rows.push({
+        ...(edit ? { edit } : {}),
         kind: "field",
         id,
         label: field.label ?? displayName(keys[0]),
@@ -368,6 +382,36 @@ export function buildPanels(context: PanelContext): PanelView[] {
       });
     });
     return rows;
+  }
+
+  /** The input for a field with exactly one setting behind it and a control a draft can
+   * hold as one plain value. */
+  function editOf(field: PanelField, keys: string[]): FieldEdit | undefined {
+    if (!field.key || keys.length !== 1 || keys[0] !== field.key) return;
+    const base = { key: field.key, unit: field.unit ?? "", options: [] };
+    switch (field.control) {
+      case "toggle":
+        return { ...base, control: "toggle" };
+      case "duration":
+        return { ...base, control: "duration", unit: field.unit ?? "s" };
+      case "utc-hour":
+        return { ...base, control: "utc-hour" };
+      case "select": {
+        const options = settingOptions(field.key, context.families);
+        return options?.length
+          ? { ...base, control: "select", options }
+          : undefined;
+      }
+      case undefined: {
+        const type = facts.get(field.key)?.type ?? "";
+        if (type === "bool") return { ...base, control: "toggle" };
+        return /^(u?int|float)/.test(type)
+          ? { ...base, control: "number" }
+          : undefined;
+      }
+      default:
+        return;
+    }
   }
 
   /** Every setting of this firmware the fields read. */

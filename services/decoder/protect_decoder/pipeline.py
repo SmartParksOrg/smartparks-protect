@@ -29,6 +29,7 @@ from shared.connectivity.network_location import (
     NetworkLocation,
 )
 from shared.connectivity.satellite import SatelliteSession, estimate_disagreement
+from shared.control.batches import feed as feed_setting_batch
 from shared.control.commands import (
     apply_provider_signal,
     apply_satellite_delivery,
@@ -560,6 +561,7 @@ async def process_source_event(
         outcome.trace_id = tracer.trace_id
     tracer.trace.device_id = event.device_id
 
+    commands_moved = False
     try:
         async with tracer.step(
             "decoder", "driver selected", input_ref=f"device:{event.device_id}"
@@ -626,7 +628,9 @@ async def process_source_event(
             else:
                 records = network_event_records(event, payload)
                 step.metadata["network_event"] = event.event_type
-                outcome.messages += await apply_provider_signal(session, event, payload)
+                signals = await apply_provider_signal(session, event, payload)
+                outcome.messages += signals
+                commands_moved = bool(signals)
             step.metadata.update(
                 positions=len(records.positions),
                 measurements=len(records.measurements),
@@ -751,14 +755,21 @@ async def process_source_event(
         )
         if outcome.clock_ahead_times and delivers_live(event.acquisition_channel):
             await _correct_known_clock(session, tracer, event, device, outcome)
-        outcome.messages += await interpret_device_records(session, device, driver, event, records)
+        answered = await interpret_device_records(session, device, driver, event, records)
+        outcome.messages += answered
         satellite = SatelliteSession.from_dict(
             (event.provider_metadata or {}).get("satellite_session")
         )
+        handed_over: list[tuple[str, dict[str, Any]]] = []
         if satellite is not None:
-            outcome.messages += await apply_satellite_delivery(
+            handed_over = await apply_satellite_delivery(
                 session, device, event, satellite.mt_sequence
             )
+            outcome.messages += handed_over
+        if commands_moved or answered or handed_over:
+            # a command left the device's queue or ended: the next items of a batch of
+            # setting changes may go (decision D457)
+            outcome.messages += await feed_setting_batch(session, device.id)
     except ApplicationError as error:
         event.processing_status = ProcessingStatus.FAILED
         event.error_code = error.code

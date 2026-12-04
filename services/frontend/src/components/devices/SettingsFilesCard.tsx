@@ -16,12 +16,7 @@ import { Ago } from "@/components/common/Ago";
 import { Callout } from "@/components/common/Callout";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -78,9 +73,7 @@ export function SettingsFilesCard({
       try {
         document = JSON.parse(await file.text());
       } catch {
-        throw new Error(
-          t("{{name}} is no JSON file", { name: file.name }),
-        );
+        throw new Error(t("{{name}} is no JSON file", { name: file.name }));
       }
       return api.post<SettingsFileStored>(base, {
         body: {
@@ -95,8 +88,7 @@ export function SettingsFilesCard({
       queryKeys.deviceSettings(deviceId),
     ],
     onSuccess: (stored) => {
-      if (!stored.created)
-        toast.info(t("The device holds this file already."));
+      if (!stored.created) toast.info(t("The device holds this file already."));
       else
         toast.success(
           t("{{name}} kept; {{count}} settings became known from it", {
@@ -114,8 +106,7 @@ export function SettingsFilesCard({
     },
   });
   const remove = useMutationToast({
-    mutationFn: (file: SettingsFile) =>
-      api.delete<void>(`${base}/${file.id}`),
+    mutationFn: (file: SettingsFile) => api.delete<void>(`${base}/${file.id}`),
     invalidate: [queryKeys.settingsFiles(deviceId)],
     success: t("Settings file deleted"),
     onSuccess: () => setDeleting(null),
@@ -198,7 +189,9 @@ export function SettingsFilesCard({
             <Callout kind="error">{files.error.message}</Callout>
           )}
           {files.data && files.data.items.length === 0 && (
-            <p className="text-muted-foreground">{t("No settings files yet.")}</p>
+            <p className="text-muted-foreground">
+              {t("No settings files yet.")}
+            </p>
           )}
           {files.data && files.data.items.length > 0 && (
             <div className="rounded-md border">
@@ -217,8 +210,7 @@ export function SettingsFilesCard({
                       {t("{{count}} settings", { count: file.settings_count })}
                       {file.firmware_version &&
                         ` · ${t("firmware {{v}}", { v: file.firmware_version })}`}
-                      {file.has_credentials &&
-                        ` · ${t("with credentials")}`}
+                      {file.has_credentials && ` · ${t("with credentials")}`}
                     </div>
                   </div>
                   <div className="flex items-center gap-1">
@@ -337,9 +329,12 @@ function CompareDialog({
           <div className="space-y-2 text-sm">
             <p>
               {comparison.different.length === 0
-                ? t("All {{count}} settings of the file are what Protect knows.", {
-                    count: comparison.same,
-                  })
+                ? t(
+                    "All {{count}} settings of the file are what Protect knows.",
+                    {
+                      count: comparison.same,
+                    },
+                  )
                 : t("{{different}} settings differ, {{same}} are the same.", {
                     different: comparison.different.length,
                     same: comparison.same,
@@ -376,10 +371,9 @@ function CompareDialog({
             )}
             {comparison.unknown.length > 0 && (
               <p className="text-xs text-muted-foreground">
-                {t(
-                  "Not in the catalogue of the device's firmware: {{names}}",
-                  { names: comparison.unknown.join(", ") },
-                )}
+                {t("Not in the catalogue of the device's firmware: {{names}}", {
+                  names: comparison.unknown.join(", "),
+                })}
               </p>
             )}
           </div>

@@ -176,3 +176,77 @@ class QueueState(BaseModel):
     items: list[QueueItem]
     #: Why the platform's queue could not be read, when it could not.
     error: str | None = None
+
+
+class SettingBatchItemCreate(BaseModel):
+    kind: str = Field(pattern="^(write|read)$")
+    setting: str = Field(min_length=1, max_length=64)
+    value: Any = Field(default=None, description="The new value of a write")
+
+
+class SettingBatchCreate(BaseModel):
+    """Several setting changes and questions for one device in one send (phase 53)."""
+
+    items: list[SettingBatchItemCreate] = Field(min_length=1, max_length=60)
+    route_data_source_id: uuid.UUID | None = None
+    read_back: bool | None = Field(
+        default=None,
+        description="Ask the device for each changed setting afterwards; default yes, no "
+        "over a satellite, where the answer costs a second message",
+    )
+    typed_name: str | None = Field(default=None, max_length=200)
+
+
+class SettingBatchItemPreview(BaseModel):
+    kind: str
+    setting: str
+    value: Any = None
+    allowed: bool
+    reason: str | None = None
+    risk: str | None = None
+    risk_why: str | None = None
+    typed_name: bool = False
+    f_port: int | None = None
+    payload_hex: str | None = None
+
+
+class SettingBatchPreview(BaseModel):
+    """What a send would be, without sending it: each item with the gate's answer and its
+    bytes, the route, and what it costs the device in downlinks and receive windows."""
+
+    allowed: bool
+    reason: str | None = None
+    items: list[SettingBatchItemPreview]
+    route: str | None = None
+    route_name: str | None = None
+    route_data_source_id: uuid.UUID | None = None
+    read_back: bool
+    downlinks: int
+    windows: int
+    interval_seconds: float | None = Field(
+        default=None, description="How often the device sends a message, as far as is known"
+    )
+    table_release: str | None = None
+
+
+class SettingBatchItemRead(BaseModel):
+    id: int
+    position: int
+    kind: str
+    setting: str
+    value: Any = None
+    state: str = Field(description="waiting, queued, sent, confirmed, differs, failed or withdrawn")
+    command_id: uuid.UUID | None = None
+    detail: str | None = Field(default=None, description="Why it failed, or what the device has")
+    updated_at: datetime | None = None
+
+
+class SettingBatchRead(BaseModel):
+    id: uuid.UUID
+    device_id: uuid.UUID
+    status: str
+    created_at: datetime
+    read_back: bool
+    route_data_source_id: uuid.UUID | None
+    route_name: str | None = None
+    items: list[SettingBatchItemRead]
