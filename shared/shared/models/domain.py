@@ -222,6 +222,12 @@ class Device(UuidPrimaryKeyMixin, TimestampMixin, Base):
     serial_number: Mapped[str | None] = mapped_column(String(128), unique=True)
     status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="inventory")
     firmware_version: Mapped[str | None] = mapped_column(String(64))
+    hardware_type: Mapped[str | None] = mapped_column(
+        String(64), comment="The hardware the device reports itself to be, as its driver names it"
+    )
+    hardware_version: Mapped[str | None] = mapped_column(
+        String(32), comment="The hardware revision the device reports"
+    )
     downlink_test: Mapped[bool] = mapped_column(
         Boolean,
         nullable=False,

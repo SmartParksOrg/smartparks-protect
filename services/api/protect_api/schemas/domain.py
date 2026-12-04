@@ -161,6 +161,15 @@ class TrackingDevice(BaseModel):
     health: DeviceHealth | None = None
 
 
+class AttentionFlag(BaseModel):
+    """One thing about a device or an entity that wants a person's action (decision D464)."""
+
+    code: str = Field(
+        description="clock_ahead, data_before_project, data_before_entity, no_entity, no_device"
+    )
+    text: str
+
+
 class EntityTracking(BaseModel):
     """An entity as its devices report it: the devices tracking it today with their health, the
     worst of those levels, and what the entity's current state holds (decision D286). Read from
@@ -205,6 +214,11 @@ class EntityRead(ORMModel):
     )
     created_at: datetime
     updated_at: datetime
+    attention: list[AttentionFlag] = Field(
+        default_factory=list,
+        description="What wants a person's action: its device's flags, or an active entity "
+        "that lost its device",
+    )
     tracking: EntityTracking | None = Field(
         default=None,
         description="What its devices say about it today; filled by the entities list (D286)",
@@ -506,6 +520,12 @@ class DeviceRead(ORMModel):
     serial_number: str | None
     status: str
     firmware_version: str | None
+    hardware_type: str | None = Field(
+        default=None, description="The hardware the device reports itself to be"
+    )
+    hardware_version: str | None = Field(
+        default=None, description="The hardware revision the device reports"
+    )
     downlink_test: bool = False
     ble_mac: str | None = Field(
         default=None,
@@ -546,6 +566,11 @@ class DeviceRead(ORMModel):
     data_source_names: list[str] = Field(
         default_factory=list,
         description="The data sources holding an identity of the device, by name",
+    )
+    attention: list[AttentionFlag] = Field(
+        default_factory=list,
+        description="What wants a person's action: a clock ahead, data from before an "
+        "assignment, an active device on no entity",
     )
 
 
@@ -868,6 +893,11 @@ class BatteryType(BaseModel):
     critical_v: float
     reliable: bool
     note: str
+    curve: list[tuple[float, float]] = Field(
+        default_factory=list,
+        description="From empty to full as (volts, share of charge left), for the picture "
+        "of how this chemistry's voltage falls",
+    )
 
 
 class DeviceBattery(BaseModel):

@@ -38,6 +38,7 @@ from protect_api.schemas.domain import (
     AssignmentChange,
     AssignmentEnd,
     AssignmentStart,
+    AttentionFlag,
     CombinedArea,
     CombineFeaturesRequest,
     EntitiesMove,
@@ -179,7 +180,13 @@ async def with_tracking(session: AsyncSession, entities: Sequence[Entity]) -> li
         else {}
     )
     tracking: dict[uuid.UUID, list[TrackingDevice]] = {}
+    flags: dict[uuid.UUID, list[AttentionFlag]] = {}
     for device in await with_state(session, devices):
+        # what its device wants a person to do, the entity wants too; a device that is on
+        # an entity has no "no entity" to say
+        flags.setdefault(entity_of[device.id], []).extend(
+            AttentionFlag(code=f.code, text=f"{device.name}: {f.text}") for f in device.attention
+        )
         tracking.setdefault(entity_of[device.id], []).append(
             TrackingDevice(
                 id=device.id,
@@ -197,6 +204,32 @@ async def with_tracking(session: AsyncSession, entities: Sequence[Entity]) -> li
             )
         ).all()
     }
+    # an active entity that had a device and has none now: when its last one left
+    lost = dict(
+        (
+            await session.execute(
+                select(
+                    DeviceEntityAssignment.entity_id,
+                    func.max(func.upper(DeviceEntityAssignment.validity)),
+                )
+                .where(
+                    DeviceEntityAssignment.entity_id.in_(ids),
+                    DeviceEntityAssignment.entity_id.notin_(set(entity_of.values())),
+                )
+                .group_by(DeviceEntityAssignment.entity_id)
+            )
+        ).all()
+    )
+    for read in reads:
+        read.attention = flags.get(read.id, [])
+        left = lost.get(read.id)
+        if read.status == "active" and left is not None:
+            read.attention.append(
+                AttentionFlag(
+                    code="no_device",
+                    text=f"It has no device since {left.date().isoformat()}.",
+                )
+            )
     for read in reads:
         tracked = tracking.get(read.id, [])
         state = states.get(read.id)

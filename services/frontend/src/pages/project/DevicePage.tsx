@@ -724,6 +724,20 @@ export function DevicePage() {
                     <dd>{d.serial_number ?? "none"}</dd>
                     <dt className="text-muted-foreground">{t("Firmware")}</dt>
                     <dd>{d.firmware_version ?? "unknown"}</dd>
+                    <dt className="text-muted-foreground">{t("Hardware")}</dt>
+                    <dd>
+                      {d.hardware_type || d.hardware_version
+                        ? [
+                            d.hardware_type,
+                            d.hardware_version &&
+                              t("version {{version}}", {
+                                version: d.hardware_version,
+                              }),
+                          ]
+                            .filter(Boolean)
+                            .join(", ")
+                        : t("unknown")}
+                    </dd>
                     <dt className="text-muted-foreground">{t("Bluetooth")}</dt>
                     <dd>
                       <BleAddress

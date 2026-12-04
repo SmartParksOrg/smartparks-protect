@@ -74,3 +74,14 @@ def test_the_health_line_takes_the_chemistry_and_carries_the_share():
     # with a lithium-ion cell the same voltage is low
     ion = device_health(fields, **common, battery=PROFILES["lithium_ion"])
     assert ion.level == "warn" and ion.fields[0].level == "warn"
+
+
+def test_red_is_kept_for_a_lithium_ion_cell_that_is_nearly_empty():
+    """Tim, 2026-12-04: at 3.40 V (about 10 percent) devices were coloured red that ran for
+    weeks more; red starts at about 5 percent now, amber stays at about 30."""
+    profile = PROFILES["lithium_ion"]
+    assert profile.level(3.70) == "ok"
+    assert profile.level(3.60) == "warn"
+    assert profile.level(3.35) == "warn"
+    assert profile.level(3.29) == "critical"
+    assert profile.percent(profile.critical_v) == 5

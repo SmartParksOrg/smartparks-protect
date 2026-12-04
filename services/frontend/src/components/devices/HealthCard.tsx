@@ -19,6 +19,9 @@ const levelClass: Record<string, string> = {
 
 function valueText(v: HealthValue): string {
   const text = v.text ?? (v.value == null ? "" : String(v.value));
+  // a battery with its share of charge comes as a whole sentence, unit included
+  // ("3.58 V, 23%"); adding the unit again made it "23% V"
+  if (v.percent != null) return text;
   return v.unit && v.kind === "number" ? `${text} ${v.unit}` : text;
 }
 

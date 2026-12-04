@@ -3,14 +3,16 @@ the project and the data sources. Shared by the devices and the entities routers
 a device's health by the same rule (decision D286)."""
 
 import uuid
+from datetime import datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from protect_api.crud import geom_to_geojson
-from protect_api.schemas.domain import DeviceRead
+from protect_api.schemas.domain import AttentionFlag, DeviceRead
 from protect_api.schemas.log_files import WalkRead
 from shared import reprocessing
+from shared.config import get_settings
 from shared.device_drivers.registry import DRIVERS
 from shared.domain.battery import resolve as resolve_battery
 from shared.domain.health import device_health
@@ -25,6 +27,77 @@ from shared.models import (
     ExternalIdentity,
 )
 from shared.timeutil import utc_now
+
+#: How far before an assignment a device's first message may lie without a word about it.
+SLACK = timedelta(hours=1)
+#: An active device on no entity is named while it was heard this recently.
+HEARD_WITHIN = timedelta(days=7)
+
+
+def _day(moment: datetime) -> str:
+    return moment.date().isoformat()
+
+
+def attention_of(
+    *,
+    status: str,
+    now: datetime,
+    first_seen_at: datetime | None,
+    first_project_at: datetime | None,
+    first_entity_at: datetime | None,
+    in_project: bool,
+    on_entity: bool,
+    state: DeviceCurrentState | None,
+) -> list[AttentionFlag]:
+    """What about a device wants a person's action (decision D464), from what a list can read
+    in one go: a clock that runs ahead, messages from before its first project or its first
+    entity (they belong to nobody until an assignment is moved back), and an active device
+    that sends while it is on no entity. The first message heard stands for the first data;
+    the device page counts the records themselves."""
+    flags: list[AttentionFlag] = []
+    ahead = now + timedelta(seconds=get_settings().clock_ahead_tolerance_seconds)
+    newest = state.latest_position_time if state is not None else None
+    if newest is not None and newest > ahead:
+        flags.append(
+            AttentionFlag(
+                code="clock_ahead",
+                text="Its clock runs ahead: the newest position lies in the future.",
+            )
+        )
+    if (
+        first_seen_at is not None
+        and first_project_at is not None
+        and first_seen_at < first_project_at - SLACK
+    ):
+        flags.append(
+            AttentionFlag(
+                code="data_before_project",
+                text=f"It sent data from {_day(first_seen_at)}, before it joined a project on "
+                f"{_day(first_project_at)}.",
+            )
+        )
+    if (
+        first_seen_at is not None
+        and first_entity_at is not None
+        and first_seen_at < first_entity_at - SLACK
+    ):
+        flags.append(
+            AttentionFlag(
+                code="data_before_entity",
+                text=f"It sent data from {_day(first_seen_at)}, before its first entity on "
+                f"{_day(first_entity_at)}.",
+            )
+        )
+    heard = state.last_seen_at if state is not None else None
+    if (
+        status == "active"
+        and in_project
+        and not on_entity
+        and heard is not None
+        and heard > now - HEARD_WITHIN
+    ):
+        flags.append(AttentionFlag(code="no_entity", text="It sends data and is on no entity."))
+    return flags
 
 
 async def with_state(session: AsyncSession, devices: list[Device]) -> list[DeviceRead]:
@@ -87,6 +160,53 @@ async def with_state(session: AsyncSession, devices: list[Device]) -> list[Devic
         )
     ).all():
         source_names.setdefault(device_id, []).append(name)
+    first_seen: dict[uuid.UUID | None, datetime | None] = {
+        device_id: seen
+        for device_id, seen in (
+            await session.execute(
+                select(ExternalIdentity.device_id, func.min(ExternalIdentity.first_seen_at))
+                .where(ExternalIdentity.device_id.in_(ids))
+                .group_by(ExternalIdentity.device_id)
+            )
+        ).all()
+    }
+    first_project: dict[uuid.UUID, datetime | None] = {
+        device_id: start
+        for device_id, start in (
+            await session.execute(
+                select(
+                    DeviceProjectAssignment.device_id,
+                    func.min(func.lower(DeviceProjectAssignment.validity)),
+                )
+                .where(DeviceProjectAssignment.device_id.in_(ids))
+                .group_by(DeviceProjectAssignment.device_id)
+            )
+        ).all()
+    }
+    first_entity: dict[uuid.UUID, datetime | None] = {
+        device_id: start
+        for device_id, start in (
+            await session.execute(
+                select(
+                    DeviceEntityAssignment.device_id,
+                    func.min(func.lower(DeviceEntityAssignment.validity)),
+                )
+                .where(DeviceEntityAssignment.device_id.in_(ids))
+                .group_by(DeviceEntityAssignment.device_id)
+            )
+        ).all()
+    }
+    for device, read in zip(devices, reads, strict=True):
+        read.attention = attention_of(
+            status=device.status,
+            now=now,
+            first_seen_at=first_seen.get(device.id),
+            first_project_at=first_project.get(device.id),
+            first_entity_at=first_entity.get(device.id),
+            in_project=device.id in current_projects,
+            on_entity=device.id in tracking,
+            state=states.get(device.id),
+        )
     for device, read in zip(devices, reads, strict=True):
         read.project_id = current_projects.get(device.id)
         read.data_source_names = source_names.get(device.id, [])

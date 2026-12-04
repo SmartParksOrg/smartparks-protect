@@ -2008,6 +2008,11 @@ async def _update_current_state(
         firmware = latest_state.state.get("firmware_version")
         if firmware is not None and str(firmware) != (device.firmware_version or ""):
             device.firmware_version = str(firmware)
+        # the hardware a device says it is, kept on the device as the firmware is
+        for field in ("hardware_type", "hardware_version"):
+            reported = latest_state.state.get(field)
+            if reported is not None and str(reported) != (getattr(device, field) or ""):
+                setattr(device, field, str(reported))
     # The address is read from any state that carries it, not only the newest: it arrives in its
     # own message (an answer to a command) which is rarely the newest thing in a delivery.
     for state in timely_states:

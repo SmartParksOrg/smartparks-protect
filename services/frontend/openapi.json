@@ -28081,6 +28081,26 @@
     "title": "AssignmentStart",
     "description": "Move the start of an assignment back (decision D103): records between the new and the\nold start are attributed again."
    },
+   "AttentionFlag": {
+    "properties": {
+     "code": {
+      "type": "string",
+      "title": "Code",
+      "description": "clock_ahead, data_before_project, data_before_entity, no_entity, no_device"
+     },
+     "text": {
+      "type": "string",
+      "title": "Text"
+     }
+    },
+    "type": "object",
+    "required": [
+     "code",
+     "text"
+    ],
+    "title": "AttentionFlag",
+    "description": "One thing about a device or an entity that wants a person's action (decision D464)."
+   },
    "AttentionSummary": {
     "properties": {
      "unknown_identities": {
@@ -28992,6 +29012,24 @@
      "note": {
       "type": "string",
       "title": "Note"
+     },
+     "curve": {
+      "items": {
+       "prefixItems": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "number"
+        }
+       ],
+       "type": "array",
+       "maxItems": 2,
+       "minItems": 2
+      },
+      "type": "array",
+      "title": "Curve",
+      "description": "From empty to full as (volts, share of charge left), for the picture of how this chemistry's voltage falls"
      }
     },
     "type": "object",
@@ -31851,6 +31889,30 @@
       ],
       "title": "Firmware Version"
      },
+     "hardware_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hardware Type",
+      "description": "The hardware the device reports itself to be"
+     },
+     "hardware_version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hardware Version",
+      "description": "The hardware revision the device reports"
+     },
      "downlink_test": {
       "type": "boolean",
       "title": "Downlink Test",
@@ -32026,6 +32088,14 @@
       "type": "array",
       "title": "Data Source Names",
       "description": "The data sources holding an identity of the device, by name"
+     },
+     "attention": {
+      "items": {
+       "$ref": "#/components/schemas/AttentionFlag"
+      },
+      "type": "array",
+      "title": "Attention",
+      "description": "What wants a person's action: a clock ahead, data from before an assignment, an active device on no entity"
      },
      "queued": {
       "type": "integer",
@@ -34548,6 +34618,30 @@
       ],
       "title": "Firmware Version"
      },
+     "hardware_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hardware Type",
+      "description": "The hardware the device reports itself to be"
+     },
+     "hardware_version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hardware Version",
+      "description": "The hardware revision the device reports"
+     },
      "downlink_test": {
       "type": "boolean",
       "title": "Downlink Test",
@@ -34723,6 +34817,14 @@
       "type": "array",
       "title": "Data Source Names",
       "description": "The data sources holding an identity of the device, by name"
+     },
+     "attention": {
+      "items": {
+       "$ref": "#/components/schemas/AttentionFlag"
+      },
+      "type": "array",
+      "title": "Attention",
+      "description": "What wants a person's action: a clock ahead, data from before an assignment, an active device on no entity"
      }
     },
     "type": "object",
@@ -35735,6 +35837,30 @@
       ],
       "title": "Firmware Version"
      },
+     "hardware_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hardware Type",
+      "description": "The hardware the device reports itself to be"
+     },
+     "hardware_version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hardware Version",
+      "description": "The hardware revision the device reports"
+     },
      "downlink_test": {
       "type": "boolean",
       "title": "Downlink Test",
@@ -35910,6 +36036,14 @@
       "type": "array",
       "title": "Data Source Names",
       "description": "The data sources holding an identity of the device, by name"
+     },
+     "attention": {
+      "items": {
+       "$ref": "#/components/schemas/AttentionFlag"
+      },
+      "type": "array",
+      "title": "Attention",
+      "description": "What wants a person's action: a clock ahead, data from before an assignment, an active device on no entity"
      },
      "project_assignments": {
       "items": {
@@ -37356,6 +37490,14 @@
       "type": "string",
       "format": "date-time",
       "title": "Updated At"
+     },
+     "attention": {
+      "items": {
+       "$ref": "#/components/schemas/AttentionFlag"
+      },
+      "type": "array",
+      "title": "Attention",
+      "description": "What wants a person's action: its device's flags, or an active entity that lost its device"
      },
      "tracking": {
       "anyOf": [

@@ -7153,6 +7153,19 @@ export interface components {
              */
             valid_from: string;
         };
+        /**
+         * AttentionFlag
+         * @description One thing about a device or an entity that wants a person's action (decision D464).
+         */
+        AttentionFlag: {
+            /**
+             * Code
+             * @description clock_ahead, data_before_project, data_before_entity, no_entity, no_device
+             */
+            code: string;
+            /** Text */
+            text: string;
+        };
         /** AttentionSummary */
         AttentionSummary: {
             /** Unknown Identities */
@@ -7502,6 +7515,14 @@ export interface components {
             reliable: boolean;
             /** Note */
             note: string;
+            /**
+             * Curve
+             * @description From empty to full as (volts, share of charge left), for the picture of how this chemistry's voltage falls
+             */
+            curve?: [
+                number,
+                number
+            ][];
         };
         /** BearerResponse */
         BearerResponse: {
@@ -8602,6 +8623,16 @@ export interface components {
             /** Firmware Version */
             firmware_version: string | null;
             /**
+             * Hardware Type
+             * @description The hardware the device reports itself to be
+             */
+            hardware_type?: string | null;
+            /**
+             * Hardware Version
+             * @description The hardware revision the device reports
+             */
+            hardware_version?: string | null;
+            /**
              * Downlink Test
              * @default false
              */
@@ -8675,6 +8706,11 @@ export interface components {
              * @description The data sources holding an identity of the device, by name
              */
             data_source_names?: string[];
+            /**
+             * Attention
+             * @description What wants a person's action: a clock ahead, data from before an assignment, an active device on no entity
+             */
+            attention?: components["schemas"]["AttentionFlag"][];
             /**
              * Queued
              * @description Retained events handed to the decoder
@@ -9675,6 +9711,16 @@ export interface components {
             /** Firmware Version */
             firmware_version: string | null;
             /**
+             * Hardware Type
+             * @description The hardware the device reports itself to be
+             */
+            hardware_type?: string | null;
+            /**
+             * Hardware Version
+             * @description The hardware revision the device reports
+             */
+            hardware_version?: string | null;
+            /**
              * Downlink Test
              * @default false
              */
@@ -9748,6 +9794,11 @@ export interface components {
              * @description The data sources holding an identity of the device, by name
              */
             data_source_names?: string[];
+            /**
+             * Attention
+             * @description What wants a person's action: a clock ahead, data from before an assignment, an active device on no entity
+             */
+            attention?: components["schemas"]["AttentionFlag"][];
         };
         /**
          * DeviceReporting
@@ -10106,6 +10157,16 @@ export interface components {
             /** Firmware Version */
             firmware_version: string | null;
             /**
+             * Hardware Type
+             * @description The hardware the device reports itself to be
+             */
+            hardware_type?: string | null;
+            /**
+             * Hardware Version
+             * @description The hardware revision the device reports
+             */
+            hardware_version?: string | null;
+            /**
              * Downlink Test
              * @default false
              */
@@ -10179,6 +10240,11 @@ export interface components {
              * @description The data sources holding an identity of the device, by name
              */
             data_source_names?: string[];
+            /**
+             * Attention
+             * @description What wants a person's action: a clock ahead, data from before an assignment, an active device on no entity
+             */
+            attention?: components["schemas"]["AttentionFlag"][];
             /** Project Assignments */
             project_assignments: components["schemas"]["ProjectAssignmentRead"][];
             /** Entity Assignments */
@@ -10758,6 +10824,11 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /**
+             * Attention
+             * @description What wants a person's action: its device's flags, or an active entity that lost its device
+             */
+            attention?: components["schemas"]["AttentionFlag"][];
             /** @description What its devices say about it today; filled by the entities list (D286) */
             tracking?: components["schemas"]["EntityTracking"] | null;
         };

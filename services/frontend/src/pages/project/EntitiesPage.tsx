@@ -7,9 +7,13 @@ import { useNavigate, useParams, Link } from "react-router";
 
 import { api } from "@/api/client";
 import { useProjects } from "@/hooks/useProjects";
+import { ENTITY_STATUSES } from "@/lib/statuses";
 import { isAllProjects, projectFor } from "@/lib/scope";
 import { queryKeys } from "@/api/queryKeys";
 import type { Entity, EntityType, Page as PageType } from "@/api/types";
+import { AttentionCell } from "@/components/common/AttentionCell";
+import { BulkStatus } from "@/components/common/BulkStatus";
+import { saveEach } from "@/lib/saveEach";
 import { Page, PageHeader } from "@/components/common/PageHeader";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { DataTable } from "@/components/data/DataTable";
@@ -254,17 +258,34 @@ export function EntitiesPage() {
       cell: ({ getValue }) => <StatusBadge value={getValue<string>()} />,
     },
     {
+      id: "attention",
+      header: t("Attention"),
+      accessorFn: (e) => e.attention?.map((f) => f.text).join(" ") ?? "",
+      sortingFn: (a, b) =>
+        (a.original.attention?.length ?? 0) -
+        (b.original.attention?.length ?? 0),
+      cell: ({ row }) => <AttentionCell flags={row.original.attention} />,
+    },
+    {
       id: "map",
       header: "",
       cell: ({ row }) =>
         row.original.tracking?.position_time ? (
-          <Link
-            className="inline-flex items-center gap-1 text-xs underline"
-            to={`/projects/${projectFor(projectId, row.original.project_id)}/map?entity=${row.original.id}`}
-            onClick={(ev) => ev.stopPropagation()}
+          <Button
+            asChild
+            variant="ghost"
+            size="icon"
+            className="size-7"
+            title={t("Show on the map")}
           >
-            <MapPin className="size-3" /> {t("Map")}
-          </Link>
+            <Link
+              aria-label={t("Show on the map")}
+              to={`/projects/${projectFor(projectId, row.original.project_id)}/map?entity=${row.original.id}`}
+              onClick={(ev) => ev.stopPropagation()}
+            >
+              <MapPin className="size-4" />
+            </Link>
+          </Button>
         ) : null,
     },
   ];
@@ -328,6 +349,17 @@ export function EntitiesPage() {
             >
               {t("Move to project…")}
             </Button>
+            <BulkStatus
+              statuses={ENTITY_STATUSES}
+              count={selected.size}
+              save={(status) =>
+                saveEach([...selected], (id) =>
+                  api.patch(`/api/v1/entities/${id}`, { body: { status } }),
+                )
+              }
+              invalidate={[["projects"], ["entities"]]}
+              onDone={() => setSelected(new Set())}
+            />
             <Button
               size="sm"
               variant="ghost"

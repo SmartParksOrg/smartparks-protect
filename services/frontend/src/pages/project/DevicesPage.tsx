@@ -19,8 +19,12 @@ import {
   useProjects,
 } from "@/hooks/useProjects";
 import { isAllProjects, projectFor } from "@/lib/scope";
+import { DEVICE_STATUSES } from "@/lib/statuses";
 import { queryKeys } from "@/api/queryKeys";
 import type { Device, DeviceType, Page as PageType } from "@/api/types";
+import { AttentionCell } from "@/components/common/AttentionCell";
+import { BulkStatus } from "@/components/common/BulkStatus";
+import { saveEach } from "@/lib/saveEach";
 import { Page, PageHeader } from "@/components/common/PageHeader";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { DataTable } from "@/components/data/DataTable";
@@ -197,17 +201,90 @@ export function DevicesPage() {
       cell: ({ row }) => <HealthLine health={row.original.health} />,
     },
     {
+      id: "attention",
+      header: t("Attention"),
+      accessorFn: (d) => d.attention?.map((f) => f.text).join(" ") ?? "",
+      sortingFn: (a, b) =>
+        (a.original.attention?.length ?? 0) -
+        (b.original.attention?.length ?? 0),
+      cell: ({ row }) => <AttentionCell flags={row.original.attention} />,
+    },
+    // what a device is and carries, there to switch on (Tim, 2026-12-04)
+    {
+      id: "firmware",
+      header: t("Firmware"),
+      accessorFn: (d) => d.firmware_version ?? "",
+    },
+    {
+      id: "hardware_type",
+      header: t("Hardware"),
+      accessorFn: (d) => d.hardware_type ?? "",
+    },
+    {
+      id: "hardware_version",
+      header: t("Hardware version"),
+      accessorFn: (d) => d.hardware_version ?? "",
+    },
+    {
+      id: "ble_mac",
+      header: t("Bluetooth address"),
+      accessorFn: (d) => d.ble_mac ?? "",
+      cell: ({ getValue }) => (
+        <span className="font-mono text-xs">{getValue<string>()}</span>
+      ),
+    },
+    {
+      id: "battery_type",
+      header: t("Battery type"),
+      accessorFn: (d) => {
+        const entry = (d.attributes as Record<string, unknown>).battery_type;
+        const key =
+          entry && typeof entry === "object"
+            ? (entry as { key?: string }).key
+            : entry;
+        return typeof key === "string" ? key.replaceAll("_", " ") : "";
+      },
+    },
+    {
+      id: "data_sources",
+      header: t("Data sources"),
+      accessorFn: (d) => (d.data_source_names ?? []).join(", "),
+    },
+    {
+      id: "data_received",
+      header: t("Data received"),
+      meta: { filter: false },
+      accessorKey: "data_received_at",
+      cell: ({ getValue }) => <Ago value={getValue<string | null>()} />,
+    },
+    {
+      id: "created",
+      header: t("Added"),
+      meta: { filter: false },
+      accessorKey: "created_at",
+      cell: ({ getValue }) => <Ago value={getValue<string | null>()} />,
+    },
+    { id: "notes", header: t("Notes"), accessorFn: (d) => d.notes ?? "" },
+    {
       id: "map",
       header: "",
       cell: ({ row }) =>
         row.original.last_seen_at ? (
-          <Link
-            className="inline-flex items-center gap-1 text-xs underline"
-            to={`/projects/${projectId}/map?device=${row.original.id}`}
-            onClick={(ev) => ev.stopPropagation()}
+          <Button
+            asChild
+            variant="ghost"
+            size="icon"
+            className="size-7"
+            title={t("Show on the map")}
           >
-            <MapPin className="size-3" /> {t("Map")}
-          </Link>
+            <Link
+              aria-label={t("Show on the map")}
+              to={`/projects/${projectFor(projectId, row.original.project_id)}/map?device=${row.original.id}`}
+              onClick={(ev) => ev.stopPropagation()}
+            >
+              <MapPin className="size-4" />
+            </Link>
+          </Button>
         ) : null,
     },
     // a raw log uploaded from the list (decision D367), for whoever may control devices
@@ -335,6 +412,19 @@ export function DevicesPage() {
                 <ArrowRightLeft className="size-4" /> {t("Move to project…")}
               </Button>
             )}
+            {(organisable || (allProjects && can("devices:write"))) && (
+              <BulkStatus
+                statuses={DEVICE_STATUSES}
+                count={selected.size}
+                save={(status) =>
+                  saveEach([...selected], (id) =>
+                    api.patch(`/api/v1/devices/${id}`, { body: { status } }),
+                  )
+                }
+                invalidate={[["devices"]]}
+                onDone={() => setSelected(new Set())}
+              />
+            )}
             {analysable && (
               <Button asChild size="sm" variant="outline">
                 <Link
@@ -386,7 +476,18 @@ export function DevicesPage() {
                 )
           }
           columnsKey="devices"
-          defaultHidden={["driver"]}
+          defaultHidden={[
+            "driver",
+            "firmware",
+            "hardware_type",
+            "hardware_version",
+            "ble_mac",
+            "battery_type",
+            "data_sources",
+            "data_received",
+            "created",
+            "notes",
+          ]}
           defaultHiddenSmall={["type", "driver", "serial_number", "status"]}
           onRowClick={(d) =>
             navigate(

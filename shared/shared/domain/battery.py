@@ -92,11 +92,14 @@ PROFILES: dict[str, BatteryProfile] = {
         key="lithium_ion",
         label="Lithium-ion or lithium-polymer (4.2 V)",
         # a device on an animal is serviced by catching the animal, so the warning comes with
-        # weeks of margin: about 30 percent left warns, about 10 percent is critical
+        # weeks of margin: about 30 percent left warns. Red is kept for a cell that is nearly
+        # empty, about 5 percent: at 10 percent it coloured devices red that ran for weeks
+        # more, and a cold night or a transmission pulls a healthy cell under 3.4 V for a
+        # moment (Tim, 2026-12-04)
         full_v=4.20,
         empty_v=3.00,
         warn_v=3.65,
-        critical_v=3.40,
+        critical_v=3.30,
         curve=(
             (3.00, 0.0),
             (3.30, 5.0),

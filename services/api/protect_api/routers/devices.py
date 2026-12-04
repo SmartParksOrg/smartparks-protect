@@ -1570,6 +1570,7 @@ async def device_battery(
                 critical_v=p.critical_v,
                 reliable=p.reliable,
                 note=p.note,
+                curve=[(volts, share) for volts, share in p.curve],
             )
             for p in BATTERY_PROFILES.values()
         ],
