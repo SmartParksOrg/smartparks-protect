@@ -122,6 +122,9 @@ def judge(
         return Verdict(False, reason, risk)
     if bluetooth or not action.gated or risk is None or risk.level not in HIGH_RISK:
         return Verdict(True, None, risk)
+    if action.held:
+        # confirmed by pressing and holding, by who holds the action's own permission
+        return Verdict(True, None, risk)
     if mode == DownlinkMode.TEST:
         return Verdict(
             False,

@@ -234,3 +234,52 @@ async def test_routes_say_what_the_network_reports(client, db, monkeypatch):
     assert profile["delivered"] == "next_uplink" and profile["queue_visible"] is True
     assert profile["flush"] == "yes" and "acknowledged" in profile["reports"]
     assert profile["paid"] is False
+
+
+async def test_the_maps_commands_follow_the_firmware_and_the_hold(client, db, monkeypatch):
+    """The quick commands of the live map (decision D463): offered by firmware, sent at a
+    tap, and what cannot be undone only with the yes a hold gives."""
+    admin, padmin, device, calls = await _world(client, db, monkeypatch, firmware="7.2.0")
+    await _mark(client, device, admin.headers)
+
+    async def offered(headers):
+        actions = (
+            await client.get(f"/api/v1/devices/{device['id']}/actions", headers=headers)
+        ).json()
+        return {a["key"]: a for a in actions if a["quick"]}
+
+    quick = await offered(admin.headers)
+    assert [
+        a["quick"]["label"] for a in sorted(quick.values(), key=lambda a: a["quick"]["order"])
+    ] == [
+        "New fix",
+        "Last position",
+        "New logs",
+        "All logs",
+        "Reset GPS",
+        "Clear flash",
+        "Reset device",
+    ]
+    # firmware 7.2 has no way to ask for the unconfirmed records alone
+    assert quick["REQUEST_NEW_LOGS"]["available"] is False
+    assert "7.2.0 does not have" in quick["REQUEST_NEW_LOGS"]["reason"]
+    assert quick["REQUEST_ALL_LOGS"]["available"] is True
+    assert quick["CLEAR_FLASH"]["quick"]["tone"] == "danger"
+
+    sent = await _send(client, device, admin.headers, action="RESET_GPS")
+    assert sent.json()["status"] == "queued" and calls[-1][1].hex() == "a600"
+    # what cannot be undone is refused without the yes, and goes with it, name untyped
+    bare = await client.post(
+        f"/api/v1/devices/{device['id']}/commands",
+        json={"action_key": "CLEAR_FLASH", "parameters": {}},
+        headers=admin.headers,
+    )
+    assert bare.status_code == 409
+    cleared = await _send(client, device, admin.headers, action="CLEAR_FLASH")
+    assert cleared.json()["status"] == "queued", cleared.text
+    assert calls[-1][1].hex() == "ba00"
+    # the project admin sees the tiles, and the test phase still keeps them from sending
+    theirs = await offered(padmin.headers)
+    assert theirs["CLEAR_FLASH"]["available"] is False
+    refused = await _send(client, device, padmin.headers, action="RESET_GPS")
+    assert refused.json()["status"] == "failed"

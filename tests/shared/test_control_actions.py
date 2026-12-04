@@ -39,6 +39,10 @@ def test_driver_declares_actions():
         "REQUEST_TIMESTAMP",
         "REQUEST_VALUE",
         "SEND_COMMAND",
+        "REQUEST_NEW_LOGS",
+        "REQUEST_ALL_LOGS",
+        "RESET_GPS",
+        "CLEAR_FLASH",
     }
     assert actions_of(object()) == {}
 

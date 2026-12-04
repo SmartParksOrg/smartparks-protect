@@ -277,7 +277,14 @@ async def available_actions(session: AsyncSession, device: Device) -> list[Avail
                 )
             )
         else:
-            result.append(Availability(action, True, None))
+            # a command the device's firmware does not have, or that makes no sense over
+            # this channel, is not offered
+            missing = (
+                action.unavailable(device.firmware_version, str(route.channel))
+                if action.unavailable is not None
+                else None
+            )
+            result.append(Availability(action, missing is None, missing))
     return result
 
 

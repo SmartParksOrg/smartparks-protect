@@ -25880,6 +25880,19 @@
        }
       ],
       "title": "Risk Why"
+     },
+     "quick": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Quick",
+      "description": "Set for an action the live map's panels offer: order, icon, label, tone"
      }
     },
     "type": "object",

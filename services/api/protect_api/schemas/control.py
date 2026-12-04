@@ -27,6 +27,10 @@ class ActionAvailability(BaseModel):
     expert: bool = False
     risk: str | None = None
     risk_why: str | None = None
+    quick: dict[str, Any] | None = Field(
+        default=None,
+        description="Set for an action the live map's panels offer: order, icon, label, tone",
+    )
 
 
 class CommandCreate(BaseModel):

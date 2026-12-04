@@ -18,6 +18,7 @@ from shared.control.actions import (
     EncodeContext,
     EncodedCommand,
     NoParameters,
+    Quick,
     ResponseContext,
     Risk,
     RiskLevel,
@@ -309,6 +310,51 @@ def _named(name: str) -> Any:
     return encode
 
 
+def _needs(*names: str, air_only: bool = False) -> Any:
+    """Why a command is not for a device: its firmware release has none of `names`, or the
+    release is not known; with `air_only`, also when the route is a satellite, where every
+    stored record would cost a message."""
+
+    def unavailable(firmware: str | None, channel: str | None) -> str | None:
+        if air_only and channel == "iridium":
+            return "not over a satellite: every stored record would cost a message"
+        try:
+            table = wire.table_for(firmware)
+        except wire.WireError as error:
+            return str(error)
+        if not any(name in table.commands for name in names):
+            return f"firmware {table.release} does not have this command"
+        return None
+
+    return unavailable
+
+
+#: `cmd_offload_start` takes the medium (1 is LoRaWAN), the selection and the port (0 is all).
+OFFLOAD_LORAWAN = 1
+OFFLOAD_ALL, OFFLOAD_UNCONFIRMED = 0, 2
+
+
+def _offload(selection: int, fallback: str | None = None) -> Any:
+    """Ask the device for its stored records over LoRaWAN: `cmd_offload_start` from firmware
+    8.1, and before it, for all records only, `cmd_flash_get_all`."""
+
+    def encode(_: BaseModel, context: EncodeContext) -> EncodedCommand:
+        table = wire.table_for(context.firmware_version)
+        if "cmd_offload_start" in table.commands:
+            name, argument = "cmd_offload_start", bytes([OFFLOAD_LORAWAN, selection, 0])
+        elif fallback is not None:
+            name, argument = fallback, bytes([0])
+        else:
+            raise wire.WireError(f"firmware {table.release} has no command 'cmd_offload_start'")
+        return EncodedCommand(
+            payload=wire.command_record(table, name, argument),
+            f_port=PORT_COMMANDS,
+            metadata={"command": name},
+        )
+
+    return encode
+
+
 def _encode_request_value(params: BaseModel, context: EncodeContext) -> EncodedCommand:
     assert isinstance(params, ValueNameParameters)
     table = wire.table_for(context.firmware_version)
@@ -522,6 +568,7 @@ CONTROL_ACTIONS: dict[str, ControlAction] = {
         confirmation=ConfirmationPolicy.NONE,
         interpret=_interpret_position,
         curated=True,
+        quick=Quick(1, "locate", "New fix"),
     ),
     "SET_GNSS_INTERVAL": ControlAction(
         key="SET_GNSS_INTERVAL",
@@ -609,6 +656,7 @@ CONTROL_ACTIONS: dict[str, ControlAction] = {
         confirmation=ConfirmationPolicy.PRIVILEGED,
         interpret=_interpret_reset,
         curated=True,
+        quick=Quick(7, "power", "Reset device", "danger"),
     ),
     "JOIN": ControlAction(
         key="JOIN",
@@ -641,6 +689,78 @@ CONTROL_ACTIONS: dict[str, ControlAction] = {
         gated=True,
         risk=command_risk("cmd_send_position"),
         curated=True,
+        quick=Quick(2, "map-pin", "Last position"),
+        unavailable=_needs("cmd_send_position"),
+    ),
+    "REQUEST_NEW_LOGS": ControlAction(
+        key="REQUEST_NEW_LOGS",
+        label="Request the new logs",
+        description=(
+            "Ask the device for the stored records that were never confirmed as delivered "
+            "(cmd_offload_start, firmware 8.1 and later). They arrive as flash log messages."
+        ),
+        parameters=NoParameters,
+        encode=_offload(OFFLOAD_UNCONFIRMED),
+        permission=Permission.DEVICES_CONTROL,
+        confirmation=ConfirmationPolicy.NONE,
+        interpret=_interpret_confirmation,
+        gated=True,
+        risk=command_risk("cmd_offload_start"),
+        unavailable=_needs("cmd_offload_start", air_only=True),
+        quick=Quick(3, "download", "New logs"),
+        automation=False,
+    ),
+    "REQUEST_ALL_LOGS": ControlAction(
+        key="REQUEST_ALL_LOGS",
+        label="Request all logs",
+        description=(
+            "Ask the device for every stored record (cmd_offload_start, or cmd_flash_get_all "
+            "before firmware 8.1). Over LoRaWAN this can be hundreds of messages and much "
+            "battery."
+        ),
+        parameters=NoParameters,
+        encode=_offload(OFFLOAD_ALL, fallback="cmd_flash_get_all"),
+        permission=Permission.DEVICES_CONTROL,
+        confirmation=ConfirmationPolicy.CONFIRM,
+        interpret=_interpret_confirmation,
+        gated=True,
+        risk=command_risk("cmd_flash_get_all"),
+        unavailable=_needs("cmd_offload_start", "cmd_flash_get_all", air_only=True),
+        quick=Quick(4, "archive", "All logs", "costly"),
+        automation=False,
+    ),
+    "RESET_GPS": ControlAction(
+        key="RESET_GPS",
+        label="Reset the GPS",
+        description="Power cycle the u-blox receiver (cmd_reset_gps). The device stays on.",
+        parameters=NoParameters,
+        encode=_named("cmd_reset_gps"),
+        permission=Permission.DEVICES_CONTROL,
+        confirmation=ConfirmationPolicy.NONE,
+        interpret=_interpret_confirmation,
+        gated=True,
+        risk=command_risk("cmd_reset_gps"),
+        unavailable=_needs("cmd_reset_gps"),
+        quick=Quick(5, "satellite", "Reset GPS"),
+    ),
+    "CLEAR_FLASH": ControlAction(
+        key="CLEAR_FLASH",
+        label="Clear the flash log",
+        description=(
+            "Erase every stored record on the device (cmd_flash_clear). It cannot be undone: "
+            "what was not delivered is gone."
+        ),
+        parameters=NoParameters,
+        encode=_named("cmd_flash_clear"),
+        permission=Permission.DEVICES_CONTROL_HIGH_IMPACT,
+        confirmation=ConfirmationPolicy.PRIVILEGED,
+        interpret=_interpret_confirmation,
+        gated=True,
+        risk=command_risk("cmd_flash_clear"),
+        unavailable=_needs("cmd_flash_clear"),
+        quick=Quick(6, "trash", "Clear flash", "danger"),
+        held=True,
+        automation=False,
     ),
     "SEND_SATELLITE_BUFFER": ControlAction(
         key="SEND_SATELLITE_BUFFER",

@@ -3827,5 +3827,18 @@
   "was {{value}}": "was {{value}}",
   "hour": "uur",
   "minute": "minuut",
-  "second": "seconde"
+  "second": "seconde",
+  "{{name}}: press and hold to send": "{{name}}: houd ingedrukt om te versturen",
+  "All logs": "Alle logs",
+  "Clear flash": "Flash wissen",
+  "hold": "vasthouden",
+  "New fix": "Nieuwe fix",
+  "New logs": "Nieuwe logs",
+  "Not sent": "Niet verstuurd",
+  "Reset device": "Apparaat resetten",
+  "Reset GPS": "GPS resetten",
+  "Send a command": "Een commando sturen",
+  "confirmed": "bevestigd",
+  "sent": "verstuurd",
+  "waiting": "wacht"
 }

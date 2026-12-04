@@ -9,7 +9,12 @@ from typing import Any
 
 import pytest
 
-from shared.control.actions import ResponseContext, RiskLevel
+from shared.control.actions import (
+    ConfirmationPolicy,
+    EncodeContext,
+    ResponseContext,
+    RiskLevel,
+)
 from shared.control.gate import DownlinkMode, access_reason, judge
 from shared.device_drivers.base import DecodedRecords, DecodedState
 from shared.device_drivers.opencollar import wire
@@ -97,6 +102,73 @@ def test_open_to_everyone_asks_the_name_for_what_can_cut_off() -> None:
     assert not untyped.allowed and untyped.typed_name and "SP051307" in untyped.reason
     assert not verdict("lr_region", 2, typed_name="sp051307", **everyone).allowed
     assert verdict("lr_region", 2, typed_name="SP051307", **everyone).allowed
+
+
+def test_a_command_confirmed_by_holding_passes_where_a_typed_name_was_asked() -> None:
+    """The live map's "Clear flash" (decision D463): destructive, but confirmed by pressing
+    and holding by who holds the high-impact permission, so the gate asks no name and does
+    not keep it for after the test phase. The marked device and the server admin of the test
+    phase stay."""
+    action = CONTROL_ACTIONS["CLEAR_FLASH"]
+    params = action.parameters()
+    assert action.held and action.risk is not None and action.risk.level == RiskLevel.DESTRUCTIVE
+    common: dict[str, Any] = {"actor_kind": "user", "channel": "lorawan"}
+    assert judge(
+        action, params, device=device(), mode=DownlinkMode.TEST, server_admin=True, **common
+    ).allowed
+    assert judge(
+        action, params, device=device(), mode=DownlinkMode.EVERYONE, server_admin=False, **common
+    ).allowed
+    # an unmarked device and a project admin wait, as for every gated command
+    for refused in (
+        {"device": device(test=False), "server_admin": True},
+        {"device": device(), "server_admin": False},
+    ):
+        verdict = judge(action, params, mode=DownlinkMode.TEST, **common, **refused)
+        assert not verdict.allowed
+    assert (
+        judge(
+            action, params, device=device(), mode=DownlinkMode.OFF, server_admin=True, **common
+        ).allowed
+        is False
+    )
+
+
+def test_the_maps_commands_are_offered_by_firmware_and_channel() -> None:
+    quick = sorted(
+        (a.quick.order, key) for key, a in CONTROL_ACTIONS.items() if a.quick is not None
+    )
+    assert [key for _, key in quick] == [
+        "REQUEST_POSITION",
+        "REQUEST_LAST_POSITION",
+        "REQUEST_NEW_LOGS",
+        "REQUEST_ALL_LOGS",
+        "RESET_GPS",
+        "CLEAR_FLASH",
+        "RESET",
+    ]
+    new_logs, all_logs = CONTROL_ACTIONS["REQUEST_NEW_LOGS"], CONTROL_ACTIONS["REQUEST_ALL_LOGS"]
+    assert new_logs.unavailable is not None and all_logs.unavailable is not None
+    # the unconfirmed records are asked for from firmware 8.1 on; all of them before it too
+    assert new_logs.unavailable("8.2.0", "lorawan") is None
+    assert "does not have this command" in str(new_logs.unavailable("7.2.0", "lorawan"))
+    assert all_logs.unavailable("7.2.0", "lorawan") is None
+    # a firmware nobody knows, and a satellite, where every record would cost a message
+    assert "firmware version" in str(all_logs.unavailable(None, "lorawan"))
+    assert "satellite" in str(all_logs.unavailable("8.2.0", "iridium"))
+    context82, context72 = (EncodeContext(firmware_version=v) for v in ("8.2.0", "7.2.0"))
+    none = new_logs.parameters()
+    assert new_logs.encode(none, context82).payload.hex() == "cf03010200"
+    assert all_logs.encode(none, context82).payload.hex() == "cf03010000"
+    assert all_logs.encode(none, context72).payload.hex() == "bb0100"
+    assert CONTROL_ACTIONS["RESET_GPS"].encode(none, context72).payload.hex() == "a600"
+    assert CONTROL_ACTIONS["CLEAR_FLASH"].encode(none, context72).payload.hex() == "ba00"
+    # what costs much or cannot be undone asks for a yes, which the map takes as a hold
+    assert all_logs.confirmation == ConfirmationPolicy.CONFIRM
+    for key in ("CLEAR_FLASH", "RESET"):
+        assert CONTROL_ACTIONS[key].confirmation == ConfirmationPolicy.PRIVILEGED
+    for key in ("REQUEST_POSITION", "REQUEST_LAST_POSITION", "REQUEST_NEW_LOGS", "RESET_GPS"):
+        assert CONTROL_ACTIONS[key].confirmation == ConfirmationPolicy.NONE
 
 
 def test_bluetooth_is_not_judged() -> None:

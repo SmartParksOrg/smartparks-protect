@@ -6440,6 +6440,13 @@ export interface components {
             risk?: string | null;
             /** Risk Why */
             risk_why?: string | null;
+            /**
+             * Quick
+             * @description Set for an action the live map's panels offer: order, icon, label, tone
+             */
+            quick?: {
+                [key: string]: unknown;
+            } | null;
         };
         /** ActionDeliveryRead */
         ActionDeliveryRead: {

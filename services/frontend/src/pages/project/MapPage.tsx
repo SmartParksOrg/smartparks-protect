@@ -1012,6 +1012,13 @@ export function MapPage() {
   // live updates: patch the cached current state, follow the selection, refresh the tracks
   // and the heatmaps
   useProjectStream(projectId, (message) => {
+    if (message.topic === "command.updated") {
+      // the command button of an open panel follows its command as it happens
+      void client.invalidateQueries({
+        queryKey: queryKeys.deviceCommands(message.device_id as string),
+      });
+      return;
+    }
     if (message.topic === "position.created") {
       // a fix corrected on arrival for a known clock error carries its effective time
       // beside the row's own, which lies in the future (decision D452)

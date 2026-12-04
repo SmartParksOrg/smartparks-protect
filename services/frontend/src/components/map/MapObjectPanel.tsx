@@ -33,6 +33,7 @@ import type {
 } from "@/components/map/layers";
 import { DecodingRow } from "@/components/map/DecodingRow";
 import { StationRows } from "@/components/map/StationRows";
+import { QuickCommands } from "@/components/control/QuickCommands";
 import { Button } from "@/components/ui/button";
 import { useIsPhone } from "@/hooks/useMediaQuery";
 import { useOffloadStation } from "@/hooks/useOffloadStation";
@@ -1164,6 +1165,7 @@ export function EntityPanel({
           {props.device_id && <HeardButton on={heard} onToggle={onToggleHeard} />}
           {moves && <FollowButton on={following} onToggle={onToggleFollow} />}
           {position && <CopyPositionButton position={position} />}
+          {props.device_id && <QuickCommands deviceId={props.device_id} />}
         </>
       }
     >
@@ -1367,6 +1369,7 @@ export function DevicePanel({
           <HeardButton on={heard} onToggle={onToggleHeard} />
           <FollowButton on={following} onToggle={onToggleFollow} />
           {position && <CopyPositionButton position={position} />}
+          <QuickCommands deviceId={props.device_id} />
         </>
       }
     >

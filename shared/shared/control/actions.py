@@ -98,6 +98,23 @@ RiskOf = Callable[[BaseModel], Risk]
 #: instead of a field to type in (Tim, 2026-12-04).
 Choices = Callable[[str | None], dict[str, list[dict[str, Any]]]]
 
+#: Why an action cannot be sent to a device of this firmware over this channel, or None
+#: (firmware, channel): a command an older release does not have is not offered.
+Unavailable = Callable[[str | None, str | None], str | None]
+
+
+@dataclass(frozen=True, slots=True)
+class Quick:
+    """An action offered on the live map's panels (decision D463): where it stands among
+    the others, the name of its icon, two words for it, and its tone (`safe`, `costly` for
+    what costs the device much, `danger` for what cannot be undone)."""
+
+    order: int
+    icon: str
+    label: str
+    tone: str = "safe"
+
+
 #: The action and parameters of a command Protect sends by itself after this one.
 FollowUp = Callable[[BaseModel], tuple[str, dict[str, Any]] | None]
 
@@ -130,6 +147,13 @@ class ControlAction:
     expert: bool = False
     #: The names its parameters may take on a device, by the firmware it reported.
     choices: Choices | None = None
+    #: Why it cannot be sent to a device of a firmware over a channel, when it cannot.
+    unavailable: Unavailable | None = None
+    #: Offered on the live map's panels, as one of a few commands picked with a tap.
+    quick: Quick | None = None
+    #: A person confirms it by pressing and holding, with the high-impact permission; the
+    #: gate then asks no typed name and does not hold it back in the test phase (D463).
+    held: bool = False
 
     def risk_for(self, params: BaseModel) -> Risk | None:
         return self.risk_of(params) if self.risk_of is not None else self.risk
@@ -160,6 +184,16 @@ class ControlAction:
             "risk": self.risk.level.value if self.risk else None,
             "risk_why": self.risk.why if self.risk else None,
             "schema_version": self.schema_version,
+            "quick": (
+                {
+                    "order": self.quick.order,
+                    "icon": self.quick.icon,
+                    "label": self.quick.label,
+                    "tone": self.quick.tone,
+                }
+                if self.quick
+                else None
+            ),
         }
 
 
