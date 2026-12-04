@@ -76,6 +76,37 @@ def test_policies_and_schema():
     assert described["confirms"] is False and described["schema_version"] == 1
 
 
+def test_names_are_choices_from_the_firmwares_own_table():
+    """A form offers the names the device's firmware knows, so nobody types one (Tim,
+    2026-12-04): the release's table for a write, the generation's catalogue for a read when
+    Protect has no table, and nothing to write without a table."""
+    from shared.device_drivers.opencollar import wire
+
+    def names(key: str, parameter: str, firmware: str | None) -> list[str]:
+        schema = CONTROL_ACTIONS[key].parameters_schema(firmware)
+        return [c["const"] for c in schema["properties"][parameter].get("oneOf", [])]
+
+    table = wire.table_for("8.2.0")
+    assert names("SET_SETTING", "setting", "8.2.0") == sorted(table.settings)
+    assert names("REQUEST_SETTING", "setting", "8.2.0") == sorted(table.settings)
+    assert names("REQUEST_VALUE", "value", "8.2.0") == sorted(table.values)
+    assert names("SEND_COMMAND", "command", "8.2.0") == sorted(table.commands)
+    # an id means another setting in another release, so the list is the release's own
+    assert names("SET_SETTING", "setting", "6.15.1") == sorted(wire.table_for("6.15.1").settings)
+    # no firmware reported: a read still has the newest catalogue, a write has nothing
+    assert names("REQUEST_SETTING", "setting", None)
+    assert names("SET_SETTING", "setting", None) == []
+    # every name offered encodes
+    for name in names("REQUEST_SETTING", "setting", "8.2.0"):
+        wire.read_setting_record(table, name)
+    choice = CONTROL_ACTIONS["SET_SETTING"].parameters_schema("8.2.0")["properties"]["setting"][
+        "oneOf"
+    ][0]
+    assert choice["title"] == choice["const"] and choice["x-group"] and choice["description"]
+    # an action without names keeps its plain schema
+    assert "oneOf" not in str(CONTROL_ACTIONS["SET_GNSS_INTERVAL"].parameters_schema("8.2.0"))
+
+
 def _context(event_type="uplink", **records) -> ResponseContext:
     return ResponseContext(event_type=event_type, records=DecodedRecords(**records), parameters={})
 

@@ -93,6 +93,11 @@ class EncodeContext:
 Encoder = Callable[[BaseModel, EncodeContext], EncodedCommand]
 Interpreter = Callable[[ResponseContext], CommandResult | None]
 RiskOf = Callable[[BaseModel], Risk]
+#: The names a parameter may take on a device of this firmware: per parameter a list of
+#: `{"const": name, "title": ..., "description": ...}`, so a form offers a list to pick from
+#: instead of a field to type in (Tim, 2026-12-04).
+Choices = Callable[[str | None], dict[str, list[dict[str, Any]]]]
+
 #: The action and parameters of a command Protect sends by itself after this one.
 FollowUp = Callable[[BaseModel], tuple[str, dict[str, Any]] | None]
 
@@ -123,19 +128,28 @@ class ControlAction:
     curated: bool = False
     #: For server admins only, whatever the project role (decision D442).
     expert: bool = False
+    #: The names its parameters may take on a device, by the firmware it reported.
+    choices: Choices | None = None
 
     def risk_for(self, params: BaseModel) -> Risk | None:
         return self.risk_of(params) if self.risk_of is not None else self.risk
 
-    def parameters_schema(self) -> dict[str, Any]:
-        return self.parameters.model_json_schema()
+    def parameters_schema(self, firmware: str | None = None) -> dict[str, Any]:
+        """The parameters as a JSON schema. An action with `choices` gets them as `oneOf` on
+        the parameter, for the firmware given; a parameter without a choice stays free."""
+        schema = self.parameters.model_json_schema()
+        if self.choices is not None:
+            for name, options in self.choices(firmware).items():
+                if options and name in schema.get("properties", {}):
+                    schema["properties"][name]["oneOf"] = options
+        return schema
 
-    def describe(self) -> dict[str, Any]:
+    def describe(self, firmware: str | None = None) -> dict[str, Any]:
         return {
             "key": self.key,
             "label": self.label,
             "description": self.description,
-            "parameters_schema": self.parameters_schema(),
+            "parameters_schema": self.parameters_schema(firmware),
             "permission": self.permission.value,
             "confirmation": self.confirmation.value,
             "required_capability": self.required_capability,

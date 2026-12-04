@@ -40,6 +40,7 @@ from protect_api.schemas.integrations import (
     SubjectFieldRead,
     TargetStatus,
 )
+from protect_api.upstream import UPSTREAM_FAILED
 from shared.bus import RedisStreamsBus, Topic
 from shared.catalog.entity_fields import (
     FieldDefinition,
@@ -865,7 +866,7 @@ def _target_refused(exc: Exception) -> HTTPException:
     code = (
         status.HTTP_422_UNPROCESSABLE_CONTENT
         if isinstance(exc, PermanentFailure)
-        else status.HTTP_502_BAD_GATEWAY
+        else UPSTREAM_FAILED
     )
     return HTTPException(code, str(exc))
 

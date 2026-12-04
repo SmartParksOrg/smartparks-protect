@@ -881,37 +881,6 @@ export function DevicePage() {
           </TabsContent>
           <TabsContent value="traffic">
             <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
-              {projectId && (
-                <Card className="lg:col-span-2">
-                  <CardHeader className="flex flex-row items-center justify-between">
-                    <CardTitle>{t("Traffic")}</CardTitle>
-                    <Button
-                      asChild
-                      variant="link"
-                      size="sm"
-                      className="h-auto p-0"
-                    >
-                      <Link
-                        to={`/projects/${projectId}/network/traffic?device=${d.id}`}
-                      >
-                        {t("With the project's traffic")}
-                      </Link>
-                    </Button>
-                  </CardHeader>
-                  <CardContent>
-                    <DeviceTraffic
-                      projectId={projectId}
-                      deviceId={d.id}
-                      onSelect={(r) =>
-                        setEvent({
-                          id: r.source_event_id,
-                          ingestedAt: r.ingested_at,
-                        })
-                      }
-                    />
-                  </CardContent>
-                </Card>
-              )}
               <div className="lg:col-span-2">
                 <DeviceControl
                   deviceId={d.id}
@@ -950,6 +919,37 @@ export function DevicePage() {
                   )}
                 </CardContent>
               </Card>
+              {projectId && (
+                <Card className="lg:col-span-2">
+                  <CardHeader className="flex flex-row items-center justify-between">
+                    <CardTitle>{t("Traffic")}</CardTitle>
+                    <Button
+                      asChild
+                      variant="link"
+                      size="sm"
+                      className="h-auto p-0"
+                    >
+                      <Link
+                        to={`/projects/${projectId}/network/traffic?device=${d.id}`}
+                      >
+                        {t("With the project's traffic")}
+                      </Link>
+                    </Button>
+                  </CardHeader>
+                  <CardContent>
+                    <DeviceTraffic
+                      projectId={projectId}
+                      deviceId={d.id}
+                      onSelect={(r) =>
+                        setEvent({
+                          id: r.source_event_id,
+                          ingestedAt: r.ingested_at,
+                        })
+                      }
+                    />
+                  </CardContent>
+                </Card>
+              )}
             </div>
           </TabsContent>
           <TabsContent value="data">

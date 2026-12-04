@@ -1,8 +1,15 @@
 import { t } from "@/lib/i18nMark";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ListOrdered, Send, Trash2 } from "lucide-react";
-import { useState } from "react";
+import {
+  Check,
+  ChevronDown,
+  ChevronsUpDown,
+  ListOrdered,
+  Send,
+  Trash2,
+} from "lucide-react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
 
@@ -26,6 +33,19 @@ import { Field } from "@/components/common/FormField";
 import { JsonView } from "@/components/common/JsonView";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { Button } from "@/components/ui/button";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem as CommandOption,
+  CommandList,
+} from "@/components/ui/command";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
@@ -57,6 +77,7 @@ import { useMutationToast } from "@/hooks/useMutationToast";
 import { useWebBle } from "@/hooks/useWebBle";
 import { formatAgo, formatTime } from "@/lib/format";
 import { fromHex, hex } from "@/lib/opencollar-ble";
+import { cn } from "@/lib/utils";
 import { isServerAdmin, useAuthStore } from "@/stores/auth";
 
 const ROUTE_LABELS: Record<string, string> = {
@@ -75,10 +96,120 @@ type SchemaProperty = {
   minimum?: number;
   maximum?: number;
   default?: unknown;
+  /** The names the device's own firmware knows, filled by the server per device. */
+  oneOf?: Choice[];
 };
 
+type Choice = {
+  const: string;
+  title?: string;
+  description?: string;
+  "x-group"?: string;
+};
+
+/** A name picked from the list of the device's own firmware, searchable by name and by what
+ * the catalogue says about it, so nobody types a name the device does not have (Tim,
+ * 2026-12-04). */
+function ChoiceSelect({
+  id,
+  label,
+  choices,
+  value,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  choices: Choice[];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const groups = useMemo(() => {
+    const byGroup = new Map<string, Choice[]>();
+    for (const choice of choices) {
+      const group = choice["x-group"] ?? "";
+      byGroup.set(group, [...(byGroup.get(group) ?? []), choice]);
+    }
+    return [...byGroup.entries()].sort(([a], [b]) => a.localeCompare(b));
+  }, [choices]);
+  const picked = choices.find((c) => c.const === value);
+  return (
+    <div className="space-y-1">
+      <Popover open={open} onOpenChange={setOpen} modal>
+        <PopoverTrigger asChild>
+          <Button
+            id={id}
+            type="button"
+            variant="outline"
+            role="combobox"
+            aria-expanded={open}
+            aria-label={label}
+            className="w-full justify-between font-normal"
+          >
+            <span className={cn("truncate", picked && "font-mono")}>
+              {picked ? picked.const : t("Choose from the device's list")}
+            </span>
+            <ChevronsUpDown
+              className="ml-2 size-4 shrink-0 opacity-50"
+              aria-hidden
+            />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent
+          className="w-[var(--radix-popover-trigger-width)] min-w-72 p-0"
+          align="start"
+        >
+          <Command>
+            <CommandInput placeholder={t("Search by name or description…")} />
+            <CommandList>
+              <CommandEmpty>{t("Nothing matches.")}</CommandEmpty>
+              {groups.map(([group, items]) => (
+                <CommandGroup key={group} heading={group || undefined}>
+                  {items.map((choice) => (
+                    <CommandOption
+                      key={choice.const}
+                      value={choice.const}
+                      keywords={[group, choice.description ?? ""]}
+                      onSelect={() => {
+                        onChange(choice.const);
+                        setOpen(false);
+                      }}
+                    >
+                      <Check
+                        className={cn(
+                          "mr-2 size-4 shrink-0",
+                          choice.const === value ? "opacity-100" : "opacity-0",
+                        )}
+                        aria-hidden
+                      />
+                      <span className="min-w-0">
+                        <span className="block truncate font-mono text-sm">
+                          {choice.const}
+                        </span>
+                        {choice.description && (
+                          <span className="block text-xs text-muted-foreground">
+                            {choice.description}
+                          </span>
+                        )}
+                      </span>
+                    </CommandOption>
+                  ))}
+                </CommandGroup>
+              ))}
+            </CommandList>
+          </Command>
+        </PopoverContent>
+      </Popover>
+      {picked?.description && (
+        <p className="text-xs text-muted-foreground">{picked.description}</p>
+      )}
+    </div>
+  );
+}
+
 /** A small form generated from the action's parameter JSON schema: numbers, booleans, strings. */
-function ParameterFields({
+export function ParameterFields({
   schema,
   values,
   onChange,
@@ -122,6 +253,23 @@ function ParameterFields({
                 {prop.title ?? key}
               </label>
             </div>
+          );
+        if (prop.oneOf && prop.oneOf.length > 0)
+          return (
+            <Field
+              key={key}
+              label={prop.title ?? key}
+              htmlFor={id}
+              hint={prop.description}
+            >
+              <ChoiceSelect
+                id={id}
+                label={prop.title ?? key}
+                choices={prop.oneOf}
+                value={String(values[key] ?? "")}
+                onChange={(v) => onChange({ ...values, [key]: v })}
+              />
+            </Field>
           );
         const numeric = prop.type === "integer" || prop.type === "number";
         return (
@@ -375,12 +523,14 @@ export function DeviceControl({
   const [flushing, setFlushing] = useState(false);
   // Routes the dialog offers (decision D79): every usable route; the browser route only while
   // this browser is connected to the device.
-  const routeOptions = (routes.data ?? []).filter(
-    (r) =>
-      r.available &&
-      (!r.requires_client || (r.adapter_key === "webble" && ble.connection)),
-  );
-  function openAction(a: ActionAvailability) {
+  const usable = (list: RouteOption[] | undefined) =>
+    (list ?? []).filter(
+      (r) =>
+        r.available &&
+        (!r.requires_client || (r.adapter_key === "webble" && ble.connection)),
+    );
+  const routeOptions = usable(routes.data);
+  async function openAction(a: ActionAvailability) {
     const defaults: Record<string, unknown> = {};
     for (const [k, p] of Object.entries(
       (a.parameters_schema.properties ?? {}) as Record<string, SchemaProperty>,
@@ -389,12 +539,16 @@ export function DeviceControl({
     setValues(defaults);
     setConfirmed(false);
     setTypedName("");
+    // The list is read again as the dialog opens: a device that joined another network since
+    // the page loaded would otherwise keep the old network preselected (Tim, 2026-12-04,
+    // SP051307 moved to another network with the page open).
+    const fresh = usable((await routes.refetch()).data);
     const preferred = ble.connection
-      ? routeOptions.find((r) => r.adapter_key === "webble")
+      ? fresh.find((r) => r.adapter_key === "webble")
       : undefined;
     setRoute(
-      (preferred ?? routeOptions.find((r) => r.default) ?? routeOptions[0])
-        ?.data_source_id ?? "",
+      (preferred ?? fresh.find((r) => r.default) ?? fresh[0])?.data_source_id ??
+        "",
     );
     setChosen(a);
   }
@@ -649,7 +803,14 @@ export function DeviceControl({
               </div>
             </div>
           )}
-          {queue.data?.supported && (
+          {queue.data?.error && (
+            <p className="border-t pt-2 text-xs text-muted-foreground">
+              {t("The platform's queue could not be read: {{reason}}", {
+                reason: queue.data.error,
+              })}
+            </p>
+          )}
+          {queue.data?.supported && !queue.data.error && (
             <div className="flex flex-wrap items-center gap-2 border-t pt-2">
               <ListOrdered className="size-4 text-muted-foreground" />
               <span>

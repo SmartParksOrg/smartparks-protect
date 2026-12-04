@@ -80,7 +80,7 @@ page keeps the project-side view of the same memberships.
 
 ## Where the machinery lives
 
-- Identities, ports and frames: the device page's Traffic tab (the table first, with the window presets, a type filter, "Problems only" and Load more with the count of the window, every column on a phone with the time staying in view) and Network, Traffic.
+- Identities, ports and frames: the device page's Traffic tab (the Control card and the external identities first, then the table with the window presets, a type filter, "Problems only" and Load more with the count of the window, every column on a phone with the time staying in view) and Network, Traffic.
 - Processing traces: Network, Trace explorer, and the provenance links on a position.
 - Provider fields: the source event dialog reached from traffic rows and provenance links.
 - Gateways: Network, Gateways, the map's Coverage tab and Server admin, Gateways.

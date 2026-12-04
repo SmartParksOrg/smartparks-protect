@@ -30,6 +30,8 @@ Since phase 52 (decisions D441 to D449, design in [the downlinks plan](../DOWNLI
 
 **The table of the device's own firmware.** A setting is encoded from the table of the release the device reported, and from nothing else. An id has meant different settings over time (0x38 is `rf_scan_enabled` up to 6.15 and another setting later), so a device that has not reported its firmware, or reports one Protect has no table for, gets no write. The tables are the firmware's own settings files as the Smart Parks settings app bundles them, and a test holds Protect's bytes against the app's encoder for every release.
 
+**Names from a list.** Where an action wants the name of a setting, a value or a command, the form offers the list of the device's own firmware release: search by name or by description, grouped by topic, each with its type and range. Nobody types a name, so nobody asks for one the device does not have. A change of a setting offers the settings of the release's table alone, and nothing for a device without a table. "Request one setting" falls back on the catalogue of the firmware's generation when the device has not reported its release.
+
 **The risk.** Every setting and command has a class: `safe`, `caution` (costs battery, data or credits), `cut_off` (can make the device unreachable) or `destructive` (erases data or settings). A name nobody classified counts as `cut_off`.
 
 **The gate.** A server is in one of three modes, changed by a server admin on a device's Control card:

@@ -1,7 +1,7 @@
 """`POST /projects/{id}/features/propose` (phase 33, decision D270) and
 `/features/search-areas` (decision D273): the click's candidates and the named areas from a
 recorded Overpass answer, features:write to ask, a radius or a name out of bounds refused, a
-view too wide read in the middle, and a 502 with the reason when OpenStreetMap does not
+view too wide read in the middle, and a 424 with the reason when OpenStreetMap does not
 answer."""
 
 import json
@@ -95,7 +95,7 @@ async def test_a_dragged_box_is_read_and_a_big_one_is_refused(client, db, monkey
     assert neither.status_code == 422
 
 
-async def test_an_unanswering_overpass_is_a_502_with_the_reason(client, db, monkeypatch):
+async def test_an_unanswering_overpass_is_a_424_with_the_reason(client, db, monkeypatch):
     project = await create_project(db)
     admin = await project_actor(client, db, project, Role.PROJECT_ADMIN)
 
@@ -112,7 +112,7 @@ async def test_an_unanswering_overpass_is_a_502_with_the_reason(client, db, monk
         json={"lon": 4.61, "lat": 52.53},
         headers=admin.headers,
     )
-    assert response.status_code == 502 and "504" in response.text
+    assert response.status_code == 424 and "504" in response.text
 
 
 async def test_a_name_answers_the_areas_that_carry_it(client, db, monkeypatch):
@@ -179,7 +179,7 @@ async def test_a_view_wider_than_the_widest_search_says_it_read_the_middle(clien
     assert "(52.250000,4.250000,53.750000,5.750000)" in asked[0]
 
 
-async def test_a_name_search_an_unanswering_overpass_is_a_502(client, db, monkeypatch):
+async def test_a_name_search_an_unanswering_overpass_is_a_424(client, db, monkeypatch):
     project = await create_project(db)
     admin = await project_actor(client, db, project, Role.PROJECT_ADMIN)
 
@@ -196,4 +196,4 @@ async def test_a_name_search_an_unanswering_overpass_is_a_502(client, db, monkey
         json={"name": "Kraansvlak", "west": 4.40, "south": 52.30, "east": 4.75, "north": 52.55},
         headers=admin.headers,
     )
-    assert response.status_code == 502 and "429" in response.text
+    assert response.status_code == 424 and "429" in response.text

@@ -49151,6 +49151,17 @@
       },
       "type": "array",
       "title": "Items"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
      }
     },
     "type": "object",

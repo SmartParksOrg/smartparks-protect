@@ -37,6 +37,7 @@ from protect_api.schemas.control import (
     QueueState,
     RouteOptionRead,
 )
+from protect_api.upstream import UPSTREAM_FAILED
 from shared.bus import RedisStreamsBus
 from shared.control.actions import ConfirmationPolicy, EncodeContext, actions_of
 from shared.control.commands import (
@@ -100,7 +101,7 @@ async def list_actions(
     mode = await downlink_mode(session)
     result = []
     for availability in await available_actions(session, device):
-        described = availability.action.describe()
+        described = availability.action.describe(device.firmware_version)
         # the gate's answer for this person and device, before any parameter is known
         gate = access_reason(
             availability.action,
@@ -487,7 +488,15 @@ async def downlink_queue(
     try:
         raw = await reader(route.identity.external_id)
     except Exception as exc:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"{route.source.name}: {exc}") from exc
+        # the page reads this every half minute; a platform that does not answer is a line
+        # on the card, not a failed request
+        return QueueState(
+            data_source_id=route.source.id,
+            external_id=route.identity.external_id,
+            supported=True,
+            items=[],
+            error=f"{route.source.name}: {exc}",
+        )
     items = []
     for item in raw:
         data = item.get("data")
@@ -532,7 +541,7 @@ async def flush_downlink_queue(
     try:
         await flusher(route.identity.external_id)
     except Exception as exc:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"{route.source.name}: {exc}") from exc
+        raise HTTPException(UPSTREAM_FAILED, f"{route.source.name}: {exc}") from exc
     await record_audit(
         session,
         user=user,

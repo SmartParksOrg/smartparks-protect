@@ -15178,6 +15178,8 @@ export interface components {
             supported: boolean;
             /** Items */
             items: components["schemas"]["QueueItem"][];
+            /** Error */
+            error?: string | null;
         };
         /**
          * ReattributeRequest

@@ -174,3 +174,5 @@ class QueueState(BaseModel):
     external_id: str | None
     supported: bool
     items: list[QueueItem]
+    #: Why the platform's queue could not be read, when it could not.
+    error: str | None = None

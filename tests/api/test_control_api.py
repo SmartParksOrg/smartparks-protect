@@ -79,6 +79,9 @@ async def test_actions_availability_and_reasons(client, db):
         keys["RESET"]["confirmation"] == "privileged"
         and keys["RESET"]["parameters_schema"]["type"] == "object"
     )
+    # the names come as choices of this device's firmware, so the form offers a list
+    offered = keys["REQUEST_SETTING"]["parameters_schema"]["properties"]["setting"]["oneOf"]
+    assert "ublox_send_interval" in [c["const"] for c in offered]
     # disable the data source: no route, with the reason
     await client.patch(f"/api/v1/data-sources/{source['id']}", json={"enabled": False}, headers=h)
     actions = (await client.get(f"/api/v1/devices/{device['id']}/actions", headers=h)).json()

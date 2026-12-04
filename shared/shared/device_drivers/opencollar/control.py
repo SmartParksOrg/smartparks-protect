@@ -170,6 +170,78 @@ def _catalog_item(name: str, firmware: str | None) -> dict[str, Any]:
     raise ValueError(f"no setting {name!r} in the OpenCollar catalogue")
 
 
+def _catalog_document(firmware: str | None) -> dict[str, Any]:
+    from shared.domain.reporting import driver_catalog_document
+
+    return driver_catalog_document("opencollar", firmware)
+
+
+def _described(names: list[str], entries: Any) -> list[dict[str, Any]]:
+    """Names as choices of a form, each with what the catalogue says about it: the group as
+    the title's start, the description, and for a setting its type, range and unit."""
+    known = {e.get("name"): e for e in entries or [] if isinstance(e, dict)}
+    choices = []
+    for name in sorted(names):
+        entry = known.get(name, {})
+        facts = [str(entry["type"])] if entry.get("type") else []
+        if entry.get("min") is not None and entry.get("max") is not None:
+            facts.append(f"{entry['min']} to {entry['max']}")
+        if entry.get("unit"):
+            facts.append(str(entry["unit"]))
+        text = " ".join(
+            part
+            for part in (entry.get("description"), f"({', '.join(facts)})" if facts else "")
+            if part
+        )
+        choice: dict[str, Any] = {"const": name, "title": name}
+        if entry.get("group"):
+            choice["x-group"] = str(entry["group"])
+        if text:
+            choice["description"] = text
+        choices.append(choice)
+    return choices
+
+
+def _table_or_none(firmware: str | None) -> wire.WireTable | None:
+    try:
+        return wire.table_for(firmware)
+    except wire.WireError:
+        return None
+
+
+def _readable_settings(firmware: str | None) -> dict[str, list[dict[str, Any]]]:
+    """The settings a device of this firmware can be asked for: its release's table, or the
+    generation's catalogue when Protect has no table, as the encoder does."""
+    document, table = _catalog_document(firmware), _table_or_none(firmware)
+    entries = document.get("settings")
+    names = (
+        list(table.settings)
+        if table is not None
+        else [e["name"] for e in entries or [] if isinstance(e, dict) and e.get("name")]
+    )
+    return {"setting": _described(names, entries)}
+
+
+def _writable_settings(firmware: str | None) -> dict[str, list[dict[str, Any]]]:
+    """The settings of the release's own table and no others: without a table nothing is
+    written, so nothing is offered."""
+    table = _table_or_none(firmware)
+    names = list(table.settings) if table is not None else []
+    return {"setting": _described(names, _catalog_document(firmware).get("settings"))}
+
+
+def _readable_values(firmware: str | None) -> dict[str, list[dict[str, Any]]]:
+    table = _table_or_none(firmware)
+    names = list(table.values) if table is not None else []
+    return {"value": _described(names, _catalog_document(firmware).get("values"))}
+
+
+def _known_commands(firmware: str | None) -> dict[str, list[dict[str, Any]]]:
+    table = _table_or_none(firmware)
+    names = list(table.commands) if table is not None else []
+    return {"command": _described(names, _catalog_document(firmware).get("commands"))}
+
+
 def _encode_request_setting(params: BaseModel, context: EncodeContext) -> EncodedCommand:
     """From the release's table when there is one; otherwise from the generation's catalogue,
     since asking for the wrong setting changes nothing on the device."""
@@ -470,6 +542,7 @@ CONTROL_ACTIONS: dict[str, ControlAction] = {
             "way, the right choice over LoRaWAN or satellite."
         ),
         parameters=SettingNameParameters,
+        choices=_readable_settings,
         encode=_encode_request_setting,
         permission=Permission.DEVICES_CONTROL,
         confirmation=ConfirmationPolicy.NONE,
@@ -512,6 +585,7 @@ CONTROL_ACTIONS: dict[str, ControlAction] = {
             "the setting afterwards, so the change ends as confirmed by the device."
         ),
         parameters=SettingParameters,
+        choices=_writable_settings,
         encode=_encode_setting,
         permission=Permission.DEVICES_CONTROL_HIGH_IMPACT,
         confirmation=ConfirmationPolicy.PRIVILEGED,
@@ -634,6 +708,7 @@ CONTROL_ACTIONS: dict[str, ControlAction] = {
             "each way."
         ),
         parameters=ValueNameParameters,
+        choices=_readable_values,
         encode=_encode_request_value,
         permission=Permission.DEVICES_CONTROL,
         confirmation=ConfirmationPolicy.NONE,
@@ -650,6 +725,7 @@ CONTROL_ACTIONS: dict[str, ControlAction] = {
             "server admins who know the firmware: nothing explains what the command does."
         ),
         parameters=ExpertCommandParameters,
+        choices=_known_commands,
         encode=_encode_expert,
         permission=Permission.DEVICES_CONTROL_HIGH_IMPACT,
         confirmation=ConfirmationPolicy.PRIVILEGED,

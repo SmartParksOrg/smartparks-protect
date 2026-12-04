@@ -69,6 +69,7 @@ from protect_api.schemas.domain import (
     TrackingDevice,
     UnionAreasRequest,
 )
+from protect_api.upstream import UPSTREAM_FAILED
 from protect_api.visibility import group_and_subgroups
 from shared.bus import RedisStreamsBus
 from shared.catalog.entity_fields import FieldError, fields_of, validate_attributes
@@ -694,7 +695,7 @@ async def propose_area(
     try:
         document = await fetch_overpass(get_settings().overpass_url, query)
     except ApplicationError as error:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, error.message) from error
+        raise HTTPException(UPSTREAM_FAILED, error.message) from error
     candidates = propose(document, read)
     return ProposedAreas(
         candidates=[ProposedArea(**asdict(candidate)) for candidate in candidates],
@@ -789,7 +790,7 @@ async def search_areas_by_name(
     try:
         document = await fetch_overpass(get_settings().overpass_url, query)
     except ApplicationError as error:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, error.message) from error
+        raise HTTPException(UPSTREAM_FAILED, error.message) from error
     candidates = search_areas(document, body.name.strip(), box)
     return ProposedAreas(
         candidates=[ProposedArea(**asdict(candidate)) for candidate in candidates],

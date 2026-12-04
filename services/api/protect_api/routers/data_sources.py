@@ -26,6 +26,7 @@ from protect_api.schemas.domain import (
     ExternalIdentityUpdate,
 )
 from protect_api.schemas.integrations import CursorReset, GatewaySyncResult
+from protect_api.upstream import UPSTREAM_FAILED
 from shared.config import get_settings
 from shared.connectivity.base import AdapterCapabilities, DataSourceContext
 from shared.connectivity.channels import api_channel_key, channel_enabled
@@ -527,11 +528,9 @@ async def list_applications(
     try:
         rows = await status_of(_webhook_base(source))
     except ApplicationError as error:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(error)) from error
+        raise HTTPException(UPSTREAM_FAILED, str(error)) from error
     except httpx.HTTPError as error:
-        raise HTTPException(
-            status.HTTP_502_BAD_GATEWAY, f"platform unreachable: {error}"
-        ) from error
+        raise HTTPException(UPSTREAM_FAILED, f"platform unreachable: {error}") from error
     return [ApplicationStatus(**r) for r in rows]
 
 
@@ -560,11 +559,9 @@ async def disconnect_applications(
     try:
         results = await disconnect(_webhook_base(source), only=set(body.application_ids))
     except ApplicationError as error:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(error)) from error
+        raise HTTPException(UPSTREAM_FAILED, str(error)) from error
     except httpx.HTTPError as error:
-        raise HTTPException(
-            status.HTTP_502_BAD_GATEWAY, f"platform unreachable: {error}"
-        ) from error
+        raise HTTPException(UPSTREAM_FAILED, f"platform unreachable: {error}") from error
     applications = [ApplicationConnection(**r) for r in results]
     counts = {
         k: sum(1 for a in applications if a.outcome == k)
@@ -627,11 +624,9 @@ async def connect_applications(
             f"{_webhook_base(source)}?token={token}", dry_run=dry_run, only=only
         )
     except ApplicationError as error:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(error)) from error
+        raise HTTPException(UPSTREAM_FAILED, str(error)) from error
     except httpx.HTTPError as error:
-        raise HTTPException(
-            status.HTTP_502_BAD_GATEWAY, f"platform unreachable: {error}"
-        ) from error
+        raise HTTPException(UPSTREAM_FAILED, f"platform unreachable: {error}") from error
     applications = [ApplicationConnection(**r) for r in results]
     counts = {
         k: sum(1 for a in applications if a.outcome == k)
@@ -677,11 +672,9 @@ async def sync_devices(
     try:
         listed = await lister()
     except ApplicationError as error:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(error)) from error
+        raise HTTPException(UPSTREAM_FAILED, str(error)) from error
     except httpx.HTTPError as error:
-        raise HTTPException(
-            status.HTTP_502_BAD_GATEWAY, f"platform unreachable: {error}"
-        ) from error
+        raise HTTPException(UPSTREAM_FAILED, f"platform unreachable: {error}") from error
     created = updated = 0
     for item in listed:
         external_id = str(
@@ -744,11 +737,9 @@ async def sync_gateways(
     try:
         synced = await sync_source_gateways(session, source, lister, utc_now())
     except ApplicationError as error:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(error)) from error
+        raise HTTPException(UPSTREAM_FAILED, str(error)) from error
     except httpx.HTTPError as error:
-        raise HTTPException(
-            status.HTTP_502_BAD_GATEWAY, f"platform unreachable: {error}"
-        ) from error
+        raise HTTPException(UPSTREAM_FAILED, f"platform unreachable: {error}") from error
     await record_audit(
         session,
         user=user,
