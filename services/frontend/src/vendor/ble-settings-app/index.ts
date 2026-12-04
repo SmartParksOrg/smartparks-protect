@@ -24,6 +24,8 @@ export interface FieldOption {
   label: string;
   help?: string;
   when?: Condition;
+  set?: Record<string, unknown>;
+  ensure?: Record<string, unknown>;
 }
 
 export interface PanelField {
@@ -44,6 +46,8 @@ export interface PanelField {
   dependsOn?: Condition;
   reason?: string;
   on?: Condition;
+  turnOff?: Record<string, unknown>;
+  turnOn?: { ensure?: Record<string, unknown> };
   options?: FieldOption[];
   columns?: Array<{ key: string; label: string; summaryLabel?: string }>;
   warnings?: Array<{ when: Condition; text: string }>;
@@ -91,7 +95,10 @@ interface Formats {
 export interface Engine {
   toBool(value: unknown): boolean;
   toNumber(value: unknown): number;
-  evaluateCondition(condition: Condition | undefined, getValue: GetValue): boolean;
+  evaluateCondition(
+    condition: Condition | undefined,
+    getValue: GetValue,
+  ): boolean;
   conditionKeys(condition: Condition | undefined): Set<string>;
   planWriteOrder<T extends { key: string; value: unknown }>(
     changes: T[],
@@ -99,10 +106,32 @@ export interface Engine {
   ): T[];
   resolveOption(field: PanelField, getValue: GetValue): FieldOption | null;
   isSwitchOn(field: PanelField, getValue: GetValue): boolean;
+  optionWrites(
+    option: FieldOption,
+    getValue: GetValue,
+  ): Array<{ key: string; value: unknown }>;
+  switchWrites(
+    field: PanelField,
+    turnOn: boolean,
+    getValue: GetValue,
+    remembered?: Record<string, unknown>,
+  ): Array<{ key: string; value: unknown }>;
+  setByte(
+    value: unknown,
+    index: number,
+    byte: unknown,
+    length?: number,
+  ): string;
+  setPort(mask: unknown, port: number, on: boolean): number;
+  dataRateOptions(region: unknown): Array<{ value: number; label: string }>;
   formatDurationWords(seconds: unknown): string;
   formatUtcHour(hour: unknown): string;
   describePositioning(getValue: GetValue, fmt?: Formats): string;
-  describeSchedule(getValue: GetValue, cfg: ScheduleSummary, fmt?: Formats): string;
+  describeSchedule(
+    getValue: GetValue,
+    cfg: ScheduleSummary,
+    fmt?: Formats,
+  ): string;
   describeFixQuality(getValue: GetValue, fmt?: Formats): string;
   describeNetwork(getValue: GetValue, fmt?: Formats): string;
   describeDevice(getValue: GetValue, fmt?: Formats): string;
@@ -156,8 +185,7 @@ export const engine: Engine = loaded(
   "panel-engine.js",
 );
 export const panels: Panel[] = definitions.panels;
-export const portLabels: Record<string, string> =
-  definitions.portLabels;
+export const portLabels: Record<string, string> = definitions.portLabels;
 export const settingsMeta = meta.settings as unknown as Record<
   string,
   SettingMeta

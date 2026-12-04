@@ -64,6 +64,8 @@ export interface SettingFact {
   key: string;
   type: string;
   value?: unknown;
+  /** Bytes of the setting on the device, for a hex value's length. */
+  length?: number | null;
 }
 
 export interface PanelContext {
@@ -73,6 +75,9 @@ export interface PanelContext {
   ports: Record<string, number>;
   /** The firmware the device reported, "8.0"; none when unknown. */
   firmware: string | null;
+  /** The values the device has, without a draft: what a main switch that is turned on
+   * again goes back to. */
+  remembered?: Record<string, unknown>;
 }
 
 export interface FieldRow {
@@ -88,19 +93,57 @@ export interface FieldRow {
   inactive: boolean;
   reason: string;
   warnings: string[];
-  /** How the row is changed in place; absent when it reads several settings or its control
-   * has no simple input here, and then "All settings" is the place (phase 53). */
+  /** How the row is changed in place; absent only for a control this reading does not
+   * know (phase 53). */
   edit?: FieldEdit;
   advanced: boolean;
 }
 
-/** The input of a row with one setting behind it. A duration is kept in the setting's own
- * unit (`unit` "s" or "h"); a select carries the app's options. */
-export interface FieldEdit {
+/** One setting and the value a change gives it. */
+export interface Write {
   key: string;
-  control: "toggle" | "duration" | "select" | "utc-hour" | "number";
+  value: boolean | number | string;
+}
+
+/**
+ * How a row is changed where it stands (phase 53). `input` says which control draws it,
+ * `current` what that control shows now, and `writes` turns what the person entered into
+ * the settings to change: one for a plain row, several for a main switch or a choice
+ * between modes, as the app's own rules say.
+ */
+export interface FieldEdit {
+  input:
+    | "toggle"
+    | "duration"
+    | "select"
+    | "utc-hour"
+    | "number"
+    | "choice"
+    | "text"
+    | "hex"
+    | "pin"
+    | "coordinate"
+    | "ports";
+  /** The setting whose range and origin the row shows. */
+  key: string;
   unit: string;
-  options: Array<{ value: number; label: string }>;
+  options: Array<{ value: number | string; label: string; help?: string }>;
+  /** What the control shows now: a boolean, a number, a string, or for `ports` the mask. */
+  current: boolean | number | string | null;
+  /** Bytes a hex value must have; 0 when free. */
+  bytes: number;
+  /** A key or a code: its value is never shown. */
+  secret: boolean;
+  /** The ports of a `ports` input, with their names. */
+  ports: PortRow[];
+  writes: (entered: boolean | number | string) => Write[];
+}
+
+/** A cell of the table of message types: the setting and the port it switches. */
+export interface MatrixEdit {
+  key: string;
+  port: number;
+  writes: (on: boolean) => Write[];
 }
 
 export interface MatrixRow {
@@ -110,6 +153,8 @@ export interface MatrixRow {
   help: string;
   columns: Array<{ key: string; label: string; known: boolean }>;
   ports: Array<{ number: number; label: string; set: boolean[] }>;
+  /** Tick or untick a cell: the column's mask with that port's bit changed. */
+  toggle: (column: string, port: number, on: boolean) => Write[];
 }
 
 export interface GroupRow {
@@ -139,13 +184,14 @@ export interface PanelView {
 
 export function portRows(ports: Record<string, number>): PortRow[] {
   return Object.entries(ports)
-    .filter(([name, number]) => Number.isFinite(number) && !SKIP_PORTS.has(name))
+    .filter(
+      ([name, number]) => Number.isFinite(number) && !SKIP_PORTS.has(name),
+    )
     .sort((a, b) => a[1] - b[1])
     .map(([name, number]) => ({
       name,
       number,
-      label:
-        portLabels[name] ?? name.replace(/^port_/, "").replace(/_/g, " "),
+      label: portLabels[name] ?? name.replace(/^port_/, "").replace(/_/g, " "),
     }));
 }
 
@@ -275,11 +321,16 @@ export function buildPanels(context: PanelContext): PanelView[] {
       case "hex":
       case "bytes": {
         const hex = String(value).toUpperCase();
-        if (field.secret) return /^0*$/.test(hex) ? "All zeros" : "Set (hidden)";
+        if (field.secret)
+          return /^0*$/.test(hex) ? "All zeros" : "Set (hidden)";
         return hex;
       }
       case "mac":
-        return (String(value).toUpperCase().match(/.{1,2}/g) ?? []).join(":");
+        return (
+          String(value)
+            .toUpperCase()
+            .match(/.{1,2}/g) ?? []
+        ).join(":");
       case "hex-number":
         return `0x${number.toString(16).toUpperCase().padStart(4, "0")} (${number})`;
       case "coordinate":
@@ -356,9 +407,13 @@ export function buildPanels(context: PanelContext): PanelView[] {
             number: p.number,
             label: p.label,
             set: columns.map(
-              (c) => knows(c.key) && engine.isPortSet(getValue(c.key), p.number),
+              (c) =>
+                knows(c.key) && engine.isPortSet(getValue(c.key), p.number),
             ),
           })),
+          toggle: (column, port, on) => [
+            { key: column, value: engine.setPort(getValue(column), port, on) },
+          ],
         });
         return;
       }
@@ -384,31 +439,207 @@ export function buildPanels(context: PanelContext): PanelView[] {
     return rows;
   }
 
-  /** The input for a field with exactly one setting behind it and a control a draft can
-   * hold as one plain value. */
+  /** What a change may be written as: the three plain kinds of a setting's value. */
+  function plain(writes: Array<{ key: string; value: unknown }>): Write[] {
+    return writes
+      .filter((w) => has(w.key))
+      .map((w) => ({
+        key: w.key,
+        value:
+          typeof w.value === "boolean" ||
+          typeof w.value === "number" ||
+          typeof w.value === "string"
+            ? w.value
+            : String(w.value),
+      }));
+  }
+
+  /** The input of a field, by its control in the app's definitions. */
   function editOf(field: PanelField, keys: string[]): FieldEdit | undefined {
-    if (!field.key || keys.length !== 1 || keys[0] !== field.key) return;
-    const base = { key: field.key, unit: field.unit ?? "", options: [] };
+    const key = field.key && keys.includes(field.key) ? field.key : keys[0];
+    const value = getValue(key);
+    const known = knows(key);
+    const number = known ? engine.toNumber(value) : null;
+    const type = facts.get(key)?.type ?? "";
+    const base: FieldEdit = {
+      input: "number",
+      key,
+      unit: field.unit ?? "",
+      options: [],
+      current: number !== null && Number.isFinite(number) ? number : null,
+      bytes: 0,
+      secret: Boolean(field.secret),
+      ports: [],
+      writes: (entered) => [{ key, value: entered }],
+    };
+    const asType = (on: boolean) => (type === "bool" ? on : Number(on));
     switch (field.control) {
       case "toggle":
-        return { ...base, control: "toggle" };
+        return {
+          ...base,
+          input: "toggle",
+          current: known ? engine.toBool(value) : null,
+          writes: (entered) => [{ key, value: asType(Boolean(entered)) }],
+        };
+      case "switch": {
+        if (!keys.every(knows))
+          return {
+            ...base,
+            input: "toggle",
+            current: null,
+            writes: (entered) =>
+              plain(
+                engine.switchWrites(
+                  field,
+                  Boolean(entered),
+                  getValue,
+                  context.remembered,
+                ),
+              ),
+          };
+        return {
+          ...base,
+          input: "toggle",
+          current: engine.isSwitchOn(field, getValue),
+          writes: (entered) =>
+            plain(
+              engine.switchWrites(
+                field,
+                Boolean(entered),
+                getValue,
+                context.remembered,
+              ),
+            ),
+        };
+      }
+      case "choice":
+      case "mode": {
+        const options = field.options ?? [];
+        const current = keys.every(knows)
+          ? engine.resolveOption(field, getValue)
+          : null;
+        return {
+          ...base,
+          input: "choice",
+          options: options.map((o, index) => ({
+            value: o.id ?? String(index),
+            label: o.label,
+            help: o.help,
+          })),
+          current: current
+            ? (current.id ?? String(options.indexOf(current)))
+            : null,
+          writes: (entered) => {
+            const option = options.find(
+              (o, index) => (o.id ?? String(index)) === entered,
+            );
+            return option ? plain(engine.optionWrites(option, getValue)) : [];
+          },
+        };
+      }
       case "duration":
-        return { ...base, control: "duration", unit: field.unit ?? "s" };
+        return { ...base, input: "duration", unit: field.unit ?? "s" };
       case "utc-hour":
-        return { ...base, control: "utc-hour" };
+        return { ...base, input: "utc-hour" };
       case "select": {
-        const options = settingOptions(field.key, context.families);
-        return options?.length
-          ? { ...base, control: "select", options }
-          : undefined;
+        const options = settingOptions(key, context.families);
+        return options?.length ? { ...base, input: "select", options } : base;
       }
-      case undefined: {
-        const type = facts.get(field.key)?.type ?? "";
-        if (type === "bool") return { ...base, control: "toggle" };
-        return /^(u?int|float)/.test(type)
-          ? { ...base, control: "number" }
-          : undefined;
+      case "datarate": {
+        const options = engine.dataRateOptions(getValue(field.regionKey ?? ""));
+        return options.length ? { ...base, input: "select", options } : base;
       }
+      case "byte": {
+        const byte = known ? engine.byteAt(value, field.byte ?? 0) : NaN;
+        const options = (field.options ?? [])
+          .filter((o) => typeof o.value === "number")
+          .map((o) => ({ value: o.value as number, label: o.label }));
+        const length = facts.get(key)?.length ?? undefined;
+        return {
+          ...base,
+          input: options.length ? "select" : "number",
+          options,
+          current: Number.isFinite(byte) ? byte : null,
+          writes: (entered) => [
+            {
+              key,
+              value: engine
+                .setByte(getValue(key), field.byte ?? 0, entered, length)
+                .toLowerCase(),
+            },
+          ],
+        };
+      }
+      case "hex":
+      case "bytes":
+      case "mac":
+        return {
+          ...base,
+          input: "hex",
+          bytes: facts.get(key)?.length ?? 0,
+          current: known && !field.secret ? String(value).toLowerCase() : null,
+          writes: (entered) => [{ key, value: String(entered).toLowerCase() }],
+        };
+      case "pin":
+        return {
+          ...base,
+          input: "pin",
+          secret: true,
+          current: null,
+          // the firmware keeps a PIN as four bytes, a digit in each
+          writes: (entered) => [
+            {
+              key,
+              value: [...String(entered)].map((digit) => `0${digit}`).join(""),
+            },
+          ],
+        };
+      case "text":
+        return {
+          ...base,
+          input: "text",
+          bytes: facts.get(key)?.length ?? 0,
+          current: known ? String(value) : null,
+        };
+      case "hex-number":
+        return base;
+      case "coordinate":
+        return {
+          ...base,
+          input: "coordinate",
+          current:
+            number !== null && Number.isFinite(number) ? number / 1e7 : null,
+          writes: (entered) => [
+            { key, value: Math.round(Number(entered) * 1e7) },
+          ],
+        };
+      case "ports":
+        return { ...base, input: "ports", ports };
+      case undefined:
+        if (type === "bool")
+          return {
+            ...base,
+            input: "toggle",
+            current: known ? engine.toBool(value) : null,
+          };
+        if (type === "string")
+          return {
+            ...base,
+            input: "text",
+            bytes: facts.get(key)?.length ?? 0,
+            current: known ? String(value) : null,
+          };
+        if (type === "byte_array")
+          return {
+            ...base,
+            input: "hex",
+            bytes: facts.get(key)?.length ?? 0,
+            current: known ? String(value).toLowerCase() : null,
+            writes: (entered) => [
+              { key, value: String(entered).toLowerCase() },
+            ],
+          };
+        return base;
       default:
         return;
     }

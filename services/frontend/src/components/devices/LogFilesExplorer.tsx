@@ -49,10 +49,20 @@ const KIND_ICON: Record<LogFileKind, typeof FileText> = {
 };
 
 /** The two view buttons, list or tiles, for the header of whatever holds the explorer. */
-export function LogFilesViewSwitch({ view, onView }: { view: LogFilesView; onView: (view: LogFilesView) => void }) {
+export function LogFilesViewSwitch({
+  view,
+  onView,
+}: {
+  view: LogFilesView;
+  onView: (view: LogFilesView) => void;
+}) {
   const { t } = useTranslation();
   return (
-    <div className="flex rounded-md border p-0.5" role="group" aria-label={t("View")}>
+    <div
+      className="flex rounded-md border p-0.5"
+      role="group"
+      aria-label={t("View")}
+    >
       <Button
         type="button"
         variant={view === "list" ? "secondary" : "ghost"}
@@ -112,14 +122,16 @@ export function LogFilesExplorer({
   const [trace, setTrace] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const redecode = useMutationToast({
-    mutationFn: (id: string) => api.post<DeviceLogFile>(`/api/v1/log-files/${id}/redecode`),
+    mutationFn: (id: string) =>
+      api.post<DeviceLogFile>(`/api/v1/log-files/${id}/redecode`),
     invalidate: [...invalidate],
     success: t("Decoding the stored frames again"),
   });
   const download = (f: DeviceLogFile) =>
-    downloadFile(`/api/v1/log-files/${f.id}/download`, f.original_filename).catch((e: Error) =>
-      toast.error(e.message),
-    );
+    downloadFile(
+      `/api/v1/log-files/${f.id}/download`,
+      f.original_filename,
+    ).catch((e: Error) => toast.error(e.message));
   // the properties dialog reads the live row, so a processing file's bar moves while it is open
   const selected = files?.find((f) => f.id === selectedId) ?? null;
 
@@ -138,9 +150,13 @@ export function LogFilesExplorer({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-        <DropdownMenuItem onSelect={() => setSelectedId(f.id)}>{t("Properties")}</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => setSelectedId(f.id)}>
+          {t("Properties")}
+        </DropdownMenuItem>
         {f.trace_id && (
-          <DropdownMenuItem onSelect={() => setTrace(f.trace_id)}>{t("Trace")}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setTrace(f.trace_id)}>
+            {t("Trace")}
+          </DropdownMenuItem>
         )}
         <DropdownMenuItem onSelect={() => void download(f)}>
           <Download className="size-4" /> {t("Download the original")}
@@ -163,8 +179,13 @@ export function LogFilesExplorer({
     return (
       <span className={`flex min-w-0 items-center gap-2 ${className}`}>
         <Icon className="size-4 shrink-0 text-muted-foreground" />
-        <span className="min-w-0 max-w-[14rem] truncate font-medium" title={f.original_filename}>
-          {folder && <span className="font-normal text-muted-foreground">{folder}/</span>}
+        <span
+          className="min-w-0 max-w-[14rem] truncate font-medium"
+          title={f.original_filename}
+        >
+          {folder && (
+            <span className="font-normal text-muted-foreground">{folder}/</span>
+          )}
           {f.original_filename}
         </span>
       </span>
@@ -175,11 +196,12 @@ export function LogFilesExplorer({
     return (
       <span className="inline-flex items-center gap-1.5">
         <StatusBadge value={f.status} />
-        {percent !== null && <span className="text-xs text-muted-foreground">{percent}%</span>}
+        {percent !== null && (
+          <span className="text-xs text-muted-foreground">{percent}%</span>
+        )}
       </span>
     );
   };
-
 
   const device = (f: DeviceLogFile) =>
     projectId ? (
@@ -196,74 +218,105 @@ export function LogFilesExplorer({
 
   const columns = useMemo<ColumnDef<DeviceLogFile, unknown>[]>(
     () => [
-    { header: t("Name"), accessorKey: "original_filename", cell: ({ row }) => name(row.original) },
-    ...(withDevice
-      ? [{ header: t("Device"), accessorKey: "device_name", cell: ({ row }: { row: { original: DeviceLogFile } }) => device(row.original) } satisfies ColumnDef<DeviceLogFile, unknown>]
-      : []),
-    {
-      header: t("Kind"),
-      accessorKey: "acquisition_channel",
-      cell: ({ row }) => (
-        <Badge variant="outline">{kindLabel(kindOf(row.original.acquisition_channel), t)}</Badge>
-      ),
-    },
-    { header: t("Status"), accessorKey: "status", cell: ({ row }) => status(row.original) },
-    {
-      header: t("Frames"),
-      accessorKey: "frames_total",
-      cell: ({ row }) => (
-        <span className="tabular-nums">
-          {row.original.frames_total}
-          {row.original.frames_failed > 0 && (
-            <span className="text-destructive"> ({row.original.frames_failed})</span>
-          )}
-        </span>
-      ),
-    },
-    {
-      header: t("Records"),
-      id: "records",
-      accessorFn: (f) => f.records_new,
-      cell: ({ row }) => (
-        <span className="tabular-nums" title={t("new, known through another path")}>
-          {row.original.records_new}
-          <span className="text-muted-foreground"> / {row.original.records_duplicate}</span>
-        </span>
-      ),
-    },
-    {
-      header: t("Period"),
-      id: "period",
-      accessorFn: (f) => f.period_start ?? "",
-      cell: ({ row }) =>
-        row.original.period_start && row.original.period_end ? (
-          <span className="whitespace-nowrap text-xs">
-            {formatTime(row.original.period_start)} {t("to")} {formatTime(row.original.period_end)}
-          </span>
-        ) : (
-          ""
+      {
+        header: t("Name"),
+        accessorKey: "original_filename",
+        cell: ({ row }) => name(row.original),
+      },
+      ...(withDevice
+        ? [
+            {
+              header: t("Device"),
+              accessorKey: "device_name",
+              cell: ({ row }: { row: { original: DeviceLogFile } }) =>
+                device(row.original),
+            } satisfies ColumnDef<DeviceLogFile, unknown>,
+          ]
+        : []),
+      {
+        header: t("Kind"),
+        accessorKey: "acquisition_channel",
+        cell: ({ row }) => (
+          <Badge variant="outline">
+            {kindLabel(kindOf(row.original.acquisition_channel), t)}
+          </Badge>
         ),
-    },
-    {
-      header: t("Size"),
-      accessorKey: "size_bytes",
-      cell: ({ getValue }) => <span className="tabular-nums">{sizeLabel(getValue<number>())}</span>,
-    },
-    {
-      header: t("Uploaded"),
-      accessorKey: "uploaded_at",
-      cell: ({ getValue }) => (
-        <span className="whitespace-nowrap" title={formatTime(getValue<string>())}>
-          {formatAgo(getValue<string>())}
-        </span>
-      ),
-    },
-    { header: "", id: "actions", cell: ({ row }) => menu(row.original) },
+      },
+      {
+        header: t("Status"),
+        accessorKey: "status",
+        cell: ({ row }) => status(row.original),
+      },
+      {
+        header: t("Frames"),
+        accessorKey: "frames_total",
+        cell: ({ row }) => (
+          <span className="tabular-nums">
+            {row.original.frames_total}
+            {row.original.frames_failed > 0 && (
+              <span className="text-destructive">
+                {" "}
+                ({row.original.frames_failed})
+              </span>
+            )}
+          </span>
+        ),
+      },
+      {
+        header: t("Records"),
+        id: "records",
+        accessorFn: (f) => f.records_new,
+        cell: ({ row }) => (
+          <span
+            className="tabular-nums"
+            title={t("new, known through another path")}
+          >
+            {row.original.records_new}
+            <span className="text-muted-foreground">
+              {" "}
+              / {row.original.records_duplicate}
+            </span>
+          </span>
+        ),
+      },
+      {
+        header: t("Period"),
+        id: "period",
+        accessorFn: (f) => f.period_start ?? "",
+        cell: ({ row }) =>
+          row.original.period_start && row.original.period_end ? (
+            <span className="whitespace-nowrap text-xs">
+              {formatTime(row.original.period_start)} {t("to")}{" "}
+              {formatTime(row.original.period_end)}
+            </span>
+          ) : (
+            ""
+          ),
+      },
+      {
+        header: t("Size"),
+        accessorKey: "size_bytes",
+        cell: ({ getValue }) => (
+          <span className="tabular-nums">{sizeLabel(getValue<number>())}</span>
+        ),
+      },
+      {
+        header: t("Uploaded"),
+        accessorKey: "uploaded_at",
+        cell: ({ getValue }) => (
+          <span
+            className="whitespace-nowrap"
+            title={formatTime(getValue<string>())}
+          >
+            {formatAgo(getValue<string>())}
+          </span>
+        ),
+      },
+      { header: "", id: "actions", cell: ({ row }) => menu(row.original) },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [t, withDevice, projectId, canWrite, redecode.isPending],
   );
-
 
   const tiles = (rows: DeviceLogFile[]) => (
     <div className="grid grid-cols-2 gap-2 md:grid-cols-3 2xl:grid-cols-4">
@@ -283,15 +336,26 @@ export function LogFilesExplorer({
           >
             <div className="absolute right-1 top-1">{menu(f)}</div>
             <Icon className="size-8 text-muted-foreground" />
-            <div className="line-clamp-2 break-all text-sm font-medium" title={f.original_filename}>
-              {folder && <span className="font-normal text-muted-foreground">{folder}/</span>}
+            <div
+              className="line-clamp-2 break-all text-sm font-medium"
+              title={f.original_filename}
+            >
+              {folder && (
+                <span className="font-normal text-muted-foreground">
+                  {folder}/
+                </span>
+              )}
               {f.original_filename}
             </div>
             <div className="flex flex-wrap items-center gap-1">
-              <Badge variant="outline">{kindLabel(kindOf(f.acquisition_channel), t)}</Badge>
+              <Badge variant="outline">
+                {kindLabel(kindOf(f.acquisition_channel), t)}
+              </Badge>
               {status(f)}
             </div>
-            <div className="line-clamp-2 text-xs text-muted-foreground">{summaryOf(f, t)}</div>
+            <div className="line-clamp-2 text-xs text-muted-foreground">
+              {summaryOf(f, t)}
+            </div>
             <div className="text-xs text-muted-foreground">
               {sizeLabel(f.size_bytes)} · {formatAgo(f.uploaded_at)}
             </div>
@@ -319,15 +383,23 @@ export function LogFilesExplorer({
             <div className="flex items-start gap-2">
               <div className="min-w-0 flex-1 space-y-1">
                 {name(f)}
-                {withDevice && <div className="text-xs text-muted-foreground">{device(f)}</div>}
+                {withDevice && (
+                  <div className="text-xs text-muted-foreground">
+                    {device(f)}
+                  </div>
+                )}
                 <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <Badge variant="outline">{kindLabel(kindOf(f.acquisition_channel), t)}</Badge>
+                  <Badge variant="outline">
+                    {kindLabel(kindOf(f.acquisition_channel), t)}
+                  </Badge>
                   {status(f)}
                   <span className="text-muted-foreground">
                     {sizeLabel(f.size_bytes)} · {formatAgo(f.uploaded_at)}
                   </span>
                 </div>
-                <div className="text-xs text-muted-foreground">{summaryOf(f, t)}</div>
+                <div className="text-xs text-muted-foreground">
+                  {summaryOf(f, t)}
+                </div>
               </div>
               {menu(f)}
             </div>

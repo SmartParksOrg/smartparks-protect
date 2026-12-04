@@ -19,10 +19,24 @@ const plan: MoveResult = {
       project_name: "Park A",
       spans: [{ start: "2026-05-03T10:00:00+00:00", end: null }],
       entities_along: [
-        { entity_id: "e1", name: "Rhino 14", project_id: "p1", project_name: "Park A", moves: true, reason: null },
+        {
+          entity_id: "e1",
+          name: "Rhino 14",
+          project_id: "p1",
+          project_name: "Park A",
+          moves: true,
+          reason: null,
+        },
       ],
       entities_staying: [
-        { entity_id: "e2", name: "Rhino 15", project_id: "p1", project_name: "Park A", moves: false, reason: "another device, SP050970, tracked it" },
+        {
+          entity_id: "e2",
+          name: "Rhino 15",
+          project_id: "p1",
+          project_name: "Park A",
+          moves: false,
+          reason: "another device, SP050970, tracked it",
+        },
       ],
       skipped: null,
       attribution_job_id: null,
@@ -43,11 +57,28 @@ const plan: MoveResult = {
 
 describe("PlanView", () => {
   it("says per device what moves, what comes along, what stays and why, and what is skipped", () => {
-    render(<PlanView plan={plan} subject={{ kind: "devices", items: [{ id: "d1", name: "SP050969" }, { id: "d2", name: "SP050971" }] }} />);
-    expect(screen.getByText("1 devices and 1 entities move to Park B")).toBeInTheDocument();
+    render(
+      <PlanView
+        plan={plan}
+        subject={{
+          kind: "devices",
+          items: [
+            { id: "d1", name: "SP050969" },
+            { id: "d2", name: "SP050971" },
+          ],
+        }}
+      />,
+    );
+    expect(
+      screen.getByText("1 devices and 1 entities move to Park B"),
+    ).toBeInTheDocument();
     expect(screen.getByText("SP050969")).toBeInTheDocument();
     expect(screen.getByText("Rhino 14 comes along")).toBeInTheDocument();
-    expect(screen.getByText("Rhino 15 stays: another device, SP050970, tracked it")).toBeInTheDocument();
-    expect(screen.getByText("SP050971: skipped, already in this project")).toBeInTheDocument();
+    expect(
+      screen.getByText("Rhino 15 stays: another device, SP050970, tracked it"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("SP050971: skipped, already in this project"),
+    ).toBeInTheDocument();
   });
 });

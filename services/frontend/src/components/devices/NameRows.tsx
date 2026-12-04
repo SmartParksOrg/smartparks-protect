@@ -32,7 +32,9 @@ export function NameRows({
                   className="h-8"
                   value={names[row.id] ?? row.name}
                   onChange={(e) => onChange(row.id, e.target.value)}
-                  aria-label={t("Entity name for {{device}}", { device: row.name })}
+                  aria-label={t("Entity name for {{device}}", {
+                    device: row.name,
+                  })}
                 />
               </td>
             </tr>

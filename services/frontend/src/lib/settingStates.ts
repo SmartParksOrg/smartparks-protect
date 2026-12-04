@@ -23,17 +23,18 @@ export function splitDuration(seconds: number): {
   return { amount: seconds, unit: 1 };
 }
 
-const UNIT_WORDS: Record<number, string> = {
-  1: t("seconds"),
-  60: t("minutes"),
-  3600: t("hours"),
+const UNIT_WORDS: Record<number, [string, string]> = {
+  1: [t("second"), t("seconds")],
+  60: [t("minute"), t("minutes")],
+  3600: [t("hour"), t("hours")],
 };
 
-/** A duration as an amount and the key of its unit's word: 172800 is 48 and "hours". */
+/** A duration as an amount and the key of its unit's word: 172800 is 48 and "hours", 3600
+ * is 1 and "hour". */
 export function durationWords(seconds: number): {
   amount: number;
   unit: string;
 } {
   const { amount, unit } = splitDuration(seconds);
-  return { amount, unit: UNIT_WORDS[unit] };
+  return { amount, unit: UNIT_WORDS[unit][amount === 1 ? 0 : 1] };
 }

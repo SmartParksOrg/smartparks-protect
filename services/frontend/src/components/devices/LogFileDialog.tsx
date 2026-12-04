@@ -20,7 +20,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { formatAgo, formatTime } from "@/lib/format";
-import { folderOf, kindLabel, kindOf, percentDone, sizeLabel } from "@/lib/logFiles";
+import {
+  folderOf,
+  kindLabel,
+  kindOf,
+  percentDone,
+  sizeLabel,
+} from "@/lib/logFiles";
 
 /** What a station's file adds to the counts: frames a station saved again, frames of trackers
  * nobody named yet, frames of a tracker without keys, frames of a contradicting identity
@@ -32,15 +38,23 @@ function stationRows(f: DeviceLogFile, t: TFunction) {
     errors?: Record<string, number>;
   };
   const rows: [string, string][] = [];
-  if (a.frames_repeated) rows.push([t("Repeated by the station"), String(a.frames_repeated)]);
-  if (a.frames_retained) rows.push([t("Of trackers not known yet"), String(a.frames_retained)]);
+  if (a.frames_repeated)
+    rows.push([t("Repeated by the station"), String(a.frames_repeated)]);
+  if (a.frames_retained)
+    rows.push([t("Of trackers not known yet"), String(a.frames_retained)]);
   const errors = a.errors ?? {};
   if (errors.CREDENTIALS_MISSING)
-    rows.push([t("Of a tracker without keys"), String(errors.CREDENTIALS_MISSING)]);
+    rows.push([
+      t("Of a tracker without keys"),
+      String(errors.CREDENTIALS_MISSING),
+    ]);
   if (errors.PAYLOAD_DECODE_FAILED)
     rows.push([t("Did not verify"), String(errors.PAYLOAD_DECODE_FAILED)]);
   if (errors.DEVICE_IDENTITY_AMBIGUOUS)
-    rows.push([t("Station names another tracker"), String(errors.DEVICE_IDENTITY_AMBIGUOUS)]);
+    rows.push([
+      t("Station names another tracker"),
+      String(errors.DEVICE_IDENTITY_AMBIGUOUS),
+    ]);
   return rows;
 }
 
@@ -48,17 +62,26 @@ function stationRows(f: DeviceLogFile, t: TFunction) {
  * only project membership, and only entity, now start at its first record. */
 function extendedRows(f: DeviceLogFile, t: TFunction): [string, string][] {
   const a = f.attributes as {
-    attribution_extended?: { device_id: string; kind: string; to: string; from: string }[];
+    attribution_extended?: {
+      device_id: string;
+      kind: string;
+      to: string;
+      from: string;
+    }[];
     trackers?: Record<string, { device_id?: string | null }>;
   };
   const moved = a.attribution_extended ?? [];
   if (moved.length === 0) return [];
   const addressOf = (deviceId: string) =>
-    Object.entries(a.trackers ?? {}).find(([, v]) => v.device_id === deviceId)?.[0];
+    Object.entries(a.trackers ?? {}).find(
+      ([, v]) => v.device_id === deviceId,
+    )?.[0];
   return moved.map((m) => {
     const who = addressOf(m.device_id);
     const label =
-      m.kind === "project" ? t("In the project since") : t("On its entity since");
+      m.kind === "project"
+        ? t("In the project since")
+        : t("On its entity since");
     return [who ? `${label} (${who})` : label, formatTime(m.to)];
   });
 }
@@ -110,7 +133,9 @@ export function LogFileDialog({
             <div className="space-y-3 text-sm">
               <div className="flex flex-wrap items-center gap-2">
                 <StatusBadge value={f.status} />
-                <Badge variant="outline">{kindLabel(kindOf(f.acquisition_channel), t)}</Badge>
+                <Badge variant="outline">
+                  {kindLabel(kindOf(f.acquisition_channel), t)}
+                </Badge>
                 {f.firmware_version && (
                   <Badge variant="outline">
                     {t("firmware {{version}}", { version: f.firmware_version })}
@@ -122,17 +147,22 @@ export function LogFileDialog({
                   <div className="text-muted-foreground">
                     {percent === null
                       ? t("reading the file")
-                      : t("{{done}} of {{total}} frames decoded, {{percent}}%", {
-                          done: f.frames_done,
-                          total: f.frames_total,
-                          percent,
-                        })}
+                      : t(
+                          "{{done}} of {{total}} frames decoded, {{percent}}%",
+                          {
+                            done: f.frames_done,
+                            total: f.frames_total,
+                            percent,
+                          },
+                        )}
                   </div>
                   {percent !== null && <ProgressBar percent={percent} />}
                 </div>
               )}
               {f.status === "queued" && (
-                <div className="text-muted-foreground">{t("waiting for the decoder")}</div>
+                <div className="text-muted-foreground">
+                  {t("waiting for the decoder")}
+                </div>
               )}
               <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
                 <dt className="text-muted-foreground">{t("Frames")}</dt>
@@ -156,7 +186,8 @@ export function LogFileDialog({
                   <>
                     <dt className="text-muted-foreground">{t("Period")}</dt>
                     <dd>
-                      {formatTime(f.period_start)} {t("to")} {formatTime(f.period_end)}
+                      {formatTime(f.period_start)} {t("to")}{" "}
+                      {formatTime(f.period_end)}
                     </dd>
                   </>
                 )}
@@ -187,7 +218,12 @@ export function LogFileDialog({
             <DialogFooter className="gap-2 sm:justify-between">
               <div className="flex flex-wrap gap-2">
                 {f.trace_id && (
-                  <Button type="button" variant="outline" size="sm" onClick={() => onTrace(f.trace_id!)}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => onTrace(f.trace_id!)}
+                  >
                     {t("Trace")}
                   </Button>
                 )}
@@ -196,9 +232,10 @@ export function LogFileDialog({
                   variant="outline"
                   size="sm"
                   onClick={() =>
-                    downloadFile(`/api/v1/log-files/${f.id}/download`, f.original_filename).catch(
-                      (e: Error) => toast.error(e.message),
-                    )
+                    downloadFile(
+                      `/api/v1/log-files/${f.id}/download`,
+                      f.original_filename,
+                    ).catch((e: Error) => toast.error(e.message))
                   }
                 >
                   <Download className="size-4" /> {t("Download the original")}

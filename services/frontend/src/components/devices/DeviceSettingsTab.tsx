@@ -15,6 +15,7 @@ import type {
   SettingBatch,
 } from "@/api/types";
 import { Callout } from "@/components/common/Callout";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import {
   DownlinkPreview,
   ProfileText,
@@ -46,6 +47,7 @@ import { useMutationToast } from "@/hooks/useMutationToast";
 import { useWebBle } from "@/hooks/useWebBle";
 import { formatAgo } from "@/lib/format";
 import { t } from "@/lib/i18nMark";
+import { engine, panels } from "@/vendor/ble-settings-app";
 import {
   buildPanels,
   displayName,
@@ -55,9 +57,9 @@ import {
   settingsOfFirmware,
 } from "@/lib/settingsPanels";
 import { ITEM_STATES } from "@/lib/settingStates";
-import { useSettingDraftStore } from "@/stores/settingDraft";
+import { type DraftValue, useSettingDraftStore } from "@/stores/settingDraft";
 
-const NO_DRAFT: Record<string, boolean | number> = {};
+const NO_DRAFT: Record<string, DraftValue> = {};
 
 /** The names an action offers for its `setting` parameter on this device (decision D455). */
 function namesOf(action: ActionAvailability | undefined): Set<string> {
@@ -175,11 +177,14 @@ export function DeviceSettingsTab({
   const removeDraft = useSettingDraftStore((d) => d.remove);
   const clearDraft = useSettingDraftStore((d) => d.clear);
   const [reviewing, setReviewing] = useState(false);
+  // asking for much at once costs the device airtime and power: a person says yes first
+  const [confirmAll, setConfirmAll] = useState(false);
+  const [confirmAsk, setConfirmAsk] = useState<string[] | null>(null);
   // the topics as the device has them, and as they would be with the draft: a row that
   // depends on a drafted one follows it
   const [plain, topics] = useMemo(() => {
     if (!s || !named) return [[], []];
-    const build = (over: Record<string, boolean | number>) =>
+    const build = (over: Record<string, DraftValue>) =>
       buildPanels({
         settings: settingsOfFirmware(s.items, s.device_firmware ?? null).map(
           (item) =>
@@ -188,6 +193,12 @@ export function DeviceSettingsTab({
         families: s.families ?? false,
         ports: s.ports ?? {},
         firmware: s.device_firmware ?? null,
+        // what a main switch that is turned on again goes back to
+        remembered: Object.fromEntries(
+          s.items
+            .filter((item) => item.value !== null && item.value !== undefined)
+            .map((item) => [item.key, item.value]),
+        ),
       });
     const base = build({});
     return [base, Object.keys(draft).length > 0 ? build(draft) : base];
@@ -259,7 +270,6 @@ export function DeviceSettingsTab({
           fact: (key) => {
             const item = byKey.get(key);
             return {
-              value: item?.value ?? null,
               min: typeof item?.min === "number" ? item.min : null,
               max: typeof item?.max === "number" ? item.max : null,
             };
@@ -268,24 +278,71 @@ export function DeviceSettingsTab({
             under.has(key) ? t(ITEM_STATES[under.get(key) ?? ""] ?? "") : null,
           canAsk: (key) => mayAsk && askable.has(key),
           canChange: (key) => maySend && writable.has(key),
-          onDraft: (key, value) =>
-            value === undefined
-              ? removeDraft(deviceId, key)
-              : setDraft(deviceId, key, value),
-          onAsk: (keys) => askFor.mutate(keys),
+          onDraft: (writes) => {
+            for (const write of writes) {
+              const has = byKey.get(write.key)?.value;
+              // back to what the device has is no change
+              if (
+                has !== null &&
+                has !== undefined &&
+                String(has).toLowerCase() === String(write.value).toLowerCase()
+              )
+                removeDraft(deviceId, write.key);
+              else setDraft(deviceId, write.key, write.value);
+            }
+          },
+          onUndo: (keys) => keys.forEach((key) => removeDraft(deviceId, key)),
+          // one setting is one short message; a topic's worth is asked about first
+          onAsk: (keys) =>
+            keys.length > 1 ? setConfirmAsk(keys) : askFor.mutate(keys),
           asking: askFor.isPending,
         }
       : null;
-  const changes: ReviewChange[] = fieldRows(topics)
-    .filter((row) => row.edit && row.edit.key in draft)
-    .map((row) => ({
-      key: row.edit!.key,
-      label: row.label,
-      before: before.get(row.id) ?? null,
-      after: row.value,
-      value: draft[row.edit!.key],
-      warnings: row.warnings,
-    }));
+  // one line per changed setting, in the order the device should get them (the app's own
+  // rule: a switch that enables comes after what it enables, one that disables before)
+  const drafted = fieldRows(topics);
+  const changes: ReviewChange[] = engine
+    .planWriteOrder(
+      Object.entries(draft).map(([key, value]) => ({ key, value })),
+      panels,
+    )
+    .map(({ key, value }) => {
+      const item = byKey.get(key);
+      // a row that is this setting alone, and the only row of it, says it in its own words;
+      // a setting several rows share (a switch and its interval, the bytes of one value)
+      // is said by its own name and value
+      const rowsOf = drafted.filter((r) => r.keys.includes(key));
+      const single = rowsOf.filter((r) => r.keys.length === 1);
+      const row = single.length === 1 ? single[0] : null;
+      const own = row !== null;
+      const words = (v: unknown) =>
+        item ? showValue(item, v) : String(v ?? "");
+      const secret = rowsOf.some((r) => r.edit?.secret);
+      return {
+        key,
+        label: row && own ? row.label : named ? displayName(key) : key,
+        before: secret
+          ? null
+          : row && own
+            ? (before.get(row.id) ?? null)
+            : item?.value === null || item?.value === undefined
+              ? null
+              : words(item.value),
+        after: secret
+          ? t("a new value")
+          : row && own
+            ? row.value
+            : words(value),
+        value,
+        warnings: [
+          ...new Set(
+            drafted
+              .filter((r) => r.keys.includes(key))
+              .flatMap((r) => r.warnings),
+          ),
+        ],
+      };
+    });
   const rows = (s?.items ?? []).filter(
     (row) =>
       (unknownToo || row.value !== null) &&
@@ -335,7 +392,7 @@ export function DeviceSettingsTab({
               title={t(
                 "Over LoRaWAN or satellite a full report costs the device power and only the first part arrives; connect it over Bluetooth on the Data tab to read everything, or ask for one setting at a time with the pencil.",
               )}
-              onClick={() => request.mutate()}
+              onClick={() => setConfirmAll(true)}
             >
               <RefreshCw className="size-4" /> {t("Request all settings")}
             </Button>
@@ -395,6 +452,41 @@ export function DeviceSettingsTab({
           </span>
         </div>
       )}
+      <ConfirmDialog
+        open={confirmAll}
+        onOpenChange={setConfirmAll}
+        title={t("Ask the device for all its settings?")}
+        description={t(
+          "Over LoRaWAN or satellite this is heavy for the device: it answers with several long messages, which costs airtime and battery, and over a satellite also credits. Often only the first part arrives. Asking for one setting or one topic is much lighter, and over Bluetooth (Data tab) the whole table comes at no cost.",
+        )}
+        confirmLabel={t("Ask for all settings anyway")}
+        pending={request.isPending}
+        onConfirm={() => {
+          request.mutate();
+          setConfirmAll(false);
+        }}
+      />
+      <ConfirmDialog
+        open={confirmAsk !== null}
+        onOpenChange={(open) => !open && setConfirmAsk(null)}
+        title={t("Ask the device for {{count}} settings?", {
+          count: confirmAsk?.length ?? 0,
+        })}
+        description={t(
+          "Each setting is one short message to the device and one answer back: {{count}} messages each way, spread over about {{windows}} of the device's own messages. That costs airtime and battery, and over a satellite also credits.",
+          {
+            count: confirmAsk?.length ?? 0,
+            windows: Math.ceil((confirmAsk?.length ?? 0) / 3),
+          },
+        )}
+        confirmLabel={t("Ask for them")}
+        destructive={false}
+        pending={askFor.isPending}
+        onConfirm={() => {
+          if (confirmAsk) askFor.mutate(confirmAsk);
+          setConfirmAsk(null);
+        }}
+      />
       <SettingsReviewDialog
         deviceId={deviceId}
         changes={changes}

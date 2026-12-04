@@ -130,6 +130,13 @@ async def test_a_marked_device_is_written_and_asked_back(client, db, monkeypatch
         typed_name=device["name"],
     )
     assert cut.json()["status"] == "failed" and "test phase" in cut.json()["error_message"]
+    # the whole table is not asked for without a yes
+    unconfirmed = await client.post(
+        f"/api/v1/devices/{device['id']}/commands",
+        json={"action_key": "REQUEST_SETTINGS", "parameters": {}},
+        headers=admin.headers,
+    )
+    assert unconfirmed.status_code == 409 and "confirmation" in unconfirmed.text
     # the firmware handles three at a time: the write, its read-back and one more
     third = await _send(client, device, admin.headers, action="REQUEST_VALUES")
     assert third.json()["status"] == "queued"

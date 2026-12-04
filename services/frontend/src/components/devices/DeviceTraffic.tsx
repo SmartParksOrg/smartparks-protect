@@ -91,9 +91,12 @@ export function DeviceTraffic({
   const count = useQuery({
     queryKey: [...queryKeys.traffic(projectId, keyParams), "count"],
     queryFn: () =>
-      api.get<{ count: number }>(`/api/v1/projects/${projectId}/traffic/count`, {
-        query: filters,
-      }),
+      api.get<{ count: number }>(
+        `/api/v1/projects/${projectId}/traffic/count`,
+        {
+          query: filters,
+        },
+      ),
     refetchInterval: 15_000,
   });
   const rows = pages.data?.pages.flat();

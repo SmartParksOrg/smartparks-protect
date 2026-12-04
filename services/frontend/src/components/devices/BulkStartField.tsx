@@ -40,13 +40,19 @@ export function BulkStartField({
       />
       <span>
         {label}
-        {detail ? <span className="block text-xs text-muted-foreground">{detail}</span> : null}
+        {detail ? (
+          <span className="block text-xs text-muted-foreground">{detail}</span>
+        ) : null}
       </span>
     </label>
   );
   return (
     <div className="space-y-2">
-      {option("first_data", t("Since each device's first data"), t("its earliest record, sighting or log file"))}
+      {option(
+        "first_data",
+        t("Since each device's first data"),
+        t("its earliest record, sighting or log file"),
+      )}
       {joined && option("joined", t("Since it joined its current project"))}
       {option("now", t("From now"))}
       <div className="flex items-start gap-2 text-sm">
@@ -66,11 +72,14 @@ export function BulkStartField({
             value={date}
             onChange={(e) => {
               setDate(e.target.value);
-              if (e.target.value) onChange(startOfDayIso(e.target.value, timeZone));
+              if (e.target.value)
+                onChange(startOfDayIso(e.target.value, timeZone));
             }}
             aria-label={t("Start date")}
           />
-          <span className="text-xs text-muted-foreground">{t("start of the day, {{zone}}", { zone: timeZone })}</span>
+          <span className="text-xs text-muted-foreground">
+            {t("start of the day, {{zone}}", { zone: timeZone })}
+          </span>
         </span>
       </div>
     </div>

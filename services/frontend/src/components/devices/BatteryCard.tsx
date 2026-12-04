@@ -34,7 +34,8 @@ export function BatteryCard({
   const { t } = useTranslation();
   const battery = useQuery({
     queryKey: queryKeys.deviceBattery(deviceId),
-    queryFn: () => api.get<DeviceBattery>(`/api/v1/devices/${deviceId}/battery`),
+    queryFn: () =>
+      api.get<DeviceBattery>(`/api/v1/devices/${deviceId}/battery`),
   });
   const save = useMutationToast({
     mutationFn: (key: string | null) =>

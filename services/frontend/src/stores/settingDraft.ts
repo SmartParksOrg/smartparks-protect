@@ -5,7 +5,7 @@
  */
 import { create } from "zustand";
 
-export type DraftValue = boolean | number;
+export type DraftValue = boolean | number | string;
 
 interface SettingDraftState {
   drafts: Record<string, Record<string, DraftValue>>;

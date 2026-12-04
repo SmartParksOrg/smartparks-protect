@@ -44,7 +44,9 @@ export function BleAddress({
   if (!editing)
     return (
       <span className="flex flex-wrap items-center gap-2">
-        <span className={address ? "font-mono text-xs" : "text-muted-foreground"}>
+        <span
+          className={address ? "font-mono text-xs" : "text-muted-foreground"}
+        >
           {address ?? t("not known")}
         </span>
         {canEdit && (

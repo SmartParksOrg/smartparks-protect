@@ -74,6 +74,11 @@ function context(
       key: s.name,
       type: s.type,
       value: s.name in values ? values[s.name] : s.default,
+      // the fixture keeps no lengths; a byte array's default has the setting's
+      length:
+        s.type === "byte_array" && typeof s.default === "string"
+          ? s.default.length / 2
+          : undefined,
     })),
     families: Boolean(document.families),
     ports: document.ports,
@@ -271,27 +276,88 @@ describe("a device's settings by topic", () => {
     expect(keys("8.0")).toEqual(["lr_region", "lr_enabled"]);
   });
 
-  it("says how a row with one setting is changed in place", () => {
-    const rows = buildPanels(context("catalog-v8.json", "8.2")).flatMap((v) =>
-      fields(v.rows),
-    );
-    const edits = Object.fromEntries(
-      rows.filter((r) => r.edit).map((r) => [r.edit!.key, r.edit!]),
-    );
-    expect(edits.ublox_send_interval).toMatchObject({
-      control: "duration",
-      unit: "s",
+  it("gives every row an input and the settings it changes", () => {
+    const rows = buildPanels(
+      context("catalog-v8.json", "8.2", { ublox_send_interval: 3600 }),
+    ).flatMap((v) => fields(v.rows));
+    const byLabel = (label: string) => rows.find((r) => r.label === label)!;
+    // no row is left to "All settings"
+    expect(rows.filter((r) => !r.edit).map((r) => r.label)).toEqual([]);
+
+    const interval = byLabel("Fix interval").edit!;
+    expect(interval).toMatchObject({ input: "duration", current: 3600 });
+    expect(interval.writes(900)).toEqual([
+      { key: "ublox_send_interval", value: 900 },
+    ]);
+
+    // a main switch writes the settings behind it, as the app's rules say
+    const scheduled = byLabel("Scheduled fixes").edit!;
+    expect(scheduled).toMatchObject({ input: "toggle", current: true });
+    expect(scheduled.writes(false)).toEqual([
+      { key: "ublox_send_interval", value: 0 },
+      { key: "ublox_multiple_intervals", value: false },
+    ]);
+
+    // a choice between modes offers the app's options and sets what the chosen one needs
+    const schedule = byLabel("Schedule type").edit!;
+    expect(schedule.input).toBe("choice");
+    expect(schedule.options.map((o) => o.value)).toEqual([
+      "fixed",
+      "day-night",
+    ]);
+    expect(schedule.current).toBe("fixed");
+    expect(schedule.writes("day-night")).toContainEqual({
+      key: "ublox_multiple_intervals",
+      value: true,
     });
-    expect(edits.status_send_interval.control).toBe("duration");
-    expect(Object.values(edits).some((e) => e.control === "toggle")).toBe(true);
-    for (const edit of Object.values(edits))
-      if (edit.control === "select")
-        expect(edit.options.length).toBeGreaterThan(0);
-    // a row that reads several settings, a key or a PIN has no input of its own here
-    for (const row of rows)
-      if (row.edit) expect(row.keys).toEqual([row.edit.key]);
-    expect(edits.app_key).toBeUndefined();
-    expect(edits.device_pin).toBeUndefined();
+
+    // a key is never shown and takes a hex value of its length
+    const key = rows.find((r) => r.keys[0] === "app_key")!.edit!;
+    expect(key).toMatchObject({
+      input: "hex",
+      secret: true,
+      bytes: 16,
+      current: null,
+    });
+    // a PIN is four digits, kept as a byte per digit
+    const pin = rows.find((r) => r.keys[0] === "device_pin")!.edit!;
+    expect(pin.writes("1234")).toEqual([
+      { key: "device_pin", value: "01020304" },
+    ]);
+  });
+
+  it("turns a main switch on again with what the device had", () => {
+    const base = context("catalog-v8.json", "8.2", {
+      ublox_send_interval: 0,
+      ublox_multiple_intervals: false,
+    });
+    const rows = buildPanels({
+      ...base,
+      remembered: {
+        ublox_send_interval: 1800,
+        ublox_multiple_intervals: false,
+      },
+    }).flatMap((v) => fields(v.rows));
+    const scheduled = rows.find((r) => r.label === "Scheduled fixes")!.edit!;
+    expect(scheduled.current).toBe(false);
+    expect(scheduled.writes(true)).toContainEqual({
+      key: "ublox_send_interval",
+      value: 1800,
+    });
+  });
+
+  it("ticks a cell of the message types as the column's mask with that bit", () => {
+    const views = buildPanels(context("catalog-v8.json", "8.2"));
+    const matrix = views
+      .flatMap((v) => v.rows)
+      .find((r): r is MatrixRow => r.kind === "matrix")!;
+    const column = matrix.columns[0];
+    const port = matrix.ports[0];
+    const [on] = matrix.toggle(column.key, port.number, true);
+    const [off] = matrix.toggle(column.key, port.number, false);
+    expect(on.key).toBe(column.key);
+    expect((Number(on.value) >>> 0) & (1 << (port.number - 1))).not.toBe(0);
+    expect((Number(off.value) >>> 0) & (1 << (port.number - 1))).toBe(0);
   });
 
   it("reads the topics with a draft laid over the device's values", () => {
@@ -307,7 +373,7 @@ describe("a device's settings by topic", () => {
     const word = (views: ReturnType<typeof buildPanels>) =>
       views
         .flatMap((v) => fields(v.rows))
-        .find((r) => r.edit?.key === "ublox_send_interval")?.value;
+        .find((r) => r.label === "Fix interval")?.value;
     expect(word(buildPanels(base))).toBe("1 hour");
     expect(word(buildPanels(drafted))).toBe("15 minutes");
   });

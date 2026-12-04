@@ -574,7 +574,9 @@ CONTROL_ACTIONS: dict[str, ControlAction] = {
         parameters=NoParameters,
         encode=_encode_request_settings,
         permission=Permission.DEVICES_CONTROL,
-        confirmation=ConfirmationPolicy.NONE,
+        # the whole table costs the device airtime and power, and credits over a satellite:
+        # a person says yes first (Tim, 2026-12-04)
+        confirmation=ConfirmationPolicy.CONFIRM,
     ),
     "SET_SETTING": ControlAction(
         key="SET_SETTING",
@@ -666,7 +668,9 @@ CONTROL_ACTIONS: dict[str, ControlAction] = {
         parameters=NoParameters,
         encode=_named("cmd_send_all_val"),
         permission=Permission.DEVICES_CONTROL,
-        confirmation=ConfirmationPolicy.NONE,
+        # the whole table costs the device airtime and power, and credits over a satellite:
+        # a person says yes first (Tim, 2026-12-04)
+        confirmation=ConfirmationPolicy.CONFIRM,
         interpret=_interpret_values,
         gated=True,
         risk=command_risk("cmd_send_all_val"),

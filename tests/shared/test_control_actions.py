@@ -71,6 +71,12 @@ def test_policies_and_schema():
     assert CONTROL_ACTIONS["RESET"].permission == Permission.DEVICES_CONTROL_HIGH_IMPACT
     assert CONTROL_ACTIONS["RESET"].confirmation == ConfirmationPolicy.PRIVILEGED
     assert CONTROL_ACTIONS["REQUEST_STATUS"].confirmation == ConfirmationPolicy.NONE
+    # the whole table of settings or values is heavy over the air: a person says yes first,
+    # while one setting or one value goes at once (Tim, 2026-12-04)
+    for key in ("REQUEST_SETTINGS", "REQUEST_VALUES"):
+        assert CONTROL_ACTIONS[key].confirmation == ConfirmationPolicy.CONFIRM
+    for key in ("REQUEST_SETTING", "REQUEST_VALUE"):
+        assert CONTROL_ACTIONS[key].confirmation == ConfirmationPolicy.NONE
     described = CONTROL_ACTIONS["SET_GNSS_INTERVAL"].describe()
     assert described["parameters_schema"]["properties"]["interval_seconds"]["maximum"] == 172_800
     assert described["confirms"] is False and described["schema_version"] == 1
