@@ -158,6 +158,28 @@ async def test_connect_applications_needs_the_token_copy_and_reports_per_applica
     row = await db.get(DataSource, uuid.UUID(source["id"]))
     await db.refresh(row)
     assert decrypt_json(row.credentials_encrypted)["webhook_token"] == rotated["webhook_token"]
+    # saving new credentials tests the API again, so the Status view does not keep the
+    # verdict on the old key
+    from shared.trace import ApplicationError
+
+    async def refused(self):
+        raise ApplicationError(code="CONNECTIVITY_AUTH_FAILED", message="refused", component="x")
+
+    def api_line(body):
+        return next(c for c in body["channels"] if c["key"] == "api")
+
+    monkeypatch.setattr(chirpstack.ChirpStackManagement, "test_connection", refused)
+    assert (await client.post(f"{base}/test", headers=admin.headers)).json()["ok"] is False
+    before = (await client.get(f"{base}/status", headers=admin.headers)).json()
+    assert api_line(before)["state"] == "error" and "refused" in api_line(before)["detail"]
+    monkeypatch.setattr(chirpstack.ChirpStackManagement, "test_connection", ok)
+    saved = await client.patch(
+        base, json={"credentials": {"api_token": "a-new-key"}}, headers=admin.headers
+    )
+    assert saved.status_code == 200, saved.text
+    after = (await client.get(f"{base}/status", headers=admin.headers)).json()
+    assert api_line(after)["state"] == "ok"
+
     # nothing on the platform posted with the old token: nothing is written
     assert (rotated["applications_updated"], rotated["applications_error"]) == (0, None)
 

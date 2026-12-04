@@ -521,6 +521,28 @@ async def data_source_status(
     )
 
 
+async def _test_api(source: DataSource) -> ConnectionTestResult | None:
+    """Call the platform's API with the stored credentials and keep the outcome for the
+    Status view. None when the adapter has no test call or its API channel is off."""
+    if not channel_enabled(source.channels, api_channel_key(source.adapter_key)):
+        return None
+    tester = getattr(_management(source), "test_connection", None)
+    if tester is None:
+        return None
+    try:
+        result = await tester()
+    except ApplicationError as error:
+        await report_api_test(source.id, False, str(error))
+        return ConnectionTestResult(ok=False, detail=str(error), result={"code": error.code})
+    except httpx.HTTPError as error:
+        await report_api_test(source.id, False, f"platform unreachable: {error}")
+        return ConnectionTestResult(ok=False, detail=f"platform unreachable: {error}")
+    await report_api_test(source.id, True, "The platform answered.")
+    return ConnectionTestResult(
+        ok=True, detail="The platform answered.", result=dict(result) if result else {}
+    )
+
+
 @router.post("/{data_source_id}/test", response_model=ConnectionTestResult)
 async def test_connection(
     data_source_id: uuid.UUID,
@@ -532,21 +554,15 @@ async def test_connection(
     if not channel_enabled(source.channels, api_channel_key(source.adapter_key)):
         return ConnectionTestResult(ok=False, detail="The API channel of this source is off.")
     connector = _management(source)
-    tester = getattr(connector, "test_connection", None)
-    if tester is None:
+    if getattr(connector, "test_connection", None) is None:
         return ConnectionTestResult(
             ok=True, detail="This source receives on its webhook; there is no API to call."
         )
-    try:
-        result = await tester()
-    except ApplicationError as error:
-        await report_api_test(source.id, False, str(error))
-        return ConnectionTestResult(ok=False, detail=str(error), result={"code": error.code})
-    except httpx.HTTPError as error:
-        await report_api_test(source.id, False, f"platform unreachable: {error}")
-        return ConnectionTestResult(ok=False, detail=f"platform unreachable: {error}")
-    await report_api_test(source.id, True, "The platform answered.")
-    payload = dict(result) if result else {}
+    tested = await _test_api(source)
+    assert tested is not None
+    if not tested.ok:
+        return tested
+    payload = dict(tested.result or {})
     status_of = getattr(connector, "integration_status", None)
     if status_of is not None and source.webhook_token_hash is not None:
         # which applications post to this webhook (decision D126)
@@ -847,6 +863,11 @@ async def update_data_source(
         details=changed,
     )
     await session.commit()
+    if body.config is not None or body.credentials is not None or body.channels is not None:
+        # the Status view shows the last test of the API: a test made with the key or the
+        # address of before says nothing about the ones just saved (Tim, 2026-12-04: a new
+        # key was stored and the view kept the refusal of the old one), so it is made again
+        await _test_api(source)
     return await _read(session, source)
 
 
