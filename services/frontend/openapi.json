@@ -32597,6 +32597,30 @@
       "type": "array",
       "title": "Project Ids"
      },
+     "applications_updated": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Applications Updated",
+      "description": "Only in the answer to a new webhook token: the platform's applications that posted with the old token and got the new one written"
+     },
+     "applications_error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Applications Error",
+      "description": "Only in the answer to a new webhook token: why the new token could not be written to the platform, which then still posts with the old one"
+     },
      "created_at": {
       "type": "string",
       "format": "date-time",

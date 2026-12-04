@@ -420,12 +420,18 @@ def merge_endpoints(existing: str | None, url: str) -> tuple[str, str]:
     return ",".join([*merged, url]), "connected"
 
 
-def endpoint_state(existing: str | None, base: str) -> str:
-    """`connected` when the list holds this webhook, `other` when it holds only other URLs,
-    `none` when there is no integration or no URL."""
+def endpoint_state(existing: str | None, base: str, url: str | None = None) -> str:
+    """`connected` when the list holds this webhook, `stale` when it holds this webhook with
+    another token than `url` carries (the platform posts and Protect refuses every message:
+    a token issued anew and never written to the platform), `other` when it holds only other
+    URLs, `none` when there is no integration or no URL. An entry of ours without a token in
+    it is a hand-made one that sends the token in a header, which cannot be read back."""
     entries = [e.strip() for e in (existing or "").split(",") if e.strip()]
-    if any(e.split("?", 1)[0] == base for e in entries):
-        return "connected"
+    ours = [e for e in entries if e.split("?", 1)[0] == base]
+    if ours:
+        if url is None or any(e == url or "token=" not in e for e in ours):
+            return "connected"
+        return "stale"
     return "other" if entries else "none"
 
 
@@ -573,10 +579,13 @@ class ChirpStackManagement:
             results.append(entry)
         return results
 
-    async def integration_status(self, base_url: str) -> list[dict[str, Any]]:
+    async def integration_status(
+        self, base_url: str, url: str | None = None
+    ) -> list[dict[str, Any]]:
         """Per application: whether its HTTP integration posts to this webhook (`connected`),
-        to other URLs only (`other`), or nowhere (`none`), with the other URLs and the header
-        names, for Test connection and the Applications dialog (D126, D132)."""
+        to it with an old token (`stale`, when `url` gives the one that counts), to other
+        URLs only (`other`), or nowhere (`none`), with the other URLs and the header names,
+        for Test connection and the Applications dialog (D126, D132)."""
         results: list[dict[str, Any]] = []
         for application in await self.list_applications():
             application_id = str(application["id"])
@@ -590,7 +599,7 @@ class ChirpStackManagement:
                 {
                     "application_id": application_id,
                     "name": application.get("name") or application_id,
-                    "state": endpoint_state((current or {}).get("eventEndpointUrl"), base_url),
+                    "state": endpoint_state((current or {}).get("eventEndpointUrl"), base_url, url),
                     "urls": [u.split("?", 1)[0] for u in urls],
                     "headers": sorted(((current or {}).get("headers") or {}).keys()),
                 }

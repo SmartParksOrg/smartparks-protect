@@ -187,10 +187,23 @@ async def rotate_webhook_token(
         object_id=str(source.id),
     )
     await session.commit()
+    # the old token stopped working with the commit: the platform gets the new one at once
+    updated, error = await _write_new_token(source)
+    if updated or error:
+        await record_audit(
+            session,
+            user=user,
+            action="data_source.applications_connected",
+            object_type="data_source",
+            object_id=str(source.id),
+            details={"after": "webhook_token_rotated", "updated": updated, "error": error},
+        )
+        await session.commit()
     data = await _read(session, source)
     data.webhook_token = token
     if data.webhook_token_in_query and data.webhook_url:
         data.webhook_url = f"{data.webhook_url}?token={token}"
+    data.applications_updated, data.applications_error = updated, error
     return data
 
 
@@ -299,6 +312,44 @@ class ConnectApplicationsResult(BaseModel):
 
 def _webhook_base(source: DataSource) -> str:
     return f"{get_settings().public_url}/api/v1/ingest/http/{source.id}"
+
+
+def _webhook_url(source: DataSource) -> str | None:
+    """The webhook with its token, as a platform must post to it; none for a source that
+    keeps no copy of its token."""
+    credentials = decrypt_json(source.credentials_encrypted) if source.credentials_encrypted else {}
+    token = credentials.get("webhook_token")
+    if not token or source.webhook_token_hash is None:
+        return None
+    return f"{_webhook_base(source)}?token={token}"
+
+
+async def _write_new_token(source: DataSource) -> tuple[int | None, str | None]:
+    """After a new webhook token: write it to the applications of the platform that posted
+    with the old one, and to no others. Returns how many were updated and, when some could
+    not be, why (Tim, 2026-12-04: a token issued anew on a ChirpStack source left six
+    applications posting with the old one, every uplink refused, and the page said
+    connected). None and None for a source whose adapter does not manage integrations or
+    whose API channel is off: there the person carries the token over by hand, as before."""
+    if not channel_enabled(source.channels, api_channel_key(source.adapter_key)):
+        return None, None
+    url = _webhook_url(source)
+    connector = _management(source)
+    status_of = getattr(connector, "integration_status", None)
+    connect = getattr(connector, "connect_applications", None)
+    if url is None or status_of is None or connect is None:
+        return None, None
+    try:
+        rows = await status_of(_webhook_base(source), url)
+        stale = {str(r["application_id"]) for r in rows if r.get("state") == "stale"}
+        if not stale:
+            return 0, None
+        results = await connect(url, only=stale)
+    except (ApplicationError, httpx.HTTPError) as error:
+        return 0, str(error)
+    failed = [r for r in results if r.get("outcome") == "failed"]
+    reason = "; ".join(f"{r.get('name')}: {r.get('error')}" for r in failed) if failed else None
+    return len(results) - len(failed), reason
 
 
 async def _complete_config(
@@ -500,7 +551,7 @@ async def test_connection(
     if status_of is not None and source.webhook_token_hash is not None:
         # which applications post to this webhook (decision D126)
         try:
-            applications = await status_of(_webhook_base(source))
+            applications = await status_of(_webhook_base(source), _webhook_url(source))
         except ApplicationError as error:
             payload["applications_error"] = str(error)
         else:
@@ -526,7 +577,7 @@ async def list_applications(
             "this data source's adapter does not manage its platform's integrations",
         )
     try:
-        rows = await status_of(_webhook_base(source))
+        rows = await status_of(_webhook_base(source), _webhook_url(source))
     except ApplicationError as error:
         raise HTTPException(UPSTREAM_FAILED, str(error)) from error
     except httpx.HTTPError as error:

@@ -8924,6 +8924,16 @@ export interface components {
             /** Project Ids */
             project_ids?: string[];
             /**
+             * Applications Updated
+             * @description Only in the answer to a new webhook token: the platform's applications that posted with the old token and got the new one written
+             */
+            applications_updated?: number | null;
+            /**
+             * Applications Error
+             * @description Only in the answer to a new webhook token: why the new token could not be written to the platform, which then still posts with the old one
+             */
+            applications_error?: string | null;
+            /**
              * Created At
              * Format: date-time
              */

@@ -127,7 +127,7 @@ async def test_connect_applications_needs_the_token_copy_and_reports_per_applica
             {"application_id": "a2", "name": "other", "outcome": "failed", "error": "refused"},
         ]
 
-    async def status(self, base_url):
+    async def status(self, base_url, url=None):
         seen["base"] = base_url
         return [{"application_id": "a1", "name": "smartparks", "state": "connected", "urls": []}]
 
@@ -158,6 +158,41 @@ async def test_connect_applications_needs_the_token_copy_and_reports_per_applica
     row = await db.get(DataSource, uuid.UUID(source["id"]))
     await db.refresh(row)
     assert decrypt_json(row.credentials_encrypted)["webhook_token"] == rotated["webhook_token"]
+    # nothing on the platform posted with the old token: nothing is written
+    assert (rotated["applications_updated"], rotated["applications_error"]) == (0, None)
+
+    # an application that posts with the old token gets the new one at once, and no other
+    async def stale(self, base_url, url=None):
+        seen["status_url"] = url
+        return [
+            {"application_id": "a1", "name": "smartparks", "state": "stale", "urls": []},
+            {"application_id": "a3", "name": "elsewhere", "state": "other", "urls": []},
+        ]
+
+    async def reconnect(self, url, *, dry_run=False, only=None):
+        seen["url"], seen["only"] = url, only
+        return [{"application_id": "a1", "name": "smartparks", "outcome": "updated", "urls": [url]}]
+
+    monkeypatch.setattr(chirpstack.ChirpStackManagement, "integration_status", stale)
+    monkeypatch.setattr(chirpstack.ChirpStackManagement, "connect_applications", reconnect)
+    rotated = (await client.post(f"{base}/webhook-token", headers=admin.headers)).json()
+    assert (rotated["applications_updated"], rotated["applications_error"]) == (1, None)
+    assert seen["only"] == {"a1"} and seen["url"].endswith(f"?token={rotated['webhook_token']}")
+    assert seen["status_url"] == seen["url"]
+    listed = (await client.get(f"{base}/applications", headers=admin.headers)).json()
+    assert [a["state"] for a in listed] == ["stale", "other"]
+
+    # the platform refuses: the token is new all the same, and the answer says what is left
+    async def refusing(self, url, *, dry_run=False, only=None):
+        return [{"application_id": "a1", "name": "smartparks", "outcome": "failed", "error": "no"}]
+
+    monkeypatch.setattr(chirpstack.ChirpStackManagement, "connect_applications", refusing)
+    rotated = (await client.post(f"{base}/webhook-token", headers=admin.headers)).json()
+    assert (
+        rotated["applications_updated"] == 0 and "smartparks: no" in rotated["applications_error"]
+    )
+    monkeypatch.setattr(chirpstack.ChirpStackManagement, "integration_status", status)
+    monkeypatch.setattr(chirpstack.ChirpStackManagement, "connect_applications", connect)
 
     # a source from before the copy: told to rotate once
     row.credentials_encrypted = encrypt_json({"api_token": "key"})
@@ -270,7 +305,7 @@ async def test_applications_are_listed_and_disconnected(client, db, monkeypatch)
     base = f"/api/v1/data-sources/{created.json()['id']}"
     seen: dict[str, object] = {}
 
-    async def status(self, base_url):
+    async def status(self, base_url, url=None):
         seen["base"] = base_url
         return [
             {

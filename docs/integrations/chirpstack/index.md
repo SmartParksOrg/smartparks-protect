@@ -89,6 +89,14 @@ A ChirpStack v4 that already serves gateways and devices connects in one of two 
   endpoint URL, and a header `Authorization` with `Bearer <token>` (or the URL with
   `?token=`). ChirpStack appends `?event=up`, `?event=join` and so on, which the webhook
   understands. Save; the next uplink appears under Network, Traffic.
+
+  **A new token and the applications.** "New token" makes the old one stop at once. When
+  the gRPC API channel is on, Protect writes the new token to every application that
+  posted with the old one, in the same step, and the dialog says how many. When the
+  platform refuses (an API key that no longer holds), the dialog says so: the
+  applications then still post with the old token and every message is refused. The
+  Applications dialog shows such an application as "posts with an old token", with
+  "Write the new token" beside it.
 - **MQTT.** When the broker ChirpStack publishes to is reachable from the server (a TLS
   listener with a user for this purpose), set `mqtt_host`, `mqtt_port`, `mqtt_tls` and the
   `mqtt_username` and `mqtt_password` credentials; the ingest service subscribes to the

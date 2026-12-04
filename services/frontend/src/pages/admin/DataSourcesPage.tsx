@@ -437,6 +437,22 @@ export function DataSourcesPage() {
                   <Copy className="size-4" />
                 </Button>
               </div>
+              {(token.source?.applications_updated ?? 0) > 0 && (
+                <Callout kind="info">
+                  {t(
+                    "Written to the {{count}} applications on the platform that posted with the old token; their messages keep arriving.",
+                    { count: token.source?.applications_updated ?? 0 },
+                  )}
+                </Callout>
+              )}
+              {token.source?.applications_error && (
+                <Callout kind="warning">
+                  {t(
+                    "The platform still posts with the old token, and every message is refused until it has the new one: {{reason}}. Open Applications and write the new token there.",
+                    { reason: token.source.applications_error },
+                  )}
+                </Callout>
+              )}
               {token.url && (
                 <div>
                   {t("POST JSON to")}{" "}

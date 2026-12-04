@@ -118,9 +118,11 @@ export function ApplicationsDialog({
   const stateText = (a: ApplicationStatus) =>
     a.state === "connected"
       ? t("posts to this source")
-      : a.state === "other"
-        ? t("posts elsewhere only")
-        : t("no HTTP integration");
+      : a.state === "stale"
+        ? t("posts with an old token: every message is refused")
+        : a.state === "other"
+          ? t("posts elsewhere only")
+          : t("no HTTP integration");
   const keptText = (a: ApplicationStatus) => {
     const others = (a.urls ?? []).filter(
       (u) => !u.includes("/api/v1/ingest/http/"),
@@ -188,7 +190,13 @@ export function ApplicationsDialog({
                           {t("disconnecting…")}
                         </span>
                       ) : (
-                        stateText(a)
+                        <span
+                          className={
+                            a.state === "stale" ? "text-destructive" : undefined
+                          }
+                        >
+                          {stateText(a)}
+                        </span>
                       )}
                       {row.error && (
                         <div className="text-xs text-destructive">
@@ -215,7 +223,10 @@ export function ApplicationsDialog({
                           disabled={row.pending !== null || runningAll}
                           onClick={() => void connect(a)}
                         >
-                          <Link2 className="size-4" /> {t("Connect")}
+                          <Link2 className="size-4" />{" "}
+                          {a.state === "stale"
+                            ? t("Write the new token")
+                            : t("Connect")}
                         </Button>
                       )}
                     </td>

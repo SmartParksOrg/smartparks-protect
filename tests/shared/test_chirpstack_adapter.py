@@ -255,6 +255,12 @@ def test_merge_endpoints_keeps_other_urls_and_replaces_our_old_token():
     assert endpoint_state("https://a.example/x", base) == "other"
     assert endpoint_state(f"https://a.example/x,{ours}", base) == "connected"
     assert endpoint_state(base, base) == "connected"  # a hand-made one with the header
+    # with the token that counts: the same token is connected, another one is stale, since
+    # the platform then posts and every message is refused (Tim, 2026-12-04)
+    assert endpoint_state(f"https://a.example/x,{ours}", base, ours) == "connected"
+    assert endpoint_state(f"{base}?token=old,https://a.example/x", base, ours) == "stale"
+    assert endpoint_state(base, base, ours) == "connected"  # the header cannot be read back
+    assert endpoint_state("https://a.example/x", base, ours) == "other"
 
 
 def test_webhook_token_in_query_passes_even_next_to_a_stale_header():

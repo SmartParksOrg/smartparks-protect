@@ -1124,6 +1124,16 @@ class DataSourceRead(ORMModel):
     link_templates: dict[str, Any]
     retention_days: int | None
     project_ids: list[uuid.UUID] = Field(default_factory=list)
+    applications_updated: int | None = Field(
+        default=None,
+        description="Only in the answer to a new webhook token: the platform's applications "
+        "that posted with the old token and got the new one written",
+    )
+    applications_error: str | None = Field(
+        default=None,
+        description="Only in the answer to a new webhook token: why the new token could not "
+        "be written to the platform, which then still posts with the old one",
+    )
     created_at: datetime
     updated_at: datetime
 

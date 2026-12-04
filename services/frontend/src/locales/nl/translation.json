@@ -3805,5 +3805,10 @@
   "Withdraw the rest ({{count}})_other": "De rest intrekken ({{count}})",
   "withdrawn": "ingetrokken",
   "Withdrawn; what was with the network already still arrives": "Ingetrokken; wat al bij het netwerk lag komt nog aan",
-  "at most {{amount}} {{unit}}": "hoogstens {{amount}} {{unit}}"
+  "at most {{amount}} {{unit}}": "hoogstens {{amount}} {{unit}}",
+  "posts with an old token: every message is refused": "stuurt met een oud token: elk bericht wordt geweigerd",
+  "The platform still posts with the old token, and every message is refused until it has the new one: {{reason}}. Open Applications and write the new token there.": "Het platform stuurt nog met het oude token, en elk bericht wordt geweigerd tot het het nieuwe heeft: {{reason}}. Open Applicaties en schrijf daar het nieuwe token.",
+  "Write the new token": "Het nieuwe token schrijven",
+  "Written to the {{count}} applications on the platform that posted with the old token; their messages keep arriving._one": "Geschreven naar de {{count}} applicatie op het platform die met het oude token stuurde; de berichten blijven binnenkomen.",
+  "Written to the {{count}} applications on the platform that posted with the old token; their messages keep arriving._other": "Geschreven naar de {{count}} applicaties op het platform die met het oude token stuurden; de berichten blijven binnenkomen."
 }
