@@ -13,6 +13,12 @@ export function useMediaQuery(query: string): boolean {
   );
 }
 
+/** Little height, a phone on its side: the `short:` variant of `index.css`. Wide enough for
+ * the tablet layout, so what is tall (a map panel's rows) folds as it does on a phone. */
+export function useIsShort(): boolean {
+  return useMediaQuery("(max-height: 500px)");
+}
+
 /** Below Tailwind's `sm` breakpoint: a phone. */
 export function useIsPhone(): boolean {
   return useMediaQuery("(max-width: 639px)");

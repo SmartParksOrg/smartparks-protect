@@ -1,11 +1,12 @@
 /**
- * Screenshot sweep: log in, open every route at phone, tablet and desktop widths, flag console
+ * Screenshot sweep: log in, open every route at phone, phone on its side, tablet and desktop sizes, flag console
  * errors and horizontal overflow, save screenshots to ui-sweep-output/. Refuses to run against
  * anything but a development server (the API must report ENVIRONMENT=development).
  *
  *   SWEEP_EMAIL=... SWEEP_PASSWORD=... npm run sweep            # against http://localhost:3000
  *   SWEEP_BASE=http://localhost:5173 npm run sweep               # against the Vite dev server
  *   SWEEP_PROJECT="Smart Parks" npm run sweep                    # this project (name or id) instead of the first
+ *   SWEEP_VIEWPORTS=landscape npm run sweep                      # only these sizes (phone, landscape, tablet, desktop)
  *
  * Routes come from the router file so the list cannot drift: every static path and, for project
  * and device routes, the first project and device the account can see.
@@ -23,9 +24,11 @@ if (!email || !password) {
 }
 const viewports = [
   { name: "phone", width: 390, height: 844, hasTouch: true, isMobile: true },
+  // a phone on its side (Tim, 2026-12-05): wide enough for the tablet layout, a third of its height
+  { name: "landscape", width: 915, height: 412, hasTouch: true, isMobile: true },
   { name: "tablet", width: 768, height: 1024, hasTouch: true },
   { name: "desktop", width: 1440, height: 900 },
-];
+].filter((v) => !process.env.SWEEP_VIEWPORTS || process.env.SWEEP_VIEWPORTS.split(",").includes(v.name));
 const SETTLE_MS = 1500;
 
 async function json(path, init) {
@@ -41,7 +44,7 @@ const login = await json("/api/v1/auth/login", { method: "POST", headers: { "con
 const token = login.access_token;
 const headers = { authorization: `Bearer ${token}` };
 const me = await json("/api/v1/users/me", { headers });
-const projects = (await json("/api/v1/projects?limit=5", { headers })).items;
+const projects = (await json("/api/v1/projects?limit=100", { headers })).items;
 const wanted = process.env.SWEEP_PROJECT;
 const project = wanted ? projects.find((p) => p.id === wanted || p.name === wanted) : projects[0];
 if (wanted && !project) throw new Error(`SWEEP_PROJECT ${wanted} is not among the account's projects`);

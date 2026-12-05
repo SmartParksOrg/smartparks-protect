@@ -53,7 +53,8 @@ Do not invent z-index values. Pick the layer; ties are broken by DOM order.
 
 ## Responsive rules
 
-- Target viewports: phone 390 px, tablet 768 px, desktop 1440 px. The screenshot sweep (`npm run sweep`) opens every route at all three.
+- Target viewports: phone 390 px, a phone on its side 915 by 412 px, tablet 768 px, desktop 1440 px. The screenshot sweep (`npm run sweep`) opens every route at all four; `SWEEP_VIEWPORTS=landscape` runs one of them.
+- A phone on its side is as wide as a tablet, so every `sm:` class applies, and has about 290 px of height under the browser's and the app's bars (decision D474). The `short:` variant in `index.css` (`max-height: 500px`) and `useIsShort()` are for that: use them where height is what is missing (a pinned header or footer, a second row of buttons, a tall panel), never to change what a page offers.
 - The page body never scrolls horizontally. Wide content (tables, charts, code) scrolls inside its own `overflow-x-auto` container. A card or grid item that holds such content needs `min-w-0` (the shared `Card` has it), otherwise the intrinsic width of a table with non-wrapping headers widens the page and clips everything at the edge; the sweep does not catch this because `main` scrolls, so measure `main.scrollWidth` when in doubt.
 - Branch on width with `useIsPhone()` from `hooks/useMediaQuery.ts` or Tailwind's `sm:` classes, never with `window.innerWidth` in render. Long labels on phone buttons wrap (`h-auto whitespace-normal`) rather than overflow.
 - Charts that become unreadable when squeezed get a minimum drawn width and scroll.

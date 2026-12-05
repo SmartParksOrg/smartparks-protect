@@ -4,6 +4,9 @@
 
 /* the `dark` class on <html> (lib/theme.ts) keys the dark tokens and the dark: variants */
 @custom-variant dark (&:where(.dark, .dark *));
+/* a screen with little height, a phone on its side (Tim, 2026-12-05): wide enough for the
+   tablet layout, so the `sm:` classes apply, with a third of a tablet's height */
+@custom-variant short (@media (max-height: 500px));
 
 /*
   Smart Parks colour system. Brand colours from the architecture (section 23) and the logo files.

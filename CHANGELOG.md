@@ -47,6 +47,8 @@ All notable changes to Smart Parks Protect are recorded here. The format follows
 
 ### Changed
 
+- **A phone on its side** (Tim, 2026-12-05, decision D474). The app is laid out for little height as well: a thinner top bar, a page header of one line with its buttons in one row that scrolls, the navigation drawer scrolling as a whole, and on the live map a panel that folds to its summary with its buttons always in reach, the command sheet beside the panel, smaller map buttons that no longer lie over each other and no zoom buttons on a touch screen, where two fingers zoom.
+
 - **An update no longer loses incoming messages** (Tim, 2026-12-05): on a server the API runs twice and a deploy restarts the copies one after the other, with nginx handing a webhook to the copy that answers (D470). The first update to it runs with `--tags env-refresh,nginx`; see the update guide.
 - **A log request is confirmed when the logs come in** (Tim, 2026-12-05): the first flash log message after "New logs" or "All logs" went out ends the command as confirmed, so the button turns green while the device is sending (D467).
 - **A command's way as a connected bar of steps** (Tim, 2026-12-05): made, network, sent, confirmed, with the place where it waits and until when Protect waits for the device. A command without an answer still ends after 24 hours, now with a plain sentence. The live map's command sheet is tighter: one grid of four columns (D466).

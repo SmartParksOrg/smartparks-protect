@@ -89,12 +89,12 @@ export function AppLayout() {
             the top of a column that hides), the health dot (D181) and the theme switch (D183);
             the navigation button only where the sidebar is a drawer. Below `sm` the product
             name gives its room to the project, and the search becomes its icon. */}
-        {/* 41 px on a phone, 53 px from tablet width up (Tim, 2026-09-13: every pixel of map counts) */}
-        <header className="sticky top-0 z-30 flex items-center gap-1 border-b bg-card px-2 py-1 sm:gap-2 sm:px-3 sm:py-2">
+        {/* 41 px on a phone, 53 px from tablet width up (Tim, 2026-09-13: every pixel of map counts), and the phone's 41 px on a phone on its side */}
+        <header className="sticky top-0 z-30 flex items-center gap-1 border-b bg-card px-2 py-1 sm:gap-2 sm:px-3 sm:py-2 short:py-1">
           <Button
             variant="ghost"
             size="icon"
-            className="size-8 shrink-0 sm:size-9 lg:hidden"
+            className="size-8 shrink-0 sm:size-9 short:size-8 lg:hidden"
             aria-label={t("Open navigation")}
             onClick={() => setOpen(true)}
           >
@@ -108,10 +108,10 @@ export function AppLayout() {
           <span className="hidden min-w-0 truncate text-sm font-medium whitespace-nowrap sm:inline sm:text-base">
             {t("Smart Parks Protect")}
           </span>
-          <ProjectSwitcher className="h-8 w-auto min-w-0 flex-1 sm:ml-2 sm:h-9 sm:max-w-56 sm:flex-none lg:max-w-80" />
+          <ProjectSwitcher className="h-8 w-auto min-w-0 flex-1 sm:ml-2 sm:h-9 sm:max-w-56 short:h-8 sm:flex-none lg:max-w-80" />
           <Button
             variant="outline"
-            className="size-8 shrink-0 justify-center p-0 text-muted-foreground sm:h-9 sm:w-56 sm:justify-start sm:gap-2 sm:px-3"
+            className="size-8 shrink-0 justify-center p-0 text-muted-foreground sm:h-9 sm:w-56 sm:justify-start short:h-8 sm:gap-2 sm:px-3"
             aria-label={t("Search…")}
             title={t("Search…")}
             onClick={() =>
@@ -127,7 +127,7 @@ export function AppLayout() {
             </kbd>
           </Button>
           <span className="ml-auto flex shrink-0 items-center gap-1">
-            <ThemeSwitch className="size-8 sm:size-9" />
+            <ThemeSwitch className="size-8 sm:size-9 short:size-8" />
             <HealthDot />
           </span>
         </header>

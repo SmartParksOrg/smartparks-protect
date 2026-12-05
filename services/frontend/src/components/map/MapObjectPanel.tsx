@@ -36,7 +36,7 @@ import { DecodingRow } from "@/components/map/DecodingRow";
 import { StationRows } from "@/components/map/StationRows";
 import { QuickCommands } from "@/components/control/QuickCommands";
 import { Button } from "@/components/ui/button";
-import { useIsPhone } from "@/hooks/useMediaQuery";
+import { useIsPhone, useIsShort } from "@/hooks/useMediaQuery";
 import { useOffloadStation } from "@/hooks/useOffloadStation";
 import { kilovolts } from "@/lib/fence";
 import { courseText, speedText } from "@/lib/speed";
@@ -97,15 +97,17 @@ export function MapPanel({
 }) {
   const { t } = useTranslation();
   const phone = useIsPhone();
+  // a phone on its side has the width of a tablet and less height than a phone upright
+  const short = useIsShort();
   // unfolded for one object; a new object starts folded again without an effect
   const [unfoldedFor, setUnfoldedFor] = useState<string | null>(null);
-  const foldable = phone && summary != null;
+  const foldable = (phone || short) && summary != null;
   const folded = foldable && unfoldedFor !== title;
   return (
     // the panel is a shell and an inner box scrolls: a scrolling box with a background in the
     // page's fixed-height column paints its colour far below itself in Chromium
-    <aside className="flex max-h-[45vh] min-h-32 shrink flex-col rounded-lg border bg-card shadow-lg sm:max-h-[calc(100vh-9rem)]">
-      <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+    <aside className="flex max-h-[45vh] min-h-32 shrink flex-col rounded-lg border bg-card shadow-lg sm:max-h-[calc(100vh-9rem)] short:max-h-full short:min-h-24">
+      <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4 short:p-3">
         <div className="flex items-start gap-2">
           {picture}
           <div className="min-w-0 flex-1">
@@ -161,10 +163,14 @@ export function MapPanel({
             </dl>
           </>
         )}
-        {footer && (
-          <div className="mt-3 flex flex-wrap items-center gap-2">{footer}</div>
-        )}
       </div>
+      {/* the actions stand under the scrolling box, so they stay in reach however little
+          height the panel gets (Tim, 2026-12-05: a phone on its side cut them off) */}
+      {footer && (
+        <div className="flex shrink-0 flex-wrap items-center gap-2 px-3 pb-3 sm:px-4 sm:pb-4 short:px-3 short:pb-3">
+          {footer}
+        </div>
+      )}
     </aside>
   );
 }

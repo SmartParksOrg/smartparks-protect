@@ -31,7 +31,7 @@ import {
 } from "@/components/ui/popover";
 import { QuickSetting } from "@/components/control/QuickSetting";
 import { useHold } from "@/hooks/useHold";
-import { useIsPhone } from "@/hooks/useMediaQuery";
+import { useIsPhone, useIsShort } from "@/hooks/useMediaQuery";
 import { useMutationToast } from "@/hooks/useMutationToast";
 import { type CommandStage, stageOf } from "@/lib/commandStage";
 import { offersSettings } from "@/lib/quickSetting";
@@ -85,6 +85,8 @@ export function QuickCommands({
   const [setting, setSetting] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const phone = useIsPhone();
+  // a phone on its side: no height above or below the panel, room beside it
+  const short = useIsShort();
   // the sheet lines up with the panel the button stands in, edge to edge, like the other
   // cards on the map (Tim, 2026-12-04: hung on the button, it stuck out past the panel)
   const trigger = useRef<HTMLButtonElement>(null);
@@ -220,12 +222,14 @@ export function QuickCommands({
         </Button>
       </PopoverTrigger>
       <PopoverContent
-        side={phone ? "top" : "bottom"}
+        side={short && !phone ? "left" : phone ? "top" : "bottom"}
         align={anchored ? "start" : "end"}
         sideOffset={8}
         className={cn(
           "p-2",
-          anchored ? "w-[var(--radix-popover-trigger-width)]" : "w-72",
+          anchored && !(short && !phone)
+            ? "w-[var(--radix-popover-trigger-width)]"
+            : "w-72",
         )}
       >
         {setting ? (

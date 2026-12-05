@@ -2159,12 +2159,14 @@ export function MapPage() {
       key: "zoom-in",
       icon: Plus,
       label: t("Zoom in"),
+      gesture: true,
       onClick: () => mapRef.current?.zoomIn(),
     },
     {
       key: "zoom-out",
       icon: Minus,
       label: t("Zoom out"),
+      gesture: true,
       onClick: () => mapRef.current?.zoomOut(),
     },
     {
@@ -2231,12 +2233,18 @@ export function MapPage() {
         createPortal(<ControlStrip items={stripItems} />, stripHost)}
       {zoomHost &&
         createPortal(
-          <ControlStrip items={zoomItems} label={t("Zoom and position")} />,
+          <ControlStrip
+            items={zoomItems}
+            label={t("Zoom and position")}
+            // on a phone on its side the strip lies down along the bottom edge, so the
+            // strip above it has the whole height
+            className="flex flex-col gap-1.5 short:flex-row-reverse short:gap-1"
+          />,
           zoomHost,
         )}
       {/* the right column: cards, the layers panel and the object panel open from the right edge
           under the strip on desktop and from the bottom on a phone */}
-      <div className="pointer-events-none absolute right-14 bottom-2 left-2 z-10 flex max-h-[70%] flex-col gap-2 overflow-hidden sm:top-3 sm:bottom-3 sm:left-auto sm:max-h-none sm:w-[22rem] lg:w-[24rem] [&>*]:pointer-events-auto [&>*]:animate-in [&>*]:fade-in-0 [&>*]:slide-in-from-bottom-4 [&>*]:duration-200 sm:[&>*]:slide-in-from-right-4">
+      <div className="pointer-events-none absolute right-14 bottom-2 left-2 z-10 flex max-h-[70%] flex-col gap-2 overflow-hidden sm:top-3 sm:bottom-3 sm:left-auto sm:max-h-none sm:w-[22rem] lg:w-[24rem] short:top-2 short:right-[5.5rem] short:bottom-2 [&>*]:pointer-events-auto [&>*]:animate-in [&>*]:fade-in-0 [&>*]:slide-in-from-bottom-4 [&>*]:duration-200 sm:[&>*]:slide-in-from-right-4">
         {tool && (
           <DrawBar
             purpose={tool}

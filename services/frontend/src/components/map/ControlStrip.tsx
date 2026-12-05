@@ -28,6 +28,9 @@ export interface StripButton {
   badge?: number;
   /** The one filled button when not active as well (the Layers button, decision D174). */
   emphasis?: boolean;
+  /** Two fingers do this on a touch screen: the button leaves where the height is short,
+   * a phone on its side (decision D474). */
+  gesture?: boolean;
   onClick: () => void;
 }
 
@@ -43,17 +46,24 @@ export interface StripMenu {
 
 export type StripItem = StripButton | StripMenu;
 
-const BUTTON = "size-9 rounded-md border bg-card shadow-sm";
+// a little smaller on a phone on its side, where the two strips share 290 px of height
+const BUTTON = "size-9 rounded-md border bg-card shadow-sm short:size-8";
 
 function StripButtonView({ item }: { item: StripButton }) {
   const Icon = item.icon;
   return (
-    <span className="relative">
+    <span
+      className={
+        item.gesture
+          ? "relative [@media(max-height:500px)_and_(pointer:coarse)]:hidden"
+          : "relative"
+      }
+    >
       <Button
         type="button"
         variant={item.active || item.emphasis ? "default" : "outline"}
         size="icon"
-        className={item.active || item.emphasis ? "size-9 rounded-md shadow-sm" : BUTTON}
+        className={item.active || item.emphasis ? "size-9 rounded-md shadow-sm short:size-8" : BUTTON}
         aria-label={item.label}
         aria-pressed={item.active}
         title={item.label}
@@ -107,7 +117,7 @@ export function ControlStrip({
   items,
   children,
   label,
-  className = "flex flex-col gap-1.5",
+  className = "flex flex-col gap-1.5 short:gap-1",
 }: {
   items: StripItem[];
   children?: ReactNode;

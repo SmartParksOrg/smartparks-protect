@@ -85,7 +85,9 @@ export function Sidebar({
   const modules = useAnalysisModules(projectId);
 
   return (
-    <div className="flex h-full flex-col">
+    // on a phone on its side the whole column scrolls as one: the account block pinned under
+    // the links left room for four of them
+    <div className="flex h-full flex-col short:block short:overflow-y-auto">
       {/* the brand, the project switcher and the search live in the top bar (decision D182 and
           Tim, 2026-09-21); the column keeps only its collapse button, and the row keeps its
           height in the drawer so the sheet's close button has room above the navigation */}
@@ -103,7 +105,7 @@ export function Sidebar({
           </Button>
         )}
       </div>
-      <nav className="flex-1 space-y-4 overflow-y-auto px-2 pb-4">
+      <nav className="flex-1 space-y-4 overflow-y-auto px-2 pb-4 short:overflow-visible">
         {projectId &&
           sectionsFor(isAllProjects(projectId)).map((section) => {
             if (section.permission && !can(section.permission)) return null;
