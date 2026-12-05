@@ -61,6 +61,19 @@
   when: not (deploy_all_at_once | default(false) | bool)
   tags: [env-refresh, sync-config]
 
+# On the first deploy with two copies the second is made here and needs seconds to listen; the
+# first must not stop before it does (three webhooks were refused that way on 2026-12-05).
+- name: Wait for the second copy of the API before the first restarts
+  uri:
+    url: http://127.0.0.1:8002/api/health
+    status_code: 200
+  register: intake_before
+  until: intake_before.status == 200
+  retries: 30
+  delay: 2
+  when: not (deploy_all_at_once | default(false) | bool)
+  tags: [env-refresh, sync-config]
+
 - name: Start the stack (the migrate service runs first; the second copy of the API stays as it is)
   command: >-
     docker compose {{ '--profile rolling' if (deploy_all_at_once | default(false) | bool) else '' }}
