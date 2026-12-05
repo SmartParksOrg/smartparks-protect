@@ -72,10 +72,11 @@ export function useMap(
     map.on("load", () => {
       // MapLibre opens the compact attribution on load; on a phone it then covers the bottom
       // of the map until tapped, so start it folded to the button
-      map
+      const attribution = map
         .getContainer()
-        .querySelector(".maplibregl-ctrl-attrib")
-        ?.classList.remove("maplibregl-compact-show");
+        .querySelector(".maplibregl-ctrl-attrib");
+      attribution?.classList.remove("maplibregl-compact-show");
+      attribution?.removeAttribute("open");
       setReady(true);
     });
     mapRef.current = map;
