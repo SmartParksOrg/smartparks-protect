@@ -276,6 +276,8 @@ ENTITY_TYPE_SEEDS: tuple[EntityTypeSeed, ...] = (
     T("buffalo", "Buffalo", "tracked", "wildlife.buffalo", "wildlife"),
     T("bull", "Bull", "tracked", "wildlife.bull", "wildlife"),
     T("camel", "Camel", "tracked", "wildlife.camel", "wildlife"),
+    # no icon of its own yet: the bobcat's until EarthRanger's set has one (Tim, 2026-12-05)
+    T("caracal", "Caracal", "tracked", "wildlife.bobcat", "wildlife"),
     T("canid", "Canid", "tracked", "wildlife.canid", "wildlife"),
     T("cape_vulture", "Cape vulture", "tracked", "wildlife.cape_vulture", "wildlife"),
     T("chamois", "Chamois", "tracked", "wildlife.chamois", "wildlife"),
