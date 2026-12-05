@@ -2660,7 +2660,6 @@
   "Search for a command to run...": "Zoek een opdracht om uit te voeren...",
   "Search gateways": "Gateways zoeken",
   "Search icons…": "Pictogrammen zoeken…",
-  "Search layers": "Lagen zoeken",
   "Search projects": "Projecten zoeken",
   "Search sub-types…": "Subtypes zoeken…",
   "Search this list": "Zoek in deze lijst",
@@ -3911,5 +3910,6 @@
   "The question did not reach the device.": "De vraag bereikte het apparaat niet.",
   "The question waits until the device listens.": "De vraag wacht tot het apparaat luistert.",
   "This did not reach the device.": "Dit bereikte het apparaat niet.",
-  "Waiting until the device listens.": "Wacht tot het apparaat luistert."
+  "Waiting until the device listens.": "Wacht tot het apparaat luistert.",
+  "Clear the search": "Zoekopdracht wissen"
 }

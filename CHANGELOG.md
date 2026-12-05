@@ -47,6 +47,7 @@ All notable changes to Smart Parks Protect are recorded here. The format follows
 
 ### Changed
 
+- **The search of the map layers is an icon** (Tim, 2026-12-05, decision D476): in the panel's header, beside Reset and Close. A tap turns the title into the search field; the tabs no longer spend a row on it.
 - **A command in plain words** (Tim, 2026-12-05, decision D475). Opening a command showed its internal name, a JSON block of parameters and the device's answer as bytes. It now opens on the outcome: "A setting asked", confirmed, and a box that says "Fix interval, 15 minutes, the device answered" in the words of the Settings tab; for other commands one sentence. The device's answer to a setting is decoded on the server. Payload, references, raw answer and timeline are under "Technical details". The command lists use the same names.
 - **A phone on its side** (Tim, 2026-12-05, decision D474). The app is laid out for little height as well: a thinner top bar, a page header of one line with its buttons in one row that scrolls, the navigation drawer scrolling as a whole, and on the live map a panel that folds to its summary with its buttons always in reach, the command sheet beside the panel, smaller map buttons that no longer lie over each other and no zoom buttons on a touch screen, where two fingers zoom.
 

@@ -12,6 +12,8 @@ import {
   Signal,
   X,
   Focus,
+  Search,
+  SearchX,
 } from "lucide-react";
 import {
   Fragment,
@@ -75,6 +77,7 @@ import type {
 } from "@/components/map/layers";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { t } from "@/lib/i18nMark";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ancestorIds, groupTree } from "@/hooks/useGroups";
 
@@ -126,6 +129,15 @@ interface GroupRow {
   members: EntityFeatureProperties[];
   total: number;
 }
+
+/** What the search field says it searches, per tab. */
+const SEARCH_LABELS: Record<Tab, string> = {
+  entities: t("Search entities"),
+  devices: t("Search devices"),
+  features: t("Search features"),
+  events: t("Search events"),
+  coverage: t("Search gateways"),
+};
 
 const matches = (name: string, term: string) =>
   !term || name.toLowerCase().includes(term);
@@ -366,6 +378,12 @@ export function LayerPanel({
   );
   const [tab, setTab] = useState<Tab>("entities");
   const [q, setQ] = useState("");
+  // the search is an icon in the panel's header until it is used
+  const [searching, setSearching] = useState(false);
+  const endSearch = () => {
+    setQ("");
+    setSearching(false);
+  };
   const [sort, setSort] = useState<Sort>("recent");
   // how the entities tab arranges its rows (Tim, 2026-09-13): by the project's groups, flat,
   // by entity type, or by type and sub-type, so "Wildlife > Wolf" or "Vehicles" is one row
@@ -794,13 +812,6 @@ export function LayerPanel({
   const entitiesTab = (
     <>
       <div className="flex items-center gap-1.5 px-1 pb-2">
-        <Input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder={t("Search…")}
-          className="h-8"
-          aria-label={t("Search layers")}
-        />
         {activeToggle}
         <Select
           value={grouping}
@@ -808,7 +819,7 @@ export function LayerPanel({
         >
           <SelectTrigger
             size="sm"
-            className="w-auto shrink-0 gap-1 px-2 text-xs"
+            className="min-w-0 flex-1 justify-between gap-1 px-2 text-xs"
             aria-label={t("Arrange the rows")}
           >
             <SelectValue />
@@ -963,15 +974,6 @@ export function LayerPanel({
   const featureTypes = [...new Set(features.map((f) => f.feature_type))].sort();
   const featuresTab = (
     <>
-      <div className="flex items-center gap-1.5 px-1 pb-2">
-        <Input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder={t("Search…")}
-          className="h-8"
-          aria-label={t("Search features")}
-        />
-      </div>
       <div className="flex-1 overflow-y-auto">
         <Row depth={0} header>
           <Check
@@ -1108,15 +1110,6 @@ export function LayerPanel({
   const eventTypes = [...new Set(events.map((e) => e.event_type))].sort();
   const eventsTab = (
     <>
-      <div className="flex items-center gap-1.5 px-1 pb-2">
-        <Input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder={t("Search…")}
-          className="h-8"
-          aria-label={t("Search events")}
-        />
-      </div>
       <div className="flex-1 overflow-y-auto">
         <Row depth={0} header>
           <Check
@@ -1491,13 +1484,6 @@ export function LayerPanel({
   const devicesTab = (
     <>
       <div className="flex items-center gap-1.5 px-1 pb-2">
-        <Input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder={t("Search…")}
-          className="h-8"
-          aria-label={t("Search devices")}
-        />
         {activeToggle}
         <Select
           value={deviceGrouping}
@@ -1505,7 +1491,7 @@ export function LayerPanel({
         >
           <SelectTrigger
             size="sm"
-            className="w-auto shrink-0 gap-1 px-2 text-xs"
+            className="min-w-0 flex-1 justify-between gap-1 px-2 text-xs"
             aria-label={t("Arrange the rows")}
           >
             <SelectValue />
@@ -1592,15 +1578,6 @@ export function LayerPanel({
   const coverageOpen = expanded.has("cov") || Boolean(term);
   const coverageTab = (
     <>
-      <div className="flex items-center gap-1.5 px-1 pb-2">
-        <Input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder={t("Search…")}
-          className="h-8"
-          aria-label={t("Search gateways")}
-        />
-      </div>
       <div className="flex-1 overflow-y-auto">
         <Row depth={0} header>
           <Button
@@ -1870,9 +1847,50 @@ export function LayerPanel({
       aria-label={t("Map layers")}
     >
       <div className="flex items-center justify-between px-3 pt-3">
-        <span className="text-base font-semibold">{t("Map layers")}</span>
-        <span className="flex items-center gap-1">
-          {customised && (
+        {searching ? (
+          // the search takes the title's place while it is in use (Tim, 2026-12-05: a
+          // field of its own in every tab was a lot of panel for something used now and then)
+          <Input
+            autoFocus
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => e.key === "Escape" && endSearch()}
+            onBlur={() => q.trim() === "" && setSearching(false)}
+            placeholder={t(SEARCH_LABELS[tab])}
+            aria-label={t(SEARCH_LABELS[tab])}
+            // the title's own height, so nothing under it moves
+            className="mr-1 h-7"
+          />
+        ) : (
+          <span className="text-base font-semibold">{t("Map layers")}</span>
+        )}
+        <span className="flex shrink-0 items-center gap-1">
+          {searching ? (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-7"
+              aria-label={t("Clear the search")}
+              title={t("Clear the search")}
+              // before the field's blur, which would take this button away under the tap
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={endSearch}
+            >
+              <SearchX className="size-4" />
+            </Button>
+          ) : (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-7"
+              aria-label={t("Search")}
+              title={t("Search")}
+              onClick={() => setSearching(true)}
+            >
+              <Search className="size-4" />
+            </Button>
+          )}
+          {!searching && customised && (
             <Button
               variant="ghost"
               size="sm"
@@ -1912,7 +1930,7 @@ export function LayerPanel({
         value={tab}
         onValueChange={(v) => {
           setTab(v as Tab);
-          setQ("");
+          endSearch();
         }}
         className="px-3 pt-1"
       >
