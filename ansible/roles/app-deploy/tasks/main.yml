@@ -19,7 +19,7 @@
   tags: [env-refresh]
 
 - name: Build images
-  command: docker compose build
+  command: docker compose --profile rolling build
   args:
     chdir: "{{ app_directory }}"
   become_user: "{{ app_user }}"
@@ -48,8 +48,23 @@
     mode: "0644"
   tags: [env-refresh, sync-config]
 
-- name: Start the stack (the migrate service runs first)
-  command: docker compose up -d --remove-orphans
+# A deploy restarts the API in two steps so the networks' webhooks are always answered (decision
+# D470). nginx sends them to two copies: the second (api-intake) keeps answering with the code
+# of before while everything else restarts, then it is renewed while the first answers. For a
+# minute old code runs on the migrated database, which a migration that only adds allows; for
+# one that removes or renames, run with -e deploy_all_at_once=true and accept the gap.
+- name: The second copy of the API answers before the first restarts
+  command: docker compose --profile rolling up -d --no-deps --no-recreate api-intake
+  args:
+    chdir: "{{ app_directory }}"
+  become_user: "{{ app_user }}"
+  when: not (deploy_all_at_once | default(false) | bool)
+  tags: [env-refresh, sync-config]
+
+- name: Start the stack (the migrate service runs first; the second copy of the API stays as it is)
+  command: >-
+    docker compose {{ '--profile rolling' if (deploy_all_at_once | default(false) | bool) else '' }}
+    up -d --remove-orphans
   args:
     chdir: "{{ app_directory }}"
   become_user: "{{ app_user }}"
@@ -79,6 +94,23 @@
   file:
     path: /var/www/protect/updating
     state: absent
+  tags: [env-refresh, sync-config]
+
+- name: Renew the second copy of the API while the first answers
+  command: docker compose --profile rolling up -d --no-deps api-intake
+  args:
+    chdir: "{{ app_directory }}"
+  become_user: "{{ app_user }}"
+  tags: [env-refresh, sync-config]
+
+- name: Wait for the second copy of the API
+  uri:
+    url: http://127.0.0.1:8002/api/health
+    status_code: 200
+  register: intake
+  until: intake.status == 200
+  retries: 30
+  delay: 5
   tags: [env-refresh, sync-config]
 
 - name: Log directory for the scheduled jobs

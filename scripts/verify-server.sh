@@ -47,6 +47,13 @@ echo "$health" | grep -q '"ok"' && pass health "${elapsed}s" || fail health "$he
 version="$(curl -s -m 5 http://127.0.0.1:8000/api/version | grep -oE '"version":"[^"]+"' | cut -d'"' -f4)"
 [ -n "$version" ] && pass version "$version" || fail version "no answer"
 curl -s -m 5 -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/ | grep -q 200 && pass frontend || fail frontend
+# the second copy of the API that answers the webhooks during a deploy (decision D470); a
+# server set up before it has none until its next deploy
+if docker ps --format '{{.Names}}' | grep -q '^protect-api-intake$'; then
+  intake="$(curl -s -m 5 http://127.0.0.1:8002/api/version | grep -oE '"commit":"[^"]+"' | cut -d'"' -f4)"
+  first="$(curl -s -m 5 http://127.0.0.1:8000/api/version | grep -oE '"commit":"[^"]+"' | cut -d'"' -f4)"
+  [ -n "$intake" ] && [ "$intake" = "$first" ] && pass "api intake" "$intake" || fail "api intake" "intake=$intake api=$first"
+fi
 
 # worker heartbeats stamped within the stale window
 REDIS_PASSWORD="$(env_get REDIS_PASSWORD)"

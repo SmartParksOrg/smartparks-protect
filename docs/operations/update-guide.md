@@ -15,7 +15,8 @@ ansible-playbook -i ansible/inventory.yml ansible/playbook.yml --limit myserver 
 ```bash
 cd /opt/smartparks-protect
 git fetch origin --tags && git checkout v0.5.0
-docker compose build && docker compose up -d --remove-orphans
+docker compose --profile rolling build && docker compose up -d --remove-orphans
+docker compose --profile rolling up -d --no-deps api-intake   # once the API answers again
 bash scripts/verify-server.sh
 ```
 
@@ -30,6 +31,27 @@ being updated and retries every ten seconds, and an API call with a JSON message
 `Retry-After`. A tab that is open shows a bar under the top bar, asks the health endpoint every
 five seconds and refreshes its data when the server is back; nothing typed is lost. By hand,
 `touch /var/www/protect/updating` puts the server in that state and removing the file ends it.
+
+## Incoming data during an update
+
+The networks do not send a webhook again when nobody answers it, so the playbook never leaves
+the webhook path unanswered (decision D470). On a server the API runs twice: `api` on port 8000
+and `api-intake` on port 8002 (compose profile `rolling`). nginx sends `/api/v1/ingest/` to both
+and hands a request to the other copy when one refuses or drops the connection; the update flag
+does not apply to that path. The playbook restarts everything but `api-intake` first, waits for
+the API, and then renews `api-intake`. A webhook that reaches both copies is stored once: the
+second is a duplicate by its payload.
+
+For about a minute the code of before runs on the migrated database. A migration that only
+adds allows that. For one that removes or renames something, run the playbook with
+`-e deploy_all_at_once=true`: both copies restart together and the gap of about a minute is
+back for that one update. The nginx configuration belongs to the `nginx` tag: the first update
+to this arrangement runs with `--tags env-refresh,nginx`.
+
+By hand: `docker compose --profile rolling build`, `docker compose up -d --remove-orphans`,
+wait for `curl http://127.0.0.1:8000/api/health`, then
+`docker compose --profile rolling up -d --no-deps api-intake`. A server restart or an outage of
+the server itself still loses what arrives meanwhile.
 
 ## Migration 0054 (compression after 90 days)
 

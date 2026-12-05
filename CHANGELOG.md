@@ -44,6 +44,7 @@ All notable changes to Smart Parks Protect are recorded here. The format follows
 
 ### Changed
 
+- **An update no longer loses incoming messages** (Tim, 2026-12-05): on a server the API runs twice and a deploy restarts the copies one after the other, with nginx handing a webhook to the copy that answers (D470). The first update to it runs with `--tags env-refresh,nginx`; see the update guide.
 - **A log request is confirmed when the logs come in** (Tim, 2026-12-05): the first flash log message after "New logs" or "All logs" went out ends the command as confirmed, so the button turns green while the device is sending (D467).
 - **A command's way as a connected bar of steps** (Tim, 2026-12-05): made, network, sent, confirmed, with the place where it waits and until when Protect waits for the device. A command without an answer still ends after 24 hours, now with a plain sentence. The live map's command sheet is tighter: one grid of four columns (D466).
 - **The Movement line of a map panel is short** (Tim, 2026-12-04): "moved 31 min ago" or "still 20 h" instead of "moving, 31 min ago (accelerometer samples)". Which source it was read from is in the line's hint and in the trend it unfolds.
