@@ -6,6 +6,7 @@ import {
   Copy,
   Crosshair,
   Flame,
+  Focus,
   Route,
   Signal,
   X,
@@ -941,6 +942,32 @@ export function HeardButton({
   );
 }
 
+/** Focus (Tim, 2026-12-05): this object alone on the map, the other entities, devices and
+ * gateways off it until the button is pressed again or the layers panel changes something. */
+export function FocusButton({
+  on,
+  onToggle,
+}: {
+  on: boolean;
+  onToggle: () => void;
+}) {
+  const { t } = useTranslation();
+  const label = on ? t("Show the others again") : t("Show only this on the map");
+  return (
+    <Button
+      variant={on ? "default" : "outline"}
+      size="icon"
+      className="size-8"
+      aria-pressed={on}
+      aria-label={label}
+      title={label}
+      onClick={onToggle}
+    >
+      <Focus className="size-4" />
+    </Button>
+  );
+}
+
 /** Whether the map follows the object as new positions arrive (decision D210, Tim,
  * 2026-09-15): on while selected, off after a drag by hand, on again with this button. */
 export function FollowButton({
@@ -1054,6 +1081,8 @@ export function EntityPanel({
   onToggleHeat,
   heard,
   onToggleHeard,
+  focused,
+  onToggleFocus,
   following,
   onToggleFollow,
 }: {
@@ -1074,6 +1103,8 @@ export function EntityPanel({
   /** The heard positions of the device it has now (decision D373). */
   heard: boolean;
   onToggleHeard: () => void;
+  focused: boolean;
+  onToggleFocus: () => void;
   /** The map follows the object as positions arrive (decision D210). */
   following: boolean;
   onToggleFollow: () => void;
@@ -1163,8 +1194,14 @@ export function EntityPanel({
           {moves && <HeatButton on={heat} onToggle={onToggleHeat} />}
           {props.device_id && <HeardButton on={heard} onToggle={onToggleHeard} />}
           {moves && <FollowButton on={following} onToggle={onToggleFollow} />}
+          <FocusButton on={focused} onToggle={onToggleFocus} />
           {position && <CopyPositionButton position={position} />}
-          {props.device_id && <QuickCommands deviceId={props.device_id} />}
+          {props.device_id && (
+            <QuickCommands
+              deviceId={props.device_id}
+              projectId={props.project_id ?? projectId}
+            />
+          )}
         </>
       }
     >
@@ -1272,6 +1309,8 @@ export function DevicePanel({
   onToggleHeat,
   heard,
   onToggleHeard,
+  focused,
+  onToggleFocus,
   following,
   onToggleFollow,
 }: {
@@ -1291,6 +1330,8 @@ export function DevicePanel({
   /** The heard positions of this device (decision D373). */
   heard: boolean;
   onToggleHeard: () => void;
+  focused: boolean;
+  onToggleFocus: () => void;
   /** The map follows the object as positions arrive (decision D210). */
   following: boolean;
   onToggleFollow: () => void;
@@ -1367,8 +1408,12 @@ export function DevicePanel({
           <HeatButton on={heat} onToggle={onToggleHeat} />
           <HeardButton on={heard} onToggle={onToggleHeard} />
           <FollowButton on={following} onToggle={onToggleFollow} />
+          <FocusButton on={focused} onToggle={onToggleFocus} />
           {position && <CopyPositionButton position={position} />}
-          <QuickCommands deviceId={props.device_id} />
+          <QuickCommands
+            deviceId={props.device_id}
+            projectId={props.project_id ?? projectId}
+          />
         </>
       }
     >

@@ -3875,5 +3875,21 @@
   "Sent": "Verzonden",
   "Waits for the device until {{time}}": "Wacht op het apparaat tot {{time}}",
   "Active only": "Alleen actief",
-  "Inactive shown too": "Ook inactief getoond"
+  "Inactive shown too": "Ook inactief getoond",
+  "about {{amount}} {{unit}}": "ongeveer {{amount}} {{unit}}",
+  "All settings of this device": "Alle instellingen van dit apparaat",
+  "Ask the device for a setting or change one": "Vraag het apparaat om een instelling of wijzig er een",
+  "Asked; the value shows when the device answers": "Gevraagd; de waarde verschijnt als het apparaat antwoordt",
+  "End the focus on {{name}}": "Focus op {{name}} beëindigen",
+  "Hold to send": "Vasthouden om te sturen",
+  "No setting of this device can be asked or changed from here.": "Geen instelling van dit apparaat kan hier gevraagd of gewijzigd worden.",
+  "one object": "één object",
+  "Only {{name}} on the map": "Alleen {{name}} op de kaart",
+  "Per tracking": "Per volgstatus",
+  "Press and hold to send": "Ingedrukt houden om te sturen",
+  "Send a command or a setting": "Een commando of instelling sturen",
+  "Sent; the device gets it at its next message": "Verzonden; het apparaat krijgt het bij zijn volgende bericht",
+  "Show only this on the map": "Alleen dit op de kaart tonen",
+  "Show the others again": "De andere weer tonen",
+  "This change asks for the device's name typed out. Send it from the Settings tab.": "Deze wijziging vraagt om de getypte naam van het apparaat. Stuur haar vanaf het tabblad Instellingen."
 }

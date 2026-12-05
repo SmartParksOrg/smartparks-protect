@@ -11,6 +11,7 @@ import {
   Route,
   Signal,
   X,
+  Focus,
 } from "lucide-react";
 import {
   Fragment,
@@ -100,6 +101,9 @@ type Sort = "name" | "recent";
 type Tab = "entities" | "devices" | "features" | "events" | "coverage";
 
 type Grouping = "groups" | "flat" | "types" | "subtypes";
+/** How the devices tab arranges its rows: by whether a device tracks an entity, in one
+ * list, or by device type. */
+type DeviceGrouping = "tracking" | "flat" | "types";
 
 /** A type or sub-type header of the entities tab: its own entities and the sub-type rows. */
 interface TypeRow {
@@ -239,6 +243,8 @@ export function LayerPanel({
   onRetryCoverage,
   coverageLoading = false,
   choices,
+  focusName,
+  onEndFocus,
   trackedIds,
   trackLabel,
   heatIds,
@@ -280,6 +286,10 @@ export function LayerPanel({
   /** The coverage read is under way: the bar shows, over the figures of the last answer. */
   coverageLoading?: boolean;
   choices: LayerChoices;
+  /** The object the map is focused on, empty without a focus: the ticks here say what shows
+   * again when it ends, and any change in the panel ends it. */
+  focusName: string;
+  onEndFocus: () => void;
   trackedIds: string[];
   /** Entities and devices with a heatmap on (decision D138), toggled per row like the track. */
   heatIds: string[];
@@ -364,6 +374,10 @@ export function LayerPanel({
     "groups",
   );
   const grouped = grouping === "groups";
+  const [deviceGrouping, setDeviceGrouping] = usePreference<DeviceGrouping>(
+    "map_layers_device_grouping",
+    "tracking",
+  );
   const types = useQuery({
     queryKey: queryKeys.entityTypes,
     queryFn: () =>
@@ -1240,6 +1254,39 @@ export function LayerPanel({
       ? a.name.localeCompare(b.name)
       : (b.last_seen_at ?? "").localeCompare(a.last_seen_at ?? "") ||
         a.name.localeCompare(b.name);
+  /** The headers under a section of the devices tab, each with its devices; none when the
+   * rows stand in one list. */
+  const devicePartsOf = (
+    list: DeviceFeatureProperties[],
+  ): { key: string; name: string; devices: DeviceFeatureProperties[] }[] => {
+    if (deviceGrouping === "flat") return [];
+    if (deviceGrouping === "types") {
+      const byType = new Map<string, DeviceFeatureProperties[]>();
+      for (const d of list) {
+        const name = d.device_type_label ?? d.device_type;
+        byType.set(name, [...(byType.get(name) ?? []), d]);
+      }
+      return [...byType.entries()]
+        .sort((a, b) => a[0].localeCompare(b[0]))
+        .map(([name, members]) => ({
+          key: `type:${name}`,
+          name,
+          devices: members,
+        }));
+    }
+    return [
+      {
+        key: "u",
+        name: t("Without an entity"),
+        devices: list.filter((d) => !d.entity_id),
+      },
+      {
+        key: "t",
+        name: t("Tracking an entity"),
+        devices: list.filter((d) => d.entity_id),
+      },
+    ].filter((part) => part.devices.length > 0);
+  };
   const listedDevices = devices
     .filter(
       (d) => matches(d.name, term) || matches(d.serial_number ?? "", term),
@@ -1266,16 +1313,16 @@ export function LayerPanel({
   ).map((sec) => ({
     key: sec.key,
     name: sec.name,
-    unassigned: sec.devices.filter((d) => !d.entity_id),
-    tracking: sec.devices.filter((d) => d.entity_id),
+    devices: sec.devices,
+    parts: devicePartsOf(sec.devices),
   }));
   const shownDevices = devices.filter((d) =>
     isDeviceShown(d.device_id, choices),
   ).length;
-  const deviceRow = (d: DeviceFeatureProperties) => {
+  const deviceRow = (d: DeviceFeatureProperties, depth: number) => {
     const on = isDeviceShown(d.device_id, choices);
     return (
-      <Row key={d.device_id} depth={1}>
+      <Row key={d.device_id} depth={depth}>
         <Check
           checked={on}
           label={d.name}
@@ -1387,6 +1434,60 @@ export function LayerPanel({
       </Row>
     );
   };
+  /** A folding header of the devices tab, as the entities tab has them: the tick switches
+   * every device below it, a dash says some are on, and "only" leaves only those on. */
+  const deviceHeader = (
+    foldKey: string,
+    name: string,
+    below: DeviceFeatureProperties[],
+    depth: number,
+    open: boolean,
+  ): ReactNode => {
+    const ids = below.map((d) => d.device_id);
+    const onCount = ids.filter((id) => isDeviceShown(id, choices)).length;
+    return (
+      <Row depth={depth} header>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-6 shrink-0"
+          aria-label={open ? t("Collapse") : t("Expand")}
+          onClick={() => flip(foldKey)}
+        >
+          {open ? (
+            <ChevronDown className="size-4" />
+          ) : (
+            <ChevronRight className="size-4" />
+          )}
+        </Button>
+        <Check
+          checked={ids.length > 0 && onCount === ids.length}
+          indeterminate={onCount > 0 && onCount < ids.length}
+          label={name}
+          onChange={(v) =>
+            onChange(v ? showDevices(choices, ids) : hideDevices(choices, ids))
+          }
+        />
+        <span
+          className={`${nameClass} font-semibold ${onCount > 0 ? "" : "text-muted-foreground"}`}
+        >
+          {name}
+        </span>
+        <span className="hidden shrink-0 text-[11px] text-muted-foreground sm:inline">
+          {onCount > 0 ? `${onCount} / ` : ""}
+          {below.length}
+        </span>
+        <Button
+          variant="link"
+          size="sm"
+          className="h-auto shrink-0 p-0 text-xs opacity-0 group-hover:opacity-100 focus:opacity-100"
+          onClick={() => onChange(showDevices(hideAllDevices(choices), ids))}
+        >
+          {t("only")}
+        </Button>
+      </Row>
+    );
+  };
   const devicesTab = (
     <>
       <div className="flex items-center gap-1.5 px-1 pb-2">
@@ -1398,6 +1499,23 @@ export function LayerPanel({
           aria-label={t("Search devices")}
         />
         {activeToggle}
+        <Select
+          value={deviceGrouping}
+          onValueChange={(v) => setDeviceGrouping(v as DeviceGrouping)}
+        >
+          <SelectTrigger
+            size="sm"
+            className="w-auto shrink-0 gap-1 px-2 text-xs"
+            aria-label={t("Arrange the rows")}
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="tracking">{t("Per tracking")}</SelectItem>
+            <SelectItem value="flat">{t("Ungrouped")}</SelectItem>
+            <SelectItem value="types">{t("Per type")}</SelectItem>
+          </SelectContent>
+        </Select>
         <Button
           variant="outline"
           size="icon"
@@ -1418,101 +1536,43 @@ export function LayerPanel({
           </div>
         )}
         {deviceSections.map((section) => {
-          const all = [...section.unassigned, ...section.tracking];
-          const ids = all.map((d) => d.device_id);
-          const onCount = ids.filter((id) => isDeviceShown(id, choices)).length;
+          const all = section.devices;
           const foldKey = `dev:${section.key}`;
           const open = !section.name || expanded.has(foldKey) || Boolean(term);
-          const openU = expanded.has(`${foldKey}:u`) || Boolean(term);
-          const openT = expanded.has(`${foldKey}:t`) || Boolean(term);
-          const foldButton = (key: string, isOpen: boolean) => (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-6 shrink-0"
-              aria-label={isOpen ? t("Collapse") : t("Expand")}
-              onClick={() => flip(key)}
-            >
-              {isOpen ? (
-                <ChevronDown className="size-4" />
-              ) : (
-                <ChevronRight className="size-4" />
-              )}
-            </Button>
-          );
+          const base = section.name ? 1 : 0;
           return (
             <div key={section.key}>
-              {section.name && (
-                <Row depth={0} header>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="size-6 shrink-0"
-                    aria-label={open ? t("Collapse") : t("Expand")}
-                    onClick={() => flip(foldKey)}
-                  >
-                    {open ? (
-                      <ChevronDown className="size-4" />
-                    ) : (
-                      <ChevronRight className="size-4" />
-                    )}
-                  </Button>
-                  <Check
-                    checked={ids.length > 0 && onCount === ids.length}
-                    indeterminate={onCount > 0 && onCount < ids.length}
-                    label={section.name}
-                    onChange={(v) =>
-                      onChange(
-                        v
-                          ? showDevices(choices, ids)
-                          : hideDevices(choices, ids),
-                      )
-                    }
-                  />
-                  <span
-                    className={`${nameClass} font-semibold ${onCount > 0 ? "" : "text-muted-foreground"}`}
-                  >
-                    {section.name}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    {onCount > 0 ? `${onCount} / ` : ""}
-                    {all.length}
-                  </span>
-                </Row>
-              )}
-              {open && section.unassigned.length > 0 && (
-                <Row depth={section.name ? 1 : 0} header>
-                  {foldButton(`${foldKey}:u`, openU)}
-                  <span className={`${nameClass} font-semibold`}>
-                    {t("Without an entity")}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    {section.unassigned.length}
-                  </span>
-                </Row>
-              )}
-              {open && openU && section.unassigned.map(deviceRow)}
-              {open && section.tracking.length > 0 && (
-                <Row depth={section.name ? 1 : 0} header>
-                  {foldButton(`${foldKey}:t`, openT)}
-                  <span className={`${nameClass} font-semibold`}>
-                    {t("Tracking an entity")}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    {section.tracking.length}
-                  </span>
-                </Row>
-              )}
-              {open && openT && section.tracking.map(deviceRow)}
+              {section.name &&
+                deviceHeader(foldKey, section.name, all, 0, open)}
+              {open &&
+                section.parts.map((part) => {
+                  const partKey = `${foldKey}:${part.key}`;
+                  const partOpen = expanded.has(partKey) || Boolean(term);
+                  return (
+                    <div key={part.key}>
+                      {deviceHeader(
+                        partKey,
+                        part.name,
+                        part.devices,
+                        base,
+                        partOpen,
+                      )}
+                      {partOpen &&
+                        part.devices.map((d) => deviceRow(d, base + 1))}
+                    </div>
+                  );
+                })}
+              {open &&
+                section.parts.length === 0 &&
+                all.map((d) => deviceRow(d, base))}
             </div>
           );
         })}
       </div>
       {footer(
         deviceSections.flatMap((sec) => [
-          `dev:${sec.key}`,
-          `dev:${sec.key}:u`,
-          `dev:${sec.key}:t`,
+          ...(sec.name ? [`dev:${sec.key}`] : []),
+          ...sec.parts.map((part) => `dev:${sec.key}:${part.key}`),
         ]),
         shownDevices,
         devices.length,
@@ -1833,6 +1893,21 @@ export function LayerPanel({
           </Button>
         </span>
       </div>
+      {focusName && (
+        // the ticks below are what shows again; a change here ends the focus by itself
+        <button
+          type="button"
+          className="mx-3 mt-1 flex items-center gap-1.5 rounded-md border border-primary bg-primary/10 px-2 py-1 text-left text-xs text-primary"
+          title={t("End the focus on {{name}}", { name: focusName })}
+          onClick={onEndFocus}
+        >
+          <Focus className="size-3.5 shrink-0" />
+          <span className="min-w-0 flex-1 truncate">
+            {t("Only {{name}} on the map", { name: focusName })}
+          </span>
+          <X className="size-3.5 shrink-0" />
+        </button>
+      )}
       <Tabs
         value={tab}
         onValueChange={(v) => {

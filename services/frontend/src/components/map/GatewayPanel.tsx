@@ -7,7 +7,12 @@ import { Link } from "react-router";
 import { api } from "@/api/client";
 import { queryKeys } from "@/api/queryKeys";
 import type { CoverageResponse, GatewayDetail } from "@/api/types";
-import { HeardButton, MapPanel, PanelRow } from "@/components/map/MapObjectPanel";
+import {
+  FocusButton,
+  HeardButton,
+  MapPanel,
+  PanelRow,
+} from "@/components/map/MapObjectPanel";
 import { GatewayLocationDialog } from "@/components/network/GatewayLocationDialog";
 import { CountUp } from "@/components/common/CountUp";
 import { StatusBadge } from "@/components/common/StatusBadge";
@@ -33,6 +38,8 @@ export function GatewayPanel({
   onClose,
   heard,
   onToggleHeard,
+  focused,
+  onToggleFocus,
   coverage,
 }: {
   projectId: string;
@@ -45,6 +52,8 @@ export function GatewayPanel({
   /** The heard positions of this gateway are on (decision D373). */
   heard: boolean;
   onToggleHeard: () => void;
+  focused: boolean;
+  onToggleFocus: () => void;
   /** The selection's read, for the count beside the button. */
   coverage: CoverageResponse | undefined;
 }) {
@@ -109,6 +118,7 @@ export function GatewayPanel({
       footer={
         <>
           <HeardButton on={heard} onToggle={onToggleHeard} gateway />
+          <FocusButton on={focused} onToggle={onToggleFocus} />
           {g && can("project:write") && !allProjects && (
             <Button
               variant="outline"

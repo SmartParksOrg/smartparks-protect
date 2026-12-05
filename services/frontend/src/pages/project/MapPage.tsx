@@ -4,6 +4,7 @@ import {
   Bell,
   Compass,
   Flame,
+  Focus,
   Layers,
   ListTree,
   LocateFixed,
@@ -13,6 +14,7 @@ import {
   Plus,
   Route,
   Ruler,
+  X,
 } from "lucide-react";
 import * as maplibregl from "maplibre-gl";
 import { toast } from "sonner";
@@ -170,6 +172,13 @@ import { useTrackLengthLabel } from "@/components/map/useTrackLengthLabel";
 import { useMap } from "@/components/map/useMap";
 import { useGroups } from "@/hooks/useGroups";
 import { rememberScope, usePreference } from "@/hooks/usePreference";
+import {
+  entityInFocus,
+  focusLayers,
+  type MapFocus,
+  sameFocus,
+  toggledFocus,
+} from "@/components/map/focus";
 import { useProjectStream } from "@/hooks/useProjectStream";
 import { useNow } from "@/hooks/useNow";
 import { useIsPhone } from "@/hooks/useMediaQuery";
@@ -570,14 +579,28 @@ export function MapPage() {
     "map_layers_active_only",
     true,
   );
+  // focus (Tim, 2026-12-05): one entity, device or gateway alone on the map for a while. It
+  // lies over the layer choices and is never stored; a change in the layers panel ends it
+  // (kept with its project, so another project starts without one)
+  const [focusOf, setFocusOf] = useState<{
+    projectId: string;
+    focus: MapFocus;
+  } | null>(null);
+  const focus = focusOf?.projectId === projectId ? focusOf.focus : null;
+  const setFocus = useCallback(
+    (next: MapFocus | null) =>
+      setFocusOf(next ? { projectId, focus: next } : null),
+    [projectId],
+  );
   const visibleFeatures = useMemo(
     () =>
-      currentFeatures?.filter(
-        (f) =>
-          isVisible(f.properties, layers, groups.data, allProjects) &&
-          (!activeOnly ||
-            f.properties.status === "active" ||
-            f.properties.entity_id === selectedId),
+      currentFeatures?.filter((f) =>
+        focus
+          ? entityInFocus(focus, f.properties.entity_id)
+          : isVisible(f.properties, layers, groups.data, allProjects) &&
+            (!activeOnly ||
+              f.properties.status === "active" ||
+              f.properties.entity_id === selectedId),
       ),
     [
       currentFeatures,
@@ -586,18 +609,20 @@ export function MapPage() {
       allProjects,
       activeOnly,
       selectedId,
+      focus,
     ],
   );
   const visibleDevices = useMemo(
     () =>
-      (deviceFeatures ?? []).filter(
-        (f) =>
-          f.geometry &&
-          ((isDeviceShown(f.properties.device_id, layers) &&
-            (!activeOnly || f.properties.status === "active")) ||
-            f.properties.device_id === selectedDeviceId),
+      (deviceFeatures ?? []).filter((f) =>
+        focus
+          ? f.geometry && sameFocus(focus, "device", f.properties.device_id)
+          : f.geometry &&
+            ((isDeviceShown(f.properties.device_id, layers) &&
+              (!activeOnly || f.properties.status === "active")) ||
+              f.properties.device_id === selectedDeviceId),
       ),
-    [deviceFeatures, layers, selectedDeviceId, activeOnly],
+    [deviceFeatures, layers, selectedDeviceId, activeOnly, focus],
   );
   const features = useQuery({
     queryKey: queryKeys.features(projectId),
@@ -627,6 +652,15 @@ export function MapPage() {
       ),
     [layers, gateways.data],
   );
+  const gatewayLayers = useMemo(
+    () =>
+      focusLayers(
+        layers,
+        focus,
+        (gateways.data ?? []).map((g) => g.id),
+      ),
+    [layers, focus, gateways.data],
+  );
   // what the enabled layers actually put on the map (Tim, 2026-09-21): the entities and the
   // devices that are shown, the gateways of the gateway layer and the project's features.
   // The fit uses this, so choosing a project brings into view what the person can see there
@@ -636,13 +670,20 @@ export function MapPage() {
       ...(visibleFeatures ?? []),
       ...visibleDevices,
       ...(gateways.data ?? []).filter(
-        (g) => g.geometry && isGatewayVisible(g.id, layers, g.status),
+        (g) => g.geometry && isGatewayVisible(g.id, gatewayLayers, g.status),
       ),
       ...(features.data?.items ?? []).filter(
         (f) => f.geometry && isFeatureVisible(f, layers),
       ),
     ],
-    [visibleFeatures, visibleDevices, gateways.data, features.data, layers],
+    [
+      visibleFeatures,
+      visibleDevices,
+      gateways.data,
+      features.data,
+      layers,
+      gatewayLayers,
+    ],
   );
   const coverageParams = useMemo(
     () => ({
@@ -1586,7 +1627,9 @@ export function MapPage() {
     setGateways(
       map,
       gateways.data
-        .filter((g) => g.geometry && isGatewayVisible(g.id, layers, g.status))
+        .filter(
+          (g) => g.geometry && isGatewayVisible(g.id, gatewayLayers, g.status),
+        )
         .map((g) => ({
           type: "Feature",
           geometry: g.geometry as unknown as GeoJSON.Geometry,
@@ -1598,7 +1641,7 @@ export function MapPage() {
           },
         })),
     );
-  }, [mapRef, ready, gateways.data, layers]);
+  }, [mapRef, ready, gateways.data, gatewayLayers]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -2149,6 +2192,17 @@ export function MapPage() {
     },
   ];
 
+  const focusName = !focus
+    ? ""
+    : ((focus.kind === "entity"
+        ? currentFeatures?.find((f) => f.properties.entity_id === focus.id)
+            ?.properties.name
+        : focus.kind === "device"
+          ? deviceFeatures?.find((f) => f.properties.device_id === focus.id)
+              ?.properties.name
+          : gateways.data?.find((g) => g.id === focus.id)?.display_name) ??
+      t("one object"));
+
   return (
     <div className="relative min-h-0 flex-1 overflow-hidden">
       <div ref={container} className="absolute! inset-0 z-0" />
@@ -2158,6 +2212,19 @@ export function MapPage() {
           items={[layersItem, feedItem]}
           label={t("Layers and feed")}
         />
+        {focus && (
+          <button
+            type="button"
+            className="flex h-9 max-w-52 min-w-0 items-center gap-1.5 rounded-md border border-primary bg-background px-2 text-sm text-primary shadow-sm hover:bg-muted"
+            title={t("End the focus on {{name}}", { name: focusName })}
+            aria-label={t("End the focus on {{name}}", { name: focusName })}
+            onClick={() => setFocus(null)}
+          >
+            <Focus className="size-4 shrink-0" />
+            <span className="truncate">{focusName}</span>
+            <X className="size-4 shrink-0" />
+          </button>
+        )}
       </div>
       {/* the control strips, rendered into the map's own top right and bottom right stacks */}
       {stripHost &&
@@ -2317,6 +2384,8 @@ export function MapPage() {
             onRetryCoverage={() => void coverage.refetch()}
             coverageLoading={layers.coverage && coverage.isFetching}
             choices={layers}
+            focusName={focusName}
+            onEndFocus={() => setFocus(null)}
             trackedIds={trackedIds}
             trackLabel={trackLengthLabel}
             heatIds={heatIds}
@@ -2360,7 +2429,10 @@ export function MapPage() {
                 trackLength,
               )
             }
-            onChange={setLayers}
+            onChange={(next) => {
+              setFocus(null);
+              setLayers(next);
+            }}
             onClose={() => setPanelOpen(false)}
             onToggleTrack={(id) =>
               setTracked(
@@ -2440,6 +2512,10 @@ export function MapPage() {
             onToggleHeat={() => toggleHeat(selected.entity_id)}
             heard={heardIds.includes(selected.entity_id)}
             onToggleHeard={() => toggleHeard(selected.entity_id)}
+            focused={sameFocus(focus, "entity", selected.entity_id)}
+            onToggleFocus={() =>
+              setFocus(toggledFocus(focus, "entity", selected.entity_id))
+            }
             following={following}
             onToggleFollow={() =>
               setFollowPausedFor(following ? followKey : null)
@@ -2491,6 +2567,20 @@ export function MapPage() {
             onToggleHeard={() =>
               toggleDeviceHeard(selectedDevice.properties.device_id)
             }
+            focused={sameFocus(
+              focus,
+              "device",
+              selectedDevice.properties.device_id,
+            )}
+            onToggleFocus={() =>
+              setFocus(
+                toggledFocus(
+                  focus,
+                  "device",
+                  selectedDevice.properties.device_id,
+                ),
+              )
+            }
             following={following}
             onToggleFollow={() =>
               setFollowPausedFor(following ? followKey : null)
@@ -2523,6 +2613,10 @@ export function MapPage() {
             onClose={() => selectGateway(null)}
             heard={heardGatewayIds.includes(selectedGatewayId)}
             onToggleHeard={() => toggleGatewayHeard(selectedGatewayId)}
+            focused={sameFocus(focus, "gateway", selectedGatewayId)}
+            onToggleFocus={() =>
+              setFocus(toggledFocus(focus, "gateway", selectedGatewayId))
+            }
             coverage={heardCoverage.data}
           />
         )}

@@ -6,6 +6,9 @@ All notable changes to Smart Parks Protect are recorded here. The format follows
 
 ### Added
 
+- **A setting from the live map** (Tim, 2026-12-05, decision D471). The command button on the panel of a device or an entity now also asks for a setting or changes one. A "Setting" tile opens short steps in the same sheet: a topic, a setting with its value, then "Ask the device" or "Change", and for a change the new value in plain words with a button that is pressed and held. Changes that need the device's name typed, another network or several settings at once stay on the Settings tab, one tap away.
+- **The Devices tab of the map's layers works like the Entities tab** (Tim, 2026-12-05, decision D472): a tick on "Without an entity" and "Tracking an entity" shows or hides all devices below, with "only", and the rows can be arranged per tracking, ungrouped or per device type.
+- **Focus on the live map** (Tim, 2026-12-05, decision D473). A button on the panel of an entity, a device or a gateway shows only that one and hides the other entities, devices and gateways; pressing it again brings back what was shown. A chip on the map names the focus and ends it, and so does any change in the layers panel.
 - **Active only on the live map** (Tim, 2026-12-05): a small toggle in the layer panel's Entities and Devices tabs, on by default, leaves inactive entities and devices out of the lists and off the map (D469).
 - **Caracal** as an entity type, with the bobcat's icon for now (D468, migration 0074).
 - **What needs attention, in the device and entity lists** (Tim, 2026-12-04, decision D464). A column "Attention" shows an amber sign for a device whose clock runs ahead, that sent data from before it joined a project or before its first entity, or that is active and sending on no entity; and for an entity whose device has one of these, or that is active and lost its device. A tap says what, with the dates. The column can be hidden like any other.
