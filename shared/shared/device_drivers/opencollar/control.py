@@ -542,6 +542,21 @@ def _interpret_confirmation(context: ResponseContext) -> CommandResult | None:
     return None
 
 
+def _interpret_logs(context: ResponseContext) -> CommandResult | None:
+    """A request for stored records is answered by the records themselves: the first flash
+    log message after the command went out (port 29, `records.stored`) shows the device is
+    sending them, whether or not its own confirmation was heard (Tim's SP051307, 2026-12-05:
+    45 log messages came and the command stayed at transmitted)."""
+    answer = _interpret_confirmation(context)
+    if answer is not None:
+        return answer
+    if context.records.stored:
+        return CommandResult(
+            confirmed=True, detail={"response": "the device is sending its logs (port 29)"}
+        )
+    return None
+
+
 PORT_VALUES = 30
 
 CONTROL_ACTIONS: dict[str, ControlAction] = {
@@ -703,7 +718,7 @@ CONTROL_ACTIONS: dict[str, ControlAction] = {
         encode=_offload(OFFLOAD_UNCONFIRMED),
         permission=Permission.DEVICES_CONTROL,
         confirmation=ConfirmationPolicy.NONE,
-        interpret=_interpret_confirmation,
+        interpret=_interpret_logs,
         gated=True,
         risk=command_risk("cmd_offload_start"),
         unavailable=_needs("cmd_offload_start", air_only=True),
@@ -722,7 +737,7 @@ CONTROL_ACTIONS: dict[str, ControlAction] = {
         encode=_offload(OFFLOAD_ALL, fallback="cmd_flash_get_all"),
         permission=Permission.DEVICES_CONTROL,
         confirmation=ConfirmationPolicy.CONFIRM,
-        interpret=_interpret_confirmation,
+        interpret=_interpret_logs,
         gated=True,
         risk=command_risk("cmd_flash_get_all"),
         unavailable=_needs("cmd_offload_start", "cmd_flash_get_all", air_only=True),

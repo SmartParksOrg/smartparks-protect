@@ -3869,5 +3869,9 @@
   "Read from the accelerometer samples.": "Afgelezen uit de metingen van de versnellingsmeter.",
   "Read from the positions.": "Afgelezen uit de posities.",
   "still {{days}} d": "stil {{days}} d",
-  "still {{hours}} h": "stil {{hours}} u"
+  "still {{hours}} h": "stil {{hours}} u",
+  "Confirmed": "Bevestigd",
+  "Made": "Gemaakt",
+  "Sent": "Verzonden",
+  "Waits for the device until {{time}}": "Wacht op het apparaat tot {{time}}"
 }

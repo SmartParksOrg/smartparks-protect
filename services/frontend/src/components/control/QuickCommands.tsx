@@ -201,7 +201,7 @@ export function QuickCommands({ deviceId }: { deviceId: string }) {
         {shown && (
           <Link
             to={`/projects/${shown.command.project_id}/control/commands?command=${shown.command.id}`}
-            className="mb-2 flex items-center gap-2 rounded-md border px-2 py-1.5 text-sm hover:bg-muted/50"
+            className="mb-1 flex items-center gap-2 rounded-md border px-2 py-1.5 text-sm hover:bg-muted/50"
           >
             <span
               className={cn(
@@ -225,9 +225,14 @@ export function QuickCommands({ deviceId }: { deviceId: string }) {
             <ArrowUpRight className="size-4 shrink-0 text-muted-foreground" />
           </Link>
         )}
-        <div className="grid grid-cols-3 gap-1">
-          {quick
-            .filter((a) => a.quick.tone !== "danger")
+        {/* one tight grid; what cannot be undone comes last, in red */}
+        <div className="grid grid-cols-4">
+          {[...quick]
+            .sort(
+              (a, b) =>
+                Number(a.quick.tone === "danger") -
+                Number(b.quick.tone === "danger"),
+            )
             .map((a) => (
               <Tile
                 key={a.key}
@@ -237,21 +242,6 @@ export function QuickCommands({ deviceId }: { deviceId: string }) {
               />
             ))}
         </div>
-        {/* what cannot be undone stands apart */}
-        {quick.some((a) => a.quick.tone === "danger") && (
-          <div className="mt-1 grid grid-cols-3 gap-1 border-t pt-1">
-            {quick
-              .filter((a) => a.quick.tone === "danger")
-              .map((a) => (
-                <Tile
-                  key={a.key}
-                  action={a}
-                  busy={send.isPending}
-                  onSend={() => send.mutate(a)}
-                />
-              ))}
-          </div>
-        )}
       </PopoverContent>
     </Popover>
   );
@@ -330,13 +320,13 @@ function Tile({
           : t(action.quick.label)
       }
       className={cn(
-        "flex touch-none flex-col items-center gap-1 rounded-md px-1 py-2 text-center text-xs select-none hover:bg-muted/60 disabled:opacity-40 disabled:hover:bg-transparent",
+        "flex touch-none flex-col items-center gap-0.5 rounded-md px-0.5 py-1.5 text-center text-xs select-none hover:bg-muted/60 disabled:opacity-40 disabled:hover:bg-transparent",
         tone === "danger" && "text-destructive",
         tone === "costly" && "text-amber-700",
       )}
       {...held}
     >
-      <span className="relative inline-flex size-9 items-center justify-center">
+      <span className="relative inline-flex size-8 items-center justify-center">
         {hold && (
           <svg viewBox="0 0 36 36" className="absolute inset-0 -rotate-90">
             <circle

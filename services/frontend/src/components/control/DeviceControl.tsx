@@ -24,6 +24,7 @@ import type {
   RouteOption,
 } from "@/api/types";
 import { Callout } from "@/components/common/Callout";
+import { CommandSteps } from "@/components/control/CommandSteps";
 import {
   DownlinkPreview,
   ProfileText,
@@ -302,18 +303,6 @@ export function ParameterFields({
   );
 }
 
-const STAGES = [
-  "created",
-  "encoded",
-  "submitted",
-  "accepted_by_network",
-  "queued",
-  "scheduled",
-  "transmitted",
-  "acknowledged",
-  "confirmed_by_device",
-];
-
 /** The lifecycle of one command: every stage the platform reported, nothing invented (architecture 17.4). */
 export function CommandDetailDialog({
   commandId,
@@ -337,7 +326,6 @@ export function CommandDetailDialog({
         : 5_000,
   });
   const d = detail.data;
-  const reached = new Set(d?.executions.map((e) => e.status));
   return (
     <Dialog open={commandId !== null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
@@ -362,16 +350,11 @@ export function CommandDetailDialog({
                 {d.command.error_message}
               </Callout>
             )}
-            <ol className="flex flex-wrap gap-1">
-              {STAGES.map((stage) => (
-                <li
-                  key={stage}
-                  className={`rounded px-2 py-0.5 text-xs ${reached.has(stage) ? "bg-brand-green-light/40" : "bg-muted text-muted-foreground"}`}
-                >
-                  {stage.replaceAll("_", " ")}
-                </li>
-              ))}
-            </ol>
+            <CommandSteps
+              reached={d.executions.map((e) => e.status)}
+              status={d.command.status}
+              waitsUntil={d.command.expires_at}
+            />
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <span className="text-muted-foreground">{t("Payload")}</span>
@@ -387,10 +370,6 @@ export function CommandDetailDialog({
                 <div className="font-mono text-xs">
                   {d.command.provider_ref ?? "none"}
                 </div>
-              </div>
-              <div>
-                <span className="text-muted-foreground">{t("Expires")}</span>
-                <div>{formatTime(d.command.expires_at)}</div>
               </div>
               {d.command.trace_id && projectId && (
                 <div>

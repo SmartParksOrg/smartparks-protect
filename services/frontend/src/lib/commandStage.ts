@@ -20,6 +20,47 @@ export function stageOf(status: string): CommandStage {
   }
 }
 
+export type StepState = "done" | "current" | "todo" | "failed" | "expired";
+
+export interface CommandStep {
+  key: string;
+  label: string;
+  state: StepState;
+}
+
+/** The four steps of a command's way, each standing for the stages the networks report. */
+const STEPS = [
+  { key: "made", label: t("Made"), stages: ["created", "encoded"] },
+  {
+    key: "network",
+    label: t("Network"),
+    stages: ["submitted", "accepted_by_network", "queued", "scheduled"],
+  },
+  { key: "sent", label: t("Sent"), stages: ["transmitted", "acknowledged"] },
+  { key: "confirmed", label: t("Confirmed"), stages: ["confirmed_by_device"] },
+];
+
+/** A command's way as connected steps. A network does not report every stage, so a step
+ * counts as passed when a later one was reached; the step after the last one reached is
+ * where the command waits now, or where it ended without an answer. */
+export function stepsOf(
+  reached: Iterable<string>,
+  status: string,
+): CommandStep[] {
+  const seen = new Set(reached);
+  let last = -1;
+  STEPS.forEach((step, i) => {
+    if (step.stages.some((s) => seen.has(s))) last = i;
+  });
+  const end: StepState | null =
+    status === "expired" ? "expired" : status === "failed" ? "failed" : null;
+  return STEPS.map((step, i) => ({
+    key: step.key,
+    label: step.label,
+    state: i <= last ? "done" : i === last + 1 ? (end ?? "current") : "todo",
+  }));
+}
+
 /** The two words of each command on the map, as the drivers give them, marked here so the
  * catalogues hold them (the extractor reads `t(` alone). */
 export const QUICK_LABELS = [

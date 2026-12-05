@@ -141,5 +141,6 @@ async def test_expiry(db, world):
     await db.refresh(stale)
     await db.refresh(fresh)
     assert stale.status == CommandStatus.EXPIRED and stale.error_code == "COMMAND_EXPIRED"
+    assert stale.error_message.startswith("no answer from the device within")
     assert fresh.status == CommandStatus.QUEUED
     assert [m[1]["command_id"] for m in messages] == [str(stale.id)]

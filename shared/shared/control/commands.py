@@ -737,7 +737,11 @@ async def expire_commands(session: AsyncSession) -> list[tuple[str, dict[str, An
     messages = []
     for command in rows:
         command.error_code = ErrorCode.COMMAND_EXPIRED
-        command.error_message = f"no final state within the action's expiry ({command.expires_at})"
+        waited = (command.expires_at or now) - command.created_at
+        hours = max(1, round(waited.total_seconds() / 3600))
+        command.error_message = (
+            f"no answer from the device within {hours} h; Protect stopped waiting"
+        )
         if await _record(session, command, CommandStatus.EXPIRED, "expiry"):
             messages.append(command_message(command))
     return messages

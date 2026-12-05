@@ -171,3 +171,17 @@ def test_position_request_confirmed_by_port_2_fix():
         )
         is None
     )
+
+
+def test_a_log_request_is_answered_by_the_logs_themselves():
+    """Tim's SP051307 on 2026-12-05: the log messages came in and the command stayed at
+    transmitted, because only the device's own confirmation counted."""
+    for key in ("REQUEST_NEW_LOGS", "REQUEST_ALL_LOGS"):
+        interpret = CONTROL_ACTIONS[key].interpret
+        assert interpret is not None
+        assert interpret(_context()) is None
+        answer = interpret(_context(stored=True))
+        assert answer is not None and answer.confirmed
+        assert "logs" in answer.detail["response"]
+    # a stored stream says nothing about another command
+    assert CONTROL_ACTIONS["RESET_GPS"].interpret(_context(stored=True)) is None
