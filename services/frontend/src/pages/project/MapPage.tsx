@@ -564,22 +564,40 @@ export function MapPage() {
     },
     [setParams, setPreferredHeat],
   );
+  // only what is in use, in the layer panel and on the map (decision D469); what is selected
+  // stays, so a link to an inactive entity still opens on it
+  const [activeOnly, setActiveOnly] = usePreference<boolean>(
+    "map_layers_active_only",
+    true,
+  );
   const visibleFeatures = useMemo(
     () =>
-      currentFeatures?.filter((f) =>
-        isVisible(f.properties, layers, groups.data, allProjects),
+      currentFeatures?.filter(
+        (f) =>
+          isVisible(f.properties, layers, groups.data, allProjects) &&
+          (!activeOnly ||
+            f.properties.status === "active" ||
+            f.properties.entity_id === selectedId),
       ),
-    [currentFeatures, layers, groups.data, allProjects],
+    [
+      currentFeatures,
+      layers,
+      groups.data,
+      allProjects,
+      activeOnly,
+      selectedId,
+    ],
   );
   const visibleDevices = useMemo(
     () =>
       (deviceFeatures ?? []).filter(
         (f) =>
           f.geometry &&
-          (isDeviceShown(f.properties.device_id, layers) ||
+          ((isDeviceShown(f.properties.device_id, layers) &&
+            (!activeOnly || f.properties.status === "active")) ||
             f.properties.device_id === selectedDeviceId),
       ),
-    [deviceFeatures, layers, selectedDeviceId],
+    [deviceFeatures, layers, selectedDeviceId, activeOnly],
   );
   const features = useQuery({
     queryKey: queryKeys.features(projectId),
@@ -2312,6 +2330,8 @@ export function MapPage() {
             onToggleDeviceHeard={toggleDeviceHeard}
             onToggleGatewayHeard={toggleGatewayHeard}
             devices={(deviceFeatures ?? []).map((f) => f.properties)}
+            activeOnly={activeOnly}
+            onActiveOnly={setActiveOnly}
             projects={
               allProjects
                 ? (projectList.data?.items ?? []).map((p) => ({

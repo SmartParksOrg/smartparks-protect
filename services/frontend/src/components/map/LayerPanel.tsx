@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import {
   ArrowDownAZ,
   ArrowDownUp,
+  ListFilter,
   ChevronDown,
   ChevronRight,
   Flame,
@@ -89,6 +90,7 @@ import {
 } from "@/components/ui/select";
 import { useIsPhone } from "@/hooks/useMediaQuery";
 import { usePreference } from "@/hooks/usePreference";
+import { cn } from "@/lib/utils";
 import { useNow } from "@/hooks/useNow";
 import { ObjectPicture } from "@/components/common/ObjectPicture";
 import { LoadingBar } from "@/components/common/LoadingBar";
@@ -226,7 +228,7 @@ function Locate({ onClick, label }: { onClick: () => void; label: string }) {
  * features, recent events and coverage, one tab each with search, show and hide per row, a fold
  * toggle and one show-or-hide toggle, and a way to the object on the map. */
 export function LayerPanel({
-  entities,
+  entities: allEntities,
   groups,
   features,
   events,
@@ -249,7 +251,9 @@ export function LayerPanel({
   onToggleHeard,
   onToggleDeviceHeard,
   onToggleGatewayHeard,
-  devices,
+  devices: allDevices,
+  activeOnly,
+  onActiveOnly,
   trackedDeviceIds,
   projects,
   onChange,
@@ -294,6 +298,10 @@ export function LayerPanel({
   trackLabel: string;
   /** The device layer (decision D113): every device assigned to the project today. */
   devices: DeviceFeatureProperties[];
+  /** Only what is in use (decision D469): entities and devices with the status active, in
+   * the lists and on the map. On unless the person switched it off. */
+  activeOnly: boolean;
+  onActiveOnly: (next: boolean) => void;
   trackedDeviceIds: string[];
   /** In the all-projects scope (decision D117): the projects, each the top level of its
    * groups, entities and devices. */
@@ -318,6 +326,34 @@ export function LayerPanel({
     ? "shrink-0 whitespace-nowrap"
     : "min-w-0 flex-1 truncate";
   const deviceNameClass = nameClass;
+  const entities = useMemo(
+    () =>
+      activeOnly
+        ? allEntities.filter((e) => e.status === "active")
+        : allEntities,
+    [allEntities, activeOnly],
+  );
+  const devices = useMemo(
+    () =>
+      activeOnly ? allDevices.filter((d) => d.status === "active") : allDevices,
+    [allDevices, activeOnly],
+  );
+  const activeToggle = (
+    <Button
+      variant="outline"
+      size="icon"
+      className={cn(
+        "size-8 shrink-0",
+        activeOnly && "border-primary bg-primary/10 text-primary",
+      )}
+      aria-pressed={activeOnly}
+      aria-label={t("Active only")}
+      title={activeOnly ? t("Active only") : t("Inactive shown too")}
+      onClick={() => onActiveOnly(!activeOnly)}
+    >
+      <ListFilter className="size-4" />
+    </Button>
+  );
   const [tab, setTab] = useState<Tab>("entities");
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<Sort>("recent");
@@ -751,6 +787,7 @@ export function LayerPanel({
           className="h-8"
           aria-label={t("Search layers")}
         />
+        {activeToggle}
         <Select
           value={grouping}
           onValueChange={(v) => setGrouping(v as Grouping)}
@@ -1360,6 +1397,7 @@ export function LayerPanel({
           className="h-8"
           aria-label={t("Search devices")}
         />
+        {activeToggle}
         <Button
           variant="outline"
           size="icon"

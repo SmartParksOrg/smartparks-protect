@@ -3873,5 +3873,7 @@
   "Confirmed": "Bevestigd",
   "Made": "Gemaakt",
   "Sent": "Verzonden",
-  "Waits for the device until {{time}}": "Wacht op het apparaat tot {{time}}"
+  "Waits for the device until {{time}}": "Wacht op het apparaat tot {{time}}",
+  "Active only": "Alleen actief",
+  "Inactive shown too": "Ook inactief getoond"
 }
