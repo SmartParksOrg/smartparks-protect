@@ -454,13 +454,37 @@ def _setting_in(context: ResponseContext, name: str) -> tuple[wire.WireSetting, 
     return None if raw is None else (item, raw)
 
 
+def _reported_value(context: ResponseContext, name: str) -> Any:
+    """The setting's value in this uplink as the catalogue reads it (a number, a switch, a
+    text), so the answer can be said in words and not in bytes alone (decision D475); None
+    when the catalogue of the device's firmware does not know the setting."""
+    # the catalogue reader lives beside the reporting rules, which import the drivers
+    from shared.domain.reporting import driver_catalog
+    from shared.domain.reporting_rules import decode_tlv_values
+
+    catalog = driver_catalog("opencollar", context.firmware_version)
+    for state in context.records.states:
+        frame = state.state.get(f"port_{PORT_SETTINGS}_tlv")
+        if isinstance(frame, dict):
+            found = decode_tlv_values(frame, catalog).get(name)
+            if found is not None:
+                return found["value"]
+    return None
+
+
+def _with_value(detail: dict[str, Any], key: str, value: Any) -> dict[str, Any]:
+    return detail if value is None else {**detail, key: value}
+
+
 def _interpret_setting_write(context: ResponseContext) -> CommandResult | None:
     """The device reports the setting after the write (decision D445): the same bytes confirm
     it, other bytes fail it with both values. A string compares without its padding."""
-    found = _setting_in(context, str(context.parameters.get("setting")))
+    name = str(context.parameters.get("setting"))
+    found = _setting_in(context, name)
     if found is None or not context.payload_hex:
         return None
     item, reported = found
+    value = _reported_value(context, name)
     sent = bytes.fromhex(context.payload_hex)[len(item.address) + 1 :].hex()
     if item.kind == "string":
         same = bytes.fromhex(reported).rstrip(b"\x00") == bytes.fromhex(sent).rstrip(b"\x00")
@@ -468,24 +492,37 @@ def _interpret_setting_write(context: ResponseContext) -> CommandResult | None:
         same = reported == sent
     if same:
         return CommandResult(
-            confirmed=True, detail={"response": "the device reports the new value", "hex": sent}
+            confirmed=True,
+            detail=_with_value(
+                {"response": "the device reports the new value", "hex": sent}, "value", value
+            ),
         )
     return CommandResult(
         confirmed=False,
-        detail={
-            "response": f"the device reports another value ({reported}) than was sent ({sent})",
-            "sent_hex": sent,
-            "reported_hex": reported,
-        },
+        detail=_with_value(
+            {
+                "response": f"the device reports another value ({reported}) than was sent ({sent})",
+                "sent_hex": sent,
+                "reported_hex": reported,
+            },
+            "reported_value",
+            value,
+        ),
     )
 
 
 def _interpret_setting_read(context: ResponseContext) -> CommandResult | None:
-    found = _setting_in(context, str(context.parameters.get("setting")))
+    name = str(context.parameters.get("setting"))
+    found = _setting_in(context, name)
     if found is None:
         return None
     return CommandResult(
-        confirmed=True, detail={"response": "settings uplink on port 3", "hex": found[1]}
+        confirmed=True,
+        detail=_with_value(
+            {"response": "settings uplink on port 3", "hex": found[1]},
+            "value",
+            _reported_value(context, name),
+        ),
     )
 
 

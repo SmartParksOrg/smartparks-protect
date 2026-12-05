@@ -24,6 +24,7 @@ import type {
   RouteOption,
 } from "@/api/types";
 import { Callout } from "@/components/common/Callout";
+import { CommandOutcome } from "@/components/control/CommandOutcome";
 import { CommandSteps } from "@/components/control/CommandSteps";
 import {
   DownlinkPreview,
@@ -76,10 +77,18 @@ import { Switch } from "@/components/ui/switch";
 import { useCommandPreview } from "@/hooks/useCommandPreview";
 import { useMutationToast } from "@/hooks/useMutationToast";
 import { useWebBle } from "@/hooks/useWebBle";
-import { formatAgo, formatTime } from "@/lib/format";
+import { type CommandStage, commandName, stageOf } from "@/lib/commandStage";
+import { channelLabel, formatAgo, formatTime } from "@/lib/format";
 import { fromHex, hex } from "@/lib/opencollar-ble";
 import { cn } from "@/lib/utils";
 import { isServerAdmin, useAuthStore } from "@/stores/auth";
+
+const STAGE_BADGE: Record<CommandStage, string> = {
+  waiting: "bg-amber-500/15 text-amber-700",
+  sent: "bg-sky-500/15 text-sky-700",
+  done: "bg-emerald-600/15 text-emerald-700",
+  failed: "bg-destructive/15 text-destructive",
+};
 
 const ROUTE_LABELS: Record<string, string> = {
   lorawan: "LoRaWAN",
@@ -326,17 +335,59 @@ export function CommandDetailDialog({
         : 5_000,
   });
   const d = detail.data;
+  // the action's own name, as the device's driver gives it
+  const actions = useQuery({
+    queryKey: queryKeys.deviceActions(d?.command.device_id ?? ""),
+    queryFn: () =>
+      api.get<ActionAvailability[]>(
+        `/api/v1/devices/${d?.command.device_id}/actions`,
+      ),
+    enabled: Boolean(d),
+  });
+  const action = actions.data?.find((a) => a.key === d?.command.action_key);
+  const name = !d
+    ? t("Command")
+    : action && !d.command.action_key.endsWith("_SETTING")
+      ? t(
+          (action.quick as { label?: string } | null | undefined)?.label ??
+            action.label,
+        )
+      : t(commandName(d.command.action_key));
+  const stage = d ? stageOf(d.command.status) : null;
+  const stageWords = {
+    waiting: t("waiting"),
+    sent: t("sent"),
+    done: t("confirmed"),
+    failed: d?.command.status === "expired" ? t("no answer") : t("failed"),
+  };
+  const by =
+    d?.command.actor.kind === "user"
+      ? t("by a person")
+      : d?.command.actor.kind === "automation"
+        ? t("by an automation")
+        : d
+          ? t("by {{who}}", { who: String(d.command.actor.kind) })
+          : "";
   return (
     <Dialog open={commandId !== null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            {d?.command.action_key ?? t("Command")}{" "}
-            {d && <StatusBadge value={d.command.status} />}
+            {name}
+            {stage && (
+              <span
+                className={cn(
+                  "rounded-full px-2 py-0.5 text-xs font-medium",
+                  STAGE_BADGE[stage],
+                )}
+              >
+                {stageWords[stage]}
+              </span>
+            )}
           </DialogTitle>
           <DialogDescription>
             {d
-              ? `${formatTime(d.command.created_at)} by ${d.command.actor.kind as string}${d.command.route ? `, over ${d.command.route}` : ""}`
+              ? `${formatTime(d.command.created_at)} · ${by}${d.command.route ? ` · ${channelLabel(d.command.route)}` : ""}`
               : t("Loading…")}
           </DialogDescription>
         </DialogHeader>
@@ -355,74 +406,94 @@ export function CommandDetailDialog({
               status={d.command.status}
               waitsUntil={d.command.expires_at}
             />
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <span className="text-muted-foreground">{t("Payload")}</span>
-                <div className="font-mono text-xs">
-                  {t("port")} {d.command.f_port ?? "?"}:{" "}
-                  {d.command.payload_hex ?? "not encoded"}
-                </div>
-              </div>
-              <div>
-                <span className="text-muted-foreground">
-                  {t("Platform reference")}
-                </span>
-                <div className="font-mono text-xs">
-                  {d.command.provider_ref ?? "none"}
-                </div>
-              </div>
-              {d.command.trace_id && projectId && (
-                <div>
-                  <span className="text-muted-foreground">{t("Trace")}</span>
-                  <div>
-                    <Link
-                      className="underline"
-                      to={`/projects/${projectId}/network/traces?trace=${d.command.trace_id}`}
-                    >
-                      {t("view processing trace")}
-                    </Link>
+            <CommandOutcome command={d.command} />
+            {/* the bytes, the references and every stage, for who wants them (decision
+                D475: the dialog opens on the outcome in words) */}
+            <details className="rounded-md border px-3 py-2">
+              <summary className="cursor-pointer text-xs font-medium">
+                {t("Technical details")}
+              </summary>
+              <div className="space-y-4 pt-3">
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="col-span-2">
+                    <span className="text-muted-foreground">{t("Action")}</span>
+                    <div className="font-mono text-xs">
+                      {d.command.action_key} · {d.command.status}
+                    </div>
                   </div>
-                </div>
-              )}
-              {Object.keys(d.command.parameters).length > 0 && (
-                <div className="col-span-2">
-                  <span className="text-muted-foreground">
-                    {t("Parameters")}
-                  </span>
-                  <JsonView value={d.command.parameters} />
-                </div>
-              )}
-              {Object.keys(d.command.result).length > 0 && (
-                <div className="col-span-2">
-                  <span className="text-muted-foreground">
-                    {t("Device response")}
-                  </span>
-                  <JsonView value={d.command.result} />
-                </div>
-              )}
-            </div>
-            <div>
-              <div className="mb-1 font-medium">{t("Timeline")}</div>
-              <ul className="divide-y">
-                {d.executions.map((e) => (
-                  <li
-                    key={e.id}
-                    className="flex flex-wrap items-center gap-2 py-1"
-                  >
-                    <span className="w-40 whitespace-nowrap text-xs text-muted-foreground">
-                      {formatTime(e.time)}
+                  <div>
+                    <span className="text-muted-foreground">
+                      {t("Payload")}
                     </span>
-                    <StatusBadge value={e.status} />
-                    <span className="text-xs">{e.source}</span>
-                    {Object.keys(e.detail).length > 0 && (
-                      <span className="text-xs text-muted-foreground">
-                        {JSON.stringify(e.detail)}
+                    <div className="font-mono text-xs">
+                      {t("port")} {d.command.f_port ?? "?"}:{" "}
+                      {d.command.payload_hex ?? "not encoded"}
+                    </div>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">
+                      {t("Platform reference")}
+                    </span>
+                    <div className="font-mono text-xs">
+                      {d.command.provider_ref ?? "none"}
+                    </div>
+                  </div>
+                  {d.command.trace_id && projectId && (
+                    <div>
+                      <span className="text-muted-foreground">
+                        {t("Trace")}
                       </span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
+                      <div>
+                        <Link
+                          className="underline"
+                          to={`/projects/${projectId}/network/traces?trace=${d.command.trace_id}`}
+                        >
+                          {t("view processing trace")}
+                        </Link>
+                      </div>
+                    </div>
+                  )}
+                  {Object.keys(d.command.parameters).length > 0 && (
+                    <div className="col-span-2">
+                      <span className="text-muted-foreground">
+                        {t("Parameters")}
+                      </span>
+                      <JsonView value={d.command.parameters} />
+                    </div>
+                  )}
+                  {Object.keys(d.command.result).length > 0 && (
+                    <div className="col-span-2">
+                      <span className="text-muted-foreground">
+                        {t("Device response")}
+                      </span>
+                      <JsonView value={d.command.result} />
+                    </div>
+                  )}
+                </div>
+                <div>
+                  <div className="mb-1 font-medium">{t("Timeline")}</div>
+                  <ul className="divide-y">
+                    {d.executions.map((e) => (
+                      <li
+                        key={e.id}
+                        className="flex flex-wrap items-center gap-2 py-1"
+                      >
+                        <span className="w-40 whitespace-nowrap text-xs text-muted-foreground">
+                          {formatTime(e.time)}
+                        </span>
+                        <StatusBadge value={e.status} />
+                        <span className="text-xs">{e.source}</span>
+                        {Object.keys(e.detail).length > 0 && (
+                          <span className="text-xs text-muted-foreground">
+                            {JSON.stringify(e.detail)}
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </details>
           </div>
         )}
       </DialogContent>
@@ -702,7 +773,9 @@ export function DeviceControl({
                 className="flex cursor-pointer flex-wrap items-center gap-2 py-1.5 hover:bg-accent/40"
                 onClick={() => setSelected(c.id)}
               >
-                <span className="font-medium">{c.action_key}</span>
+                <span className="font-medium">
+                  {t(commandName(c.action_key))}
+                </span>
                 <StatusBadge value={c.status} />
                 <span className="text-xs text-muted-foreground">
                   {t("{{ago}} by {{actor}}", {

@@ -13,7 +13,8 @@ import { CommandDetailDialog } from "@/components/control/DeviceControl";
 import { DataTable } from "@/components/data/DataTable";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useProjectStream } from "@/hooks/useProjectStream";
-import { formatTime } from "@/lib/format";
+import { commandName } from "@/lib/commandStage";
+import { channelLabel, formatTime } from "@/lib/format";
 
 const STATUSES = ["queued", "transmitted", "acknowledged", "confirmed_by_device", "failed", "expired"];
 
@@ -31,9 +32,9 @@ export function CommandsPage() {
 
   const columns: ColumnDef<CommandItem, unknown>[] = [
     { header: t("Created"), accessorKey: "created_at", cell: ({ getValue }) => <span className="whitespace-nowrap">{formatTime(getValue<string>())}</span> },
-    { header: t("Action"), accessorKey: "action_key" },
+    { header: t("Action"), accessorKey: "action_key", cell: ({ getValue }) => t(commandName(getValue<string>())) },
     { header: t("Device"), accessorKey: "external_id", cell: ({ row }) => <span className="font-mono text-xs">{row.original.external_id ?? row.original.device_id.slice(0, 8)}</span> },
-    { header: t("Route"), accessorKey: "route" },
+    { header: t("Route"), accessorKey: "route", cell: ({ getValue }) => channelLabel(getValue<string | null>() ?? "") },
     { header: t("Status"), accessorKey: "status", cell: ({ getValue }) => <StatusBadge value={getValue<string>()} /> },
     { header: t("By"), accessorFn: (c) => String(c.actor.kind ?? "") },
     { header: t("Detail"), accessorKey: "error_message", cell: ({ getValue }) => <span className="text-xs text-destructive">{getValue<string | null>() ?? ""}</span> },

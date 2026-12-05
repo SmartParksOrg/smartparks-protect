@@ -73,3 +73,13 @@ export const QUICK_LABELS = [
   t("Reset device"),
   t("Command"),
 ];
+
+/** A command's name for a person where the driver's own label is not at hand (decision
+ * D475): a question about a setting and a change of one in words, every other key as a
+ * sentence ("Request position"). The result goes through the catalogue. */
+export function commandName(key: string): string {
+  if (key === "REQUEST_SETTING") return t("A setting asked");
+  if (key === "SET_SETTING") return t("A setting changed");
+  const words = key.toLowerCase().replaceAll("_", " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}

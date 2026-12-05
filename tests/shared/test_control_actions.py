@@ -185,3 +185,52 @@ def test_a_log_request_is_answered_by_the_logs_themselves():
         assert "logs" in answer.detail["response"]
     # a stored stream says nothing about another command
     assert CONTROL_ACTIONS["RESET_GPS"].interpret(_context(stored=True)) is None
+
+
+def _settings_frame(name: str, raw: str, firmware: str = "8.2.0") -> DecodedState:
+    from shared.device_drivers.opencollar import control, wire
+
+    key = control._tlv_key(wire.setting_of(wire.table_for(firmware), name))
+    return DecodedState(time=T, state={"port_3_tlv": {key: raw}})
+
+
+def test_a_setting_answer_carries_its_value_in_the_catalogues_reading():
+    """The answer to a question is a value a person can read, not bytes alone (D475)."""
+    interpret = CONTROL_ACTIONS["REQUEST_SETTING"].interpret
+    assert interpret is not None
+    result = interpret(
+        ResponseContext(
+            event_type="uplink",
+            records=DecodedRecords(states=[_settings_frame("ublox_send_interval", "2c010000")]),
+            parameters={"setting": "ublox_send_interval"},
+            firmware_version="8.2.0",
+        )
+    )
+    assert result is not None and result.confirmed
+    assert result.detail["hex"] == "2c010000"
+    assert result.detail["value"] == 300
+
+
+def test_a_setting_write_says_the_value_the_device_reports():
+    action = CONTROL_ACTIONS["SET_SETTING"]
+    assert action.interpret is not None
+
+    def answer(raw: str):
+        return action.interpret(
+            ResponseContext(
+                event_type="uplink",
+                records=DecodedRecords(states=[_settings_frame("ublox_send_interval", raw)]),
+                parameters={"setting": "ublox_send_interval", "value": 7200},
+                payload_hex=sent,
+                firmware_version="8.2.0",
+            )
+        )
+
+    from shared.device_drivers.opencollar import wire
+
+    sent = wire.setting_record(wire.table_for("8.2.0"), "ublox_send_interval", 7200)[1].hex()
+    same = answer("201c0000")
+    assert same is not None and same.confirmed and same.detail["value"] == 7200
+    other = answer("2c010000")
+    assert other is not None and not other.confirmed
+    assert other.detail["reported_value"] == 300
