@@ -92,12 +92,12 @@ def test_refusals_carry_the_pipelines_codes_and_words():
             device_name="SP100001",
             device_eui=None,
             source_eui=None,
-            lp0_version=6,
+            lp0_version=7,
             last_f_cnt=None,
         )
     assert (
         unknown_version.value.code == ErrorCode.PAYLOAD_DECODE_FAILED
-        and "version 6" in unknown_version.value.message
+        and "version 7" in unknown_version.value.message
     )
     with pytest.raises(FrameRefused) as bad_keys:
         unwrap_station_frame(

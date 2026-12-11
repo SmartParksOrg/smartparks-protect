@@ -46,8 +46,9 @@ added (decision D327): the `lp0` object is read (`lp0_version`, `source_eui`, `l
 `lp0_window`, `lp0_slot` in the provider metadata), the source EUI names an unknown identity on
 Needs attention and is cross-checked against the EUI of the device the address belongs to (a
 contradiction is `DEVICE_IDENTITY_AMBIGUOUS`, the frame decoded onto nobody), and a metadata
-version other than 5 is refused by name (`METADATA_VERSIONS`), a missing object being an older
-file. The master key is never stored in Protect; nothing here needs it. The 16-bit counter's
+version other than 5 or 6 is refused by name (`METADATA_VERSIONS`), a missing object being an
+older file. Version 6 (decision D478) changed the transport between tracker and station, not
+what a station stores: its lines are read as those of 5. The master key is never stored in Protect; nothing here needs it. The 16-bit counter's
 wrap under unchanged keys is the firmware's limit: Protect keeps `last_f_cnt` and `f_cnt32`, and
 tries the upper half zero first, as the firmware signs.
 

@@ -113,14 +113,18 @@ def test_a_rolled_over_counter_is_read_from_the_last_verified_one():
 
 def test_an_unknown_metadata_version_is_refused_by_name():
     """LP0 v5 writes `lp0.version`; a version Protect has not read the contract of is refused
-    by name (decision D327), a missing one is an older station firmware's file."""
+    by name (decision D327), a missing one is an older station firmware's file. Version 6 stores
+    the same frame as 5 and is read (decision D478)."""
     from shared.connectivity.adapters.lp0_station import METADATA_VERSIONS, Lp0StationAdapter
 
-    assert {5} == METADATA_VERSIONS
+    assert {5, 6} == METADATA_VERSIONS
     assert Lp0StationAdapter.unwrap_frame(SAVED_REPLAY_PACKET, CREDENTIALS).f_cnt == 101
     assert Lp0StationAdapter.unwrap_frame(SAVED_REPLAY_PACKET, CREDENTIALS, lp0_version=5)
-    with pytest.raises(FrameError, match="version 6 is not one this version reads"):
-        Lp0StationAdapter.unwrap_frame(SAVED_REPLAY_PACKET, CREDENTIALS, lp0_version=6)
+    assert (
+        Lp0StationAdapter.unwrap_frame(SAVED_REPLAY_PACKET, CREDENTIALS, lp0_version=6).f_cnt == 101
+    )
+    with pytest.raises(FrameError, match="version 7 is not one this version reads"):
+        Lp0StationAdapter.unwrap_frame(SAVED_REPLAY_PACKET, CREDENTIALS, lp0_version=7)
     with pytest.raises(FrameError, match="version 4 is not one"):
         Lp0StationAdapter.unwrap_frame(SAVED_REPLAY_PACKET, CREDENTIALS, lp0_version=4)
 
