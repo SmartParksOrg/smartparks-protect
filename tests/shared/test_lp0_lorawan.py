@@ -120,7 +120,9 @@ def test_an_unknown_metadata_version_is_refused_by_name():
     assert {5, 6} == METADATA_VERSIONS
     assert Lp0StationAdapter.unwrap_frame(SAVED_REPLAY_PACKET, CREDENTIALS).f_cnt == 101
     assert Lp0StationAdapter.unwrap_frame(SAVED_REPLAY_PACKET, CREDENTIALS, lp0_version=5)
-    assert Lp0StationAdapter.unwrap_frame(SAVED_REPLAY_PACKET, CREDENTIALS, lp0_version=6).f_cnt == 101
+    assert (
+        Lp0StationAdapter.unwrap_frame(SAVED_REPLAY_PACKET, CREDENTIALS, lp0_version=6).f_cnt == 101
+    )
     with pytest.raises(FrameError, match="version 7 is not one this version reads"):
         Lp0StationAdapter.unwrap_frame(SAVED_REPLAY_PACKET, CREDENTIALS, lp0_version=7)
     with pytest.raises(FrameError, match="version 4 is not one"):
