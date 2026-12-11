@@ -31,9 +31,11 @@ from shared.trace import ApplicationError
 SOURCE_ID = uuid.UUID("a0000000-0000-0000-0000-0000000000c1")
 #: The LP0 metadata versions whose stored frame this version reads: 5 (the collar builds the
 #: inner LoRaWAN frame under its own keys, the station stores it unchanged and writes the `lp0`
-#: object). A line without the object is a file of an earlier station firmware, whose frame has
-#: the same shape. Another version is refused by name until Protect has read its contract.
-METADATA_VERSIONS = frozenset({5})
+#: object) and 6 (the transport gained wake preambles and station STATUS broadcasts; the stored
+#: frame and the `lp0` object are those of 5, decision D478). A line without the object is a
+#: file of an earlier station firmware, whose frame has the same shape. Another version is
+#: refused by name until Protect has read its contract.
+METADATA_VERSIONS = frozenset({5, 6})
 SOURCE_NAME = "Offload station files"
 IDENTITY_TYPE = "dev_addr"
 

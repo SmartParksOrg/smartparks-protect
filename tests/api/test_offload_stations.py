@@ -1082,7 +1082,7 @@ async def test_a_v5_card_is_read_per_device_and_contradictions_are_refused(clien
                 line(
                     a_future,
                     time="2026-10-12T08:55:00Z",
-                    lp0=v5(eui_a, version=6),
+                    lp0=v5(eui_a, version=7),
                     station=station_eui,
                 ),
                 "not json at all",
@@ -1174,7 +1174,7 @@ async def test_a_v5_card_is_read_per_device_and_contradictions_are_refused(clien
         by_line[9].processing_status == "failed"
         and by_line[9].error_code == "PAYLOAD_DECODE_FAILED"
     )
-    # the wording ('version 6 is not one this version reads') is the unit test's
+    # the wording ('version 7 is not one this version reads') is the unit test's
     assert APP_S_KEY.hex() not in json.dumps(row) and APP_S_KEY.hex().upper() not in json.dumps(row)
 
     # the records: A's two frames carried the same stream, so one set of fixes; B its own
