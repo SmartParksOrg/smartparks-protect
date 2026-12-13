@@ -11,6 +11,7 @@ from shared.device_drivers.base import SourceEventData, canonical_key
 from shared.device_drivers.opencollar import OpenCollarDriver
 from shared.device_drivers.registry import DRIVERS
 from shared.enums import ErrorCode
+from shared.timeutil import EARLIEST_RECORD_TIME
 from shared.trace import ApplicationError
 
 FIXTURES = (
@@ -120,6 +121,26 @@ def test_port_29_flash_log_yields_positions_at_their_fix_time():
     status = bytes.fromhex("04" + load()[4]["data_hex"]) + (1701339971).to_bytes(4, "little")
     stored = driver.decode(event(29, status.hex()))
     assert stored.measurements[0].time == datetime.fromtimestamp(1701339971, tz=UTC)
+
+
+def test_a_stored_record_without_a_time_is_left_out():
+    """A device that stored a record before it knew the time writes zero as its store time
+    (Tim's first ThinkNode M5 file, 2026-12-13). The driver reads it at the Unix epoch and the
+    pipeline's floor takes it out, with the records that have a time kept (decision D481)."""
+    body = bytes.fromhex("04" + load()[4]["data_hex"])
+    timed = body + (1701339971).to_bytes(4, "little")
+    untimed = body + (0).to_bytes(4, "little")
+    records = driver.decode(event(29, (untimed + timed).hex()))
+    epoch = datetime.fromtimestamp(0, tz=UTC)
+    total = len(records.measurements) + len(records.states)
+    at_epoch = sum(1 for m in records.measurements if m.time == epoch) + sum(
+        1 for s in records.states if s.time == epoch
+    )
+    assert at_epoch > 0 and at_epoch * 2 == total
+    assert records.drop_before(EARLIEST_RECORD_TIME) == at_epoch
+    assert {m.time for m in records.measurements} == {datetime.fromtimestamp(1701339971, tz=UTC)}
+    assert {s.time for s in records.states} == {datetime.fromtimestamp(1701339971, tz=UTC)}
+    assert records.drop_before(EARLIEST_RECORD_TIME) == 0
 
 
 def test_flash_status_fence_and_not_canonical_ports():

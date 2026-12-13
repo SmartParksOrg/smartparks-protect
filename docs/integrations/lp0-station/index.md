@@ -92,4 +92,5 @@ days is a repeat and stored as a duplicate of the first. A reception time before
 | Frames "of trackers not known yet" | Addresses no device has | Needs attention: link each address to its device, then set the keys on the device |
 | Frames "of a tracker without keys" | The device is known, its keys are not | Set the keys on the device, then "Decode again" on the file |
 | Frames "that did not verify" | A wrong key, or a frame of another device under this address | Check the keys against the device's provisioning; the frames stay failed, never guessed |
+| The trace of a frame says "records the device stored without a time were left out" | The tracker stored those records before it knew the time (store time zero) | Nothing in Protect: a record without a time has no place on a time axis and the frame is kept (decision D481). A tracker that keeps doing it needs its clock looked at |
 | Every record of a card invalid as "ahead of its delivery" | A station clock far behind | Should not happen: a time before 2024 is not believed; report it with the file's trace |

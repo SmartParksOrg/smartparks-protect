@@ -9,6 +9,13 @@ class NaiveDatetimeError(ValueError):
     pass
 
 
+#: The earliest device time a record is believed to have (decision D481). A device that stored
+#: a record before it knew the time writes zero or its uptime, which reads as a moment in the
+#: 1970s; the OpenCollar driver gives such a record the Unix epoch. Nothing Protect reads was
+#: recorded before 2000, a backfill of old tracks included.
+EARLIEST_RECORD_TIME = datetime(2000, 1, 1, tzinfo=UTC)
+
+
 def utc_now() -> datetime:
     return datetime.now(UTC)
 

@@ -43,7 +43,9 @@ const coordinatesOf = (device: Device | undefined): [number, number] | null => {
  * kept), the place, and its row among the gateways of the offload station source, so the page
  * lists it before its first card. The server does the three in one call and never undoes one.
  * A RangerEdge that is not a device yet is added first, in the same dialog (decision D326: by
- * hand or read over Bluetooth with its LP0 credentials), and the setup carries on with it.
+ * hand or read over Bluetooth with its LP0 credentials), and the setup carries on with it: the
+ * device just made stands as one row with the entity name and the place right under it, not
+ * as a marked row in the list of the other tab (decision D480).
  */
 export function OffloadStationDialog({
   projectId,
@@ -108,6 +110,9 @@ function SetupForm({
   const [deviceId, setDeviceId] = useState(initialDeviceId ?? "");
   // the first step: a device the project has, or one made here and carried on with
   const [source, setSource] = useState<"existing" | "new">("existing");
+  // the device made in this dialog: the list gives way to it, so the place is the next thing
+  // on screen (decision D480, Tim, 2026-12-13: he made the device and missed the rest)
+  const [created, setCreated] = useState<Device | null>(null);
   const [q, setQ] = useState("");
   const [name, setName] = useState("");
   // the place as typed, clicked or located here; until then the device's own place, if any
@@ -119,7 +124,10 @@ function SetupForm({
     "idle",
   );
   const [attempted, setAttempted] = useState(false);
-  const chosen = devices.data?.items.find((d) => d.id === deviceId);
+  // the list may still be on its way after a device was made; the answer of that call stands in
+  const chosen =
+    devices.data?.items.find((d) => d.id === deviceId) ??
+    (created?.id === deviceId ? created : undefined);
   const own = coordinatesOf(chosen);
   const latitude = place ? place.lat : own ? String(own[1]) : "";
   const longitude = place ? place.lon : own ? String(own[0]) : "";
@@ -230,6 +238,7 @@ function SetupForm({
           <AddDeviceForm
             projectId={projectId}
             onCreated={(device) => {
+              setCreated(device);
               setDeviceId(device.id);
               setPlace(null);
               setSource("existing");
@@ -242,81 +251,108 @@ function SetupForm({
   return (
     <>
       <div className="min-w-0 space-y-4">
-        {chooser}
-        <Field
-          label={t("Device")}
-          htmlFor="station-device-search"
-          hint={t(
-            "A device of this project whose serial number is its DevEUI: the station names the card's files after it.",
-          )}
-          error={
-            attempted && missing === "device"
-              ? t("Pick a device from the list")
-              : undefined
-          }
-        >
-          <Input
-            id="station-device-search"
-            placeholder={t("Search by name or serial")}
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-          />
-        </Field>
-        <div
-          className="max-h-48 overflow-y-auto rounded-md border"
-          role="listbox"
-          aria-label={t("Devices")}
-        >
-          {devices.isPending && (
-            <div className="p-3 text-sm text-muted-foreground">
-              {t("Loading devices…")}
-            </div>
-          )}
-          {devices.data && shown.length === 0 && (
-            <div className="p-3 text-sm text-muted-foreground">
-              {q
-                ? t("No device matches.")
-                : t("No devices in this project yet.")}
-            </div>
-          )}
-          {shown.map((d) => (
-            <button
-              key={d.id}
-              type="button"
-              role="option"
-              aria-selected={d.id === deviceId}
-              className={`flex w-full flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-2 text-left text-sm last:border-b-0 hover:bg-muted ${d.id === deviceId ? "bg-muted" : ""}`}
-              onClick={() => {
-                setDeviceId(d.id);
-                setPlace(null); // the new device's own place, if any
-              }}
+        {created ? (
+          <Field label={t("Device")} htmlFor="station-device-made">
+            <div
+              id="station-device-made"
+              className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border bg-muted px-3 py-2 text-sm"
             >
-              <span className="font-medium">{d.name}</span>
-              {d.serial_number && (
+              <span className="font-medium">{created.name}</span>
+              {created.serial_number && (
                 <span className="font-mono text-xs text-muted-foreground">
-                  {d.serial_number}
+                  {created.serial_number}
                 </span>
               )}
-              {/* the entity takes a line of its own on a phone, so the name is never cut */}
-              <span className="basis-full text-xs text-muted-foreground sm:ml-auto sm:basis-auto">
-                {d.entity_name
-                  ? t("tracks {{entity}}", { entity: d.entity_name })
-                  : t("no entity")}
-              </span>
-            </button>
-          ))}
-        </div>
-        {!initialDeviceId && (
-          <p className="text-xs text-muted-foreground">
-            {t("The RangerEdge is not a device yet?")}{" "}
-            <button
-              type="button"
-              className="underline"
-              onClick={() => setSource("new")}
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="ml-auto h-7"
+                onClick={() => setCreated(null)}
+              >
+                {t("Change")}
+              </Button>
+            </div>
+          </Field>
+        ) : (
+          <>
+            {chooser}
+            <Field
+              label={t("Device")}
+              htmlFor="station-device-search"
+              hint={t(
+                "A device of this project whose serial number is its DevEUI: the station names the card's files after it.",
+              )}
+              error={
+                attempted && missing === "device"
+                  ? t("Pick a device from the list")
+                  : undefined
+              }
             >
-              {t("Add it, by hand or over Bluetooth")}
-            </button>
-          </p>
+              <Input
+                id="station-device-search"
+                placeholder={t("Search by name or serial")}
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+              />
+            </Field>
+            <div
+              className="max-h-48 overflow-y-auto rounded-md border"
+              role="listbox"
+              aria-label={t("Devices")}
+            >
+              {devices.isPending && (
+                <div className="p-3 text-sm text-muted-foreground">
+                  {t("Loading devices…")}
+                </div>
+              )}
+              {devices.data && shown.length === 0 && (
+                <div className="p-3 text-sm text-muted-foreground">
+                  {q
+                    ? t("No device matches.")
+                    : t("No devices in this project yet.")}
+                </div>
+              )}
+              {shown.map((d) => (
+                <button
+                  key={d.id}
+                  type="button"
+                  role="option"
+                  aria-selected={d.id === deviceId}
+                  className={`flex w-full flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-2 text-left text-sm last:border-b-0 hover:bg-muted ${d.id === deviceId ? "bg-muted" : ""}`}
+                  onClick={() => {
+                    setDeviceId(d.id);
+                    setPlace(null); // the new device's own place, if any
+                  }}
+                >
+                  <span className="font-medium">{d.name}</span>
+                  {d.serial_number && (
+                    <span className="font-mono text-xs text-muted-foreground">
+                      {d.serial_number}
+                    </span>
+                  )}
+                  {/* the entity takes a line of its own on a phone, so the name is never cut */}
+                  <span className="basis-full text-xs text-muted-foreground sm:ml-auto sm:basis-auto">
+                    {d.entity_name
+                      ? t("tracks {{entity}}", { entity: d.entity_name })
+                      : t("no entity")}
+                  </span>
+                </button>
+              ))}
+            </div>
+            {!initialDeviceId && (
+              <p className="text-xs text-muted-foreground">
+                {t("The RangerEdge is not a device yet?")}{" "}
+                <button
+                  type="button"
+                  className="underline"
+                  onClick={() => setSource("new")}
+                >
+                  {t("Add it, by hand or over Bluetooth")}
+                </button>
+              </p>
+            )}
+          </>
         )}
         {chosen && !chosen.serial_number && (
           <Callout kind="warning">

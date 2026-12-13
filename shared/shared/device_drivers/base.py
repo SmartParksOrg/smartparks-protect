@@ -127,6 +127,18 @@ class DecodedRecords:
             self.positions or self.measurements or self.states or self.events or self.contacts
         )
 
+    def drop_before(self, floor: datetime) -> int:
+        """Leave out every record with a time before `floor` and say how many there were: the
+        records a device stored before it knew the time (decision D481). A record without a
+        time has no place on a time axis; the source event keeps the frame it came in."""
+        dropped = 0
+        for name in ("positions", "measurements", "states", "events", "contacts"):
+            group = getattr(self, name)
+            kept = [r for r in group if r.time >= floor]
+            dropped += len(group) - len(kept)
+            setattr(self, name, kept)
+        return dropped
+
 
 @dataclass(frozen=True, slots=True)
 class SourceEventData:

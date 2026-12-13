@@ -123,7 +123,13 @@ from shared.models import (
     SourceEvent,
 )
 from shared.storage import get_object
-from shared.timeutil import clock_ahead, clock_behind, delivers_live, utc_now
+from shared.timeutil import (
+    EARLIEST_RECORD_TIME,
+    clock_ahead,
+    clock_behind,
+    delivers_live,
+    utc_now,
+)
 from shared.trace import ApplicationError, Tracer
 
 log = get_logger("decoder")
@@ -638,6 +644,15 @@ async def process_source_event(
                 events=len(records.events),
                 decoder_version=records.decoder_version,
             )
+            # a record the device stored before it knew the time is left out, and named: at
+            # 1970 it stretched every chart and drew a new device's assignments back to that
+            # year (decision D481; Tim's first ThinkNode M5 file, 2026-12-13)
+            without_time = records.drop_before(EARLIEST_RECORD_TIME)
+            if without_time:
+                step.metadata["records_without_time"] = without_time
+                records.notes.append(
+                    f"{without_time} records the device stored without a time were left out"
+                )
             _note_estimate_disagreement(event, records)
             _add_network_position(event, records)
             _summarize(outcome, records)
