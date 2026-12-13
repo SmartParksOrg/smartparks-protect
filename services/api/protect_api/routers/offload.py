@@ -1311,7 +1311,9 @@ async def project_offload(
         )
     trackers.sort(key=lambda t: t.last_reception_at or t.set_at or floor, reverse=True)
 
-    # the addresses the project's stations received that no device has
+    # the addresses the project's stations received that no device has, in the page's window as
+    # every other figure: without it the join reads every source event the server keeps, and
+    # PostgreSQL's parallel hash of them outgrew the container's shared memory (decision D479)
     unknown: list[OffloadUnknownAddress] = []
     if station_by_eui:
         seen = (
@@ -1332,6 +1334,8 @@ async def project_offload(
                     GatewayReception.data_source_id == source.id,
                     GatewayReception.device_id.is_(None),
                     GatewayReception.gateway_id.in_(list(station_by_eui)),
+                    GatewayReception.source_event_ingested_at >= since,
+                    GatewayReception.source_event_ingested_at <= until,
                 )
                 .group_by(SourceEvent.external_id)
                 .order_by(func.max(GatewayReception.time).desc())
@@ -1364,6 +1368,8 @@ async def project_offload(
                     .where(
                         SourceEvent.data_source_id == source.id,
                         SourceEvent.external_id.in_([s.external_id for s in seen]),
+                        SourceEvent.ingested_at >= since,
+                        SourceEvent.ingested_at <= until,
                     )
                     .group_by(SourceEvent.external_id, port_expr)
                 )

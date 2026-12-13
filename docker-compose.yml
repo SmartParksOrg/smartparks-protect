@@ -15,6 +15,10 @@ services:
     # asynchronous archive process gets reparented to the postmaster, which treats that unknown
     # child's exit as a crashed backend and restarts the whole cluster (seen on the dev server).
     init: true
+    # Docker gives a container 64 MB of /dev/shm. A parallel hash join keeps its table there, and
+    # one over a month of source events failed with "could not resize shared memory segment"
+    # (the Offload page on the dev server, decision D479).
+    shm_size: 1gb
     # WAL archiving is always on; the wrapper drops segments until BACKUP_ENABLED is true, then
     # pushes them to the pgBackRest repository (architecture 28.4). archive_timeout forces a
     # segment every 15 minutes on a quiet server so the recovery point stays under an hour.

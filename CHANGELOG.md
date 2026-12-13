@@ -90,6 +90,7 @@ All notable changes to Smart Parks Protect are recorded here. The format follows
 
 ### Fixed
 
+- **The Offload page that showed no stations and no trackers** (Tim, 2026-12-13, decision D479): on a server with many messages the page's request failed after a few seconds. The list of addresses that no device has now covers the last 30 days, as the other figures of the page do, and the database container gets 1 GB of shared memory (`shm_size` on the `postgres` service; the database restarts once on the update).
 - **The map's info button** (Tim, 2026-12-05, decision D477): in night mode the map credits opened as a white bar with unreadable links over the scale. The button now looks like the map's other buttons and opens a small box in the theme's colours that stays clear of the scale, on every map and screen size.
 - **The command sheet of a map panel lines up with the panel** (Tim, 2026-12-04, on a phone). It hung on the button, so it stuck out past the panel's left edge and lay over the panel. It takes the panel's own width and edges now, above the panel on a phone and below it on a wider screen, with the gap the other cards have.
 - **No scroll bar flashes in a map panel while a command waits** (Tim, 2026-12-04, on a phone). The pulse around the command button grew to twice the button and reached past the panel's edge with every beat. It is a glow that stays in place now.
