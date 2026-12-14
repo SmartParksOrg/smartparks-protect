@@ -270,6 +270,10 @@ export function DevicePage() {
         : t("Nothing to recompute: the device has no records in that window"),
   });
   const d = device.data;
+  // the overview names the DevEUI where the serial does not say it already (decision D482)
+  const devEui = d?.external_identities.find(
+    (i) => i.identity_type === "dev_eui",
+  )?.external_id;
   const decoding = useDecoding(deviceId ? [{ id: deviceId }] : []);
   const type = types.data?.items.find((t) => t.id === d?.device_type_id);
   const sp = span.data;
@@ -720,8 +724,22 @@ export function DevicePage() {
                         t("none")
                       )}
                     </dd>
-                    <dt className="text-muted-foreground">{t("Serial")}</dt>
-                    <dd>{d.serial_number ?? "none"}</dd>
+                    {(d.serial_number || !devEui) && (
+                      <>
+                        <dt className="text-muted-foreground">{t("Serial")}</dt>
+                        <dd>{d.serial_number || t("none")}</dd>
+                      </>
+                    )}
+                    {devEui &&
+                      devEui.toUpperCase() !==
+                        (d.serial_number ?? "").toUpperCase() && (
+                        <>
+                          <dt className="text-muted-foreground">
+                            {t("DevEUI")}
+                          </dt>
+                          <dd className="font-mono">{devEui}</dd>
+                        </>
+                      )}
                     <dt className="text-muted-foreground">{t("Firmware")}</dt>
                     <dd>{d.firmware_version ?? "unknown"}</dd>
                     <dt className="text-muted-foreground">{t("Hardware")}</dt>

@@ -1979,13 +1979,14 @@ async def _import_row(session: AsyncSession, user: User, row: dict[str, str | No
     )
     session.add(device)
     await flush_or_409(session, "Device")
-    session.add(
-        ExternalIdentity(
-            data_source_id=data_source.id,
-            device_id=device.id,
-            external_id=need("external_identifier"),
-        )
+    identity = ExternalIdentity(
+        data_source_id=data_source.id,
+        device_id=device.id,
+        external_id=need("external_identifier"),
     )
+    session.add(identity)
+    await flush_or_409(session, "External identity")
+    await fill_serial_from_identity(session, device, identity)  # D101
     session.add(
         DeviceProjectAssignment(
             device_id=device.id,

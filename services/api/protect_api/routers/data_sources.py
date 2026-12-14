@@ -26,6 +26,7 @@ from protect_api.schemas.domain import (
     ExternalIdentityUpdate,
 )
 from protect_api.schemas.integrations import CursorReset, GatewaySyncResult
+from protect_api.serial import fill_serial_from_identity
 from protect_api.upstream import UPSTREAM_FAILED
 from shared.config import get_settings
 from shared.connectivity.base import AdapterCapabilities, DataSourceContext
@@ -957,10 +958,15 @@ async def update_identity(
     identity = await get_or_404(session, ExternalIdentity, identity_id, "External identity")
     if identity.data_source_id != data_source_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "External identity not found")
-    if body.device_id is not None:
+    device = (
         await get_or_404(session, Device, body.device_id, "Device")
+        if body.device_id is not None
+        else None
+    )
     changed = apply_patch(identity, body)
     await flush_or_409(session, "External identity")
+    if device is not None:
+        await fill_serial_from_identity(session, device, identity)  # D101
     await record_audit(
         session,
         user=user,

@@ -111,3 +111,32 @@ async def test_dev_eui_becomes_the_serial_of_an_opencollar(client, db):
     assert (await client.get(f"/api/v1/devices/{device_id}", headers=h)).json()[
         "serial_number"
     ] == unknown
+
+
+async def test_an_identity_linked_under_its_data_source_fills_the_serial(client, db):
+    """The server admin's link of an identity that was seen first (decision D482)."""
+    admin = await actor(client, db, superuser=True)
+    h = admin.headers
+    source = (
+        await client.post(
+            "/api/v1/data-sources",
+            json={"name": unique_name("LoRa"), "adapter_key": "generic_http"},
+            headers=h,
+        )
+    ).json()
+    device = await _device(client, h, await _type(client, h, "opencollar"))
+    dev_eui = uuid.uuid4().hex[:16].upper()
+    identity = await client.post(
+        f"/api/v1/data-sources/{source['id']}/identities",
+        json={"data_source_id": source["id"], "external_id": dev_eui},
+        headers=h,
+    )
+    assert identity.status_code == 201, identity.text
+    linked = await client.patch(
+        f"/api/v1/data-sources/{source['id']}/identities/{identity.json()['id']}",
+        json={"device_id": device["id"]},
+        headers=h,
+    )
+    assert linked.status_code == 200, linked.text
+    read = (await client.get(f"/api/v1/devices/{device['id']}", headers=h)).json()
+    assert read["serial_number"] == dev_eui

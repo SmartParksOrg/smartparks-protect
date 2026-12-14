@@ -1,3 +1,5 @@
+import uuid
+
 import pytest
 
 from tests.api.conftest import actor, create_project
@@ -148,3 +150,23 @@ async def test_pagination_cursor_walks_all_items(client, db):
         if not cursor:
             break
     assert len(seen) == len(set(seen)) >= 3
+
+
+async def test_an_imported_opencollar_gets_its_dev_eui_as_serial(client, db):
+    """The import links the identity itself, so it fills the serial too (decisions D101, D482)."""
+    admin, project, device_type, source, _ = await _setup(client, db)
+    dev_eui = uuid.uuid4().hex[:16].upper()
+    content = _csv(
+        [
+            f"{unique_name('SP05')},{dev_eui},{device_type['key']},{source['name']},{project.name},2026-03-01T00:00:00+00:00,",
+        ]
+    )
+    response = await client.post(
+        "/api/v1/devices/import",
+        files={"file": ("devices.csv", content, "text/csv")},
+        headers=admin.headers,
+    )
+    assert response.status_code == 200, response.text
+    device_id = response.json()["rows"][0]["device_id"]
+    detail = (await client.get(f"/api/v1/devices/{device_id}", headers=admin.headers)).json()
+    assert detail["serial_number"] == dev_eui
