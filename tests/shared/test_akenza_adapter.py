@@ -58,6 +58,19 @@ def test_webhook_sample(name):
     assert port == 2 and frame is not None and frame[0] == 0xF2 and len(frame) == 32
 
 
+def test_recorded_sample():
+    """The first sample of a real workspace (2026-12-15): a port 4 status message."""
+    body = json.loads((FIXTURES / "uplink_recorded.json").read_text())
+    m = parse_sample(source(), body)
+    assert m.external_id == "70B3D57ED0001234" and m.identity_type == "dev_eui"
+    assert m.identity_attributes["akenza_device_id"] == "0000000000000fff"
+    assert m.identity_attributes["custom_fields"]["payloadType"] == "opencollar_edge_6"
+    meta = m.provider_metadata
+    assert meta["f_port"] == 4 and meta["f_cnt"] == 15893 and meta["best_snr"] == -18.0
+    frame, port = lorawan_frame(m.payload, meta)
+    assert port == 4 and frame == bytes.fromhex("f40e0400710083e47d88761872550000")
+
+
 def test_workspace_from_the_sample_before_the_config():
     body = json.loads((FIXTURES / "uplink.json").read_text())
     assert parse_sample(source(), body).identity_attributes["workspace_id"] == "0000000000000bbb"

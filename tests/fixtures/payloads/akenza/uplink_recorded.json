@@ -1,0 +1,47 @@
+{
+  "rawData": {
+    "port": 4,
+    "payloadHex": "f40e0400710083e47d88761872550000",
+    "payload_hex": "f40e0400710083e47d88761872550000"
+  },
+  "uplinkMetrics": {
+    "id": "0000000000000ddd",
+    "uplinkId": "88888888-8888-8888-8888-888888888888",
+    "deviceId": "0000000000000fff",
+    "uplinkSize": 371,
+    "timestamp": "2026-12-15T11:41:26.937Z",
+    "port": 4,
+    "frameCountUp": 15893,
+    "frameCountDown": 193,
+    "rssi": -117.632462,
+    "snr": -18.0,
+    "sf": 11,
+    "txPower": 16.0,
+    "numberOfGateways": 1,
+    "esp": -135.7,
+    "sqi": 1,
+    "updateUplinkMetrics": true,
+    "emittedUplinkMetrics": true,
+    "numberOfScriptRunResults": 1
+  },
+  "device": {
+    "id": "0000000000000fff",
+    "deviceId": "70B3D57ED0001234",
+    "name": "SP05-sim",
+    "description": "WisentEdge - March 2026",
+    "tags": [],
+    "workspaceId": "0000000000000bbb",
+    "dataFlowId": "0000000000000ccc",
+    "connectivity": "LORA",
+    "customFields": {
+      "ER": "yes",
+      "site": "studioalpino",
+      "influx": "yes",
+      "payloadType": "opencollar_edge_6"
+    }
+  },
+  "deviceId": "70B3D57ED0001234",
+  "akenzaDeviceId": "0000000000000fff",
+  "topic": "default",
+  "timestamp": "2026-12-15T11:41:26.937Z"
+}
