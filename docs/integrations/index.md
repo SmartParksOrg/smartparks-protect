@@ -5,7 +5,7 @@
 - [KPN LoRa (ThingPark)](kpn-thingpark/index.md): HTTP push events and the ThingPark downlink API.
 - [LORIOT](loriot/index.md): websocket output with downlinks on the same connection.
 - [Netmore](netmore/index.md): export format over HTTP push or MQTT, downlinks through the LoRaWAN Portal or Netmore Connect API.
-- [akenza.io](akenza/index.md): webhook samples with the raw frame, downlinks and the device list through the akenza REST API.
+- [akenza.io](akenza/index.md): webhook samples with the raw frame, downlinks, the device list and the stored history through the akenza REST API.
 - [The Things Stack](tts/index.md): webhook events, downlinks through the application API, gateways from the gateway API.
 - [Actility ThingPark](actility/index.md): the ThingPark adapter of KPN under its own name for public and private deployments.
 - [CRA IoT](cra-iot/index.md): the Czech national LoRaWAN network; LORIOT-shaped messages over its HTTP endpoint, downlinks and devices through its REST API.

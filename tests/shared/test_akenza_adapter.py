@@ -220,8 +220,31 @@ async def test_device_list_needs_a_workspace():
     assert excinfo.value.user_actionable
 
 
+@pytest.mark.asyncio
+async def test_history_oldest_first(monkeypatch):
+    calls: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return httpx.Response(200, json=json.loads((FIXTURES / "history.json").read_text()))
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(
+        httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(handler), **kw)
+    )
+    samples = await AkenzaManagement(source()).list_history(
+        "70B3D57ED0001234", {"akenza_device_id": "0000000000000fff"}
+    )
+    assert len(calls) == 1 and calls[0].url.path == "/v3/devices/0000000000000fff/query"
+    assert json.loads(calls[0].content) == {"topic": "default", "limit": 2000, "skip": 0}
+    assert [s.time.month for s in samples] == [9, 10, 12]
+    assert samples[0].fields == {} and samples[2].fields["h_acc_est"] == 20
+    assert samples[2].time == datetime(2026, 12, 15, 14, 0, 31, 43000, tzinfo=UTC)
+    assert samples[2].raw["dateStored"] == "2026-12-15T14:00:33.183Z"
+
+
 def test_registered():
     described = describe_adapter(ADAPTERS["akenza"])
     assert described["push"] is True and described["can_send_commands"] is True
-    assert described["can_manage"] is True
+    assert described["can_manage"] is True and described["reads_history"] is True
     assert described["default_capabilities"]["gateway_metadata"] is False

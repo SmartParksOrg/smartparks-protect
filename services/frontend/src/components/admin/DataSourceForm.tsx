@@ -56,6 +56,7 @@ export interface AdapterInfo {
   can_send_commands: boolean;
   connects_applications?: boolean;
   can_manage: boolean;
+  reads_history?: boolean;
   polling: boolean;
   builtin: boolean;
   webhook_token_in_query: boolean;

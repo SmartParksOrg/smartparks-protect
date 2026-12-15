@@ -40,6 +40,17 @@ A command becomes `POST /v3/devices/{akenzaDeviceId}/downlink` with the `x-api-k
 
 `POST /v3/assets/list` with the workspace, 100 devices a page. Devices of another connectivity (MQTT, HTTP, CoAP) are left out. akenza's list carries each device's LoRaWAN keys; Protect reads the DevEUI, the akenza id, the name, the description, the data flow, the integration and the custom fields, and nothing else.
 
+## History
+
+akenza's database keeps what the devices sent (about three months on the workspace seen on 2026-12-15, a day dropping off every day), as the values the device type's decoder made and without the frame. "Import history" on the data source brings it in for every linked device (decision D484):
+
+- `POST /v3/devices/{akenzaDeviceId}/query` with the topic `default` gives the stored samples. Joins (topic `system.network`) are left out.
+- The OpenCollar driver writes the frame again from the decoded values where that loses nothing: the short position (`fix_timestamp`, `latitude`, `longitude`, `h_acc_est`) and the status message. The frame then goes through the decoder like a live uplink, so the history gives the same positions and measurements a live uplink gives. A sample of another shape is counted as not readable and left in akenza.
+- Each imported source event keeps akenza's record as its payload and says `rebuilt_from: decoded_history` in its metadata. It carries no signal values: akenza stores none with the sample.
+- A sample whose time Protect already has is left out, so pressing twice and the overlap with the webhook are harmless.
+- A device that has had one project gets that assignment moved back to its oldest sample, as an uploaded log file does; the same for its only entity.
+- Link the devices first: history is read for linked devices only.
+
 ## Troubleshooting
 
 - 401 on the webhook: the `Authorization` header on the output connector does not carry the current bearer token.

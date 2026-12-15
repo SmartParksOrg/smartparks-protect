@@ -1,0 +1,61 @@
+[
+  {
+    "deviceId": "0000000000000fff",
+    "topic": "default",
+    "data": {
+      "fix_timestamp": 1797343226,
+      "latitude": 46.1535757,
+      "h_acc_est": 20,
+      "longitude": 8.8538702
+    },
+    "timestamp": "2026-12-15T14:00:31.043Z",
+    "dateStored": "2026-12-15T14:00:33.183Z",
+    "correlationId": "88888888-8888-8888-8888-888888888881"
+  },
+  {
+    "deviceId": "0000000000000fff",
+    "topic": "default",
+    "data": {
+      "msg": 0,
+      "err_ublox": 0,
+      "err_ble": 0,
+      "lr_sat": 0,
+      "bat": 3580,
+      "err_ublox_fix": 1,
+      "ver_fw_major": 7,
+      "locked": 0,
+      "sat_try": 0,
+      "temp": 12.156862745098039,
+      "ver_fw_minor": 2,
+      "ver_hw_minor": 4,
+      "sat_support": 0,
+      "chg": 0,
+      "ver_hw_major": 1,
+      "ver_fw_type": 1,
+      "err_lr_join": 0,
+      "err_bat": 0,
+      "rf_scan": 0,
+      "err_flash": 0,
+      "uptime": 0,
+      "err_lr": 0,
+      "err_acc": 0,
+      "reset": 0,
+      "acc_z": -1.9607843137254832,
+      "ver_hw_type": 1,
+      "fence": 0,
+      "acc_y": -0.39215686274509665,
+      "acc_x": -9.803921568627445
+    },
+    "timestamp": "2026-10-31T13:35:38.803Z",
+    "dateStored": "2026-10-31T13:35:40.465Z",
+    "correlationId": "88888888-8888-8888-8888-888888888882"
+  },
+  {
+    "deviceId": "0000000000000fff",
+    "topic": "default",
+    "data": {},
+    "timestamp": "2026-09-16T13:52:07.222Z",
+    "dateStored": "2026-09-16T13:52:07.827Z",
+    "correlationId": "88888888-8888-8888-8888-888888888883"
+  }
+]

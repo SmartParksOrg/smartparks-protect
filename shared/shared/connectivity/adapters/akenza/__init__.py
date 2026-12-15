@@ -27,6 +27,11 @@ Devices: `POST {api_url}/v3/assets/list` with the workspace, page by page, gives
 devices with their DevEUI, akenza id and name. The list also carries the devices' LoRaWAN keys;
 they are never copied.
 
+History: `POST {api_url}/v3/devices/{akenzaDeviceId}/query` gives what akenza's database kept
+of a device (about three months on the workspace seen on 2026-12-15), newest first, as
+`{"timestamp", "data", "topic"}`: the fields the device type's decoder made, without the frame.
+The topic `default` is read; `system.network` (joins) is left out (D484).
+
 Config: `api_url` (default `https://api.akenza.io`), `web_url` (default
 `https://app.akenza.io`), `workspace_id` (the device list and deep links). Credentials:
 `api_key`.
@@ -43,6 +48,7 @@ from shared.connectivity.base import (
     DeliveryProfile,
     EventConnector,
     InboundMessage,
+    StoredSample,
 )
 from shared.connectivity.transports.http import require_object
 from shared.enums import AcquisitionChannel, ErrorCode, IngestionMethod
@@ -58,6 +64,9 @@ IDENTITY_TYPE = "dev_eui"
 #: Devices per page of the asset list, and the pages read at most (a bound, not a target).
 LIST_PAGE_SIZE = 100
 LIST_MAX_PAGES = 100
+#: Stored samples per page of a device's history, and the pages read at most.
+HISTORY_PAGE_SIZE = 2000
+HISTORY_MAX_PAGES = 50
 
 
 def parse_time(value: Any) -> datetime | None:
@@ -225,6 +234,27 @@ def _client(source: DataSourceContext) -> httpx.AsyncClient:
     )
 
 
+async def _akenza_id(
+    client: httpx.AsyncClient, external_id: str, attributes: dict[str, Any]
+) -> str:
+    """akenza's own id of a device: the identity's attribute, else the lookup by DevEUI."""
+    akenza_id = _text(attributes.get("akenza_device_id"))
+    if akenza_id is not None:
+        return akenza_id
+    found = await client.get("/v3/devices/by-device-id", params={"deviceId": external_id})
+    _raise_for(found, "the device lookup", external_id)
+    parsed: Any = found.json()
+    akenza_id = _text(parsed.get("id")) if isinstance(parsed, dict) else None
+    if akenza_id is None:
+        raise ApplicationError(
+            code=ErrorCode.DEVICE_NOT_FOUND,
+            message=f"akenza gave no id for device {external_id}",
+            component="adapter.akenza",
+            user_actionable=True,
+        )
+    return akenza_id
+
+
 class AkenzaCommands:
     """Command connector: the akenza REST downlink for a LoRaWAN device."""
 
@@ -242,25 +272,10 @@ class AkenzaCommands:
                 "confirmed": bool(options.get("confirmed", False)),
             },
         }
-        attributes = options.get("identity_attributes") or {}
-        akenza_id = _text(attributes.get("akenza_device_id"))
         async with _client(self.source) as client:
-            if akenza_id is None:
-                found = await client.get(
-                    "/v3/devices/by-device-id", params={"deviceId": external_id}
-                )
-                _raise_for(found, "the device lookup", external_id)
-                parsed_device: Any = found.json()
-                akenza_id = (
-                    _text(parsed_device.get("id")) if isinstance(parsed_device, dict) else None
-                )
-                if akenza_id is None:
-                    raise ApplicationError(
-                        code=ErrorCode.DEVICE_NOT_FOUND,
-                        message=f"akenza gave no id for device {external_id}",
-                        component="adapter.akenza",
-                        user_actionable=True,
-                    )
+            akenza_id = await _akenza_id(
+                client, external_id, dict(options.get("identity_attributes") or {})
+            )
             response = await client.post(f"/v3/devices/{akenza_id}/downlink", json=body)
         _raise_for(response, "the downlink", external_id)
         try:
@@ -347,6 +362,36 @@ class AkenzaManagement:
                     break
         return listed
 
+    async def list_history(
+        self, external_id: str, attributes: dict[str, Any]
+    ) -> list[StoredSample]:
+        """What akenza's database kept of one device, oldest first."""
+        samples: list[StoredSample] = []
+        async with _client(self.source) as client:
+            akenza_id = await _akenza_id(client, external_id, attributes)
+            for page in range(HISTORY_MAX_PAGES):
+                response = await client.post(
+                    f"/v3/devices/{akenza_id}/query",
+                    json={
+                        "topic": "default",
+                        "limit": HISTORY_PAGE_SIZE,
+                        "skip": page * HISTORY_PAGE_SIZE,
+                    },
+                )
+                _raise_for(response, "the device history", external_id)
+                rows: Any = response.json()
+                if not isinstance(rows, list):
+                    break
+                for row in rows:
+                    if not isinstance(row, dict):
+                        continue
+                    time = parse_time(row.get("timestamp"))
+                    if time is not None:
+                        samples.append(StoredSample(time, _object(row, "data"), row))
+                if len(rows) < HISTORY_PAGE_SIZE:
+                    break
+        return sorted(samples, key=lambda sample: sample.time)
+
     async def test_connection(self) -> dict[str, Any]:
         async with _client(self.source) as client:
             body = await self._page(client, 0, 1)
@@ -357,6 +402,7 @@ class AkenzaAdapter:
     key: ClassVar[str] = "akenza"
     label: ClassVar[str] = "akenza.io"
     push: ClassVar[bool] = True
+    reads_history: ClassVar[bool] = True
     acquisition_channel: ClassVar[AcquisitionChannel] = AcquisitionChannel.LORAWAN
     #: What this network tells about a downlink and can do with a waiting one (D444).
     delivery: ClassVar[DeliveryProfile] = DeliveryProfile("next_uplink", False, "no", ())

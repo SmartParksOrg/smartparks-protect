@@ -109,6 +109,8 @@ def describe_adapter(adapter: Adapter) -> dict[str, Any]:
         "push": bool(getattr(adapter, "push", False)),
         "can_send_commands": hasattr(adapter, "command_connector"),
         "can_manage": hasattr(adapter, "management_connector"),
+        # the platform keeps history that the source can bring in (decision D484)
+        "reads_history": bool(getattr(adapter, "reads_history", False)),
         "connects_applications": bool(getattr(adapter, "keeps_webhook_token", False)),
         "quick_setup": dict(getattr(adapter, "quick_setup", {}) or {}),
         "polling": bool(getattr(adapter, "polling", False)),

@@ -2057,6 +2057,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/data-sources/{data_source_id}/import-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Source History
+         * @description Bring in what the platform kept of the source's linked devices from before Protect
+         *     listened (decision D484). One call stores at most 1,000 samples; `remaining` says how many
+         *     wait for the next call. Samples Protect already has are left out.
+         */
+        post: operations["import_source_history_api_v1_data_sources__data_source_id__import_history_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/data-sources/{data_source_id}/sync-gateways": {
         parameters: {
             query?: never;
@@ -12170,6 +12192,25 @@ export interface components {
                 [key: string]: unknown;
             }[];
         };
+        /**
+         * HistoryImportResult
+         * @description What one call of the history import did (decision D484); `remaining` above zero means
+         *     ask again.
+         */
+        HistoryImportResult: {
+            /** Devices */
+            devices: number;
+            /** Found */
+            found: number;
+            /** Known */
+            known: number;
+            /** Unreadable */
+            unreadable: number;
+            /** Imported */
+            imported: number;
+            /** Remaining */
+            remaining: number;
+        };
         /** ImportResult */
         ImportResult: {
             /** Created */
@@ -21895,6 +21936,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeviceSyncResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_source_history_api_v1_data_sources__data_source_id__import_history_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                data_source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryImportResult"];
                 };
             };
             /** @description Validation Error */

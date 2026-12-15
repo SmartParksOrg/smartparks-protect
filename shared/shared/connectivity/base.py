@@ -167,6 +167,17 @@ class DataSourceContext:
     cursors: CursorStore | None = None
 
 
+@dataclass(frozen=True, slots=True)
+class StoredSample:
+    """One uplink as a platform kept it in its own history, decoded (decision D484): the time
+    the platform gives it, the decoded fields, and the platform's record as it came. Whether
+    the fields can become a frame again is the device driver's to say."""
+
+    time: datetime
+    fields: dict[str, Any]
+    raw: dict[str, Any]
+
+
 Emit = Callable[[InboundMessage], Awaitable[None]]
 
 
@@ -190,6 +201,10 @@ class CommandConnector(Protocol):
 @runtime_checkable
 class ManagementConnector(Protocol):
     async def list_devices(self) -> list[dict[str, Any]]: ...
+
+    # Optional: `list_history(external_id, attributes) -> list[StoredSample]`, the uplinks the
+    # platform kept of one device, oldest first (decision D484). `shared.connectivity.history`
+    # brings them in for devices whose driver can write the frame again.
 
 
 class Adapter(Protocol):

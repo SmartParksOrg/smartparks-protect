@@ -6,6 +6,7 @@ import {
   Activity,
   Copy,
   Cpu,
+  History,
   KeyRound,
   Plug,
   Plus,
@@ -140,6 +141,32 @@ export function DataSourcesPage() {
     success: (r) =>
       `${r.listed} devices listed, ${r.created} new identities (see Needs attention), ${r.updated} refreshed`,
   });
+  const importHistory = useMutationToast({
+    // one call stores at most 1,000 samples and says how many wait (decision D484)
+    mutationFn: async (s: DataSource) => {
+      const total = { imported: 0, known: 0, unreadable: 0, remaining: 0 };
+      for (let call = 0; call < 100; call += 1) {
+        const r = await api.post<typeof total>(
+          `/api/v1/data-sources/${s.id}/import-history`,
+        );
+        total.imported += r.imported;
+        total.known = r.known;
+        total.unreadable = r.unreadable;
+        total.remaining = r.remaining;
+        if (r.remaining === 0 || r.imported === 0) break;
+      }
+      return total;
+    },
+    invalidate: [queryKeys.dataSources],
+    success: (r) =>
+      t(
+        "{{imported}} samples brought in, {{known}} were already here, {{unreadable}} could not be read",
+        r,
+      ) +
+      (r.remaining > 0
+        ? ` ${t("{{n}} still wait; press again", { n: r.remaining })}`
+        : ""),
+  });
   const syncGateways = useMutationToast({
     mutationFn: (s: DataSource) =>
       api.post<{ synced: number }>(
@@ -212,6 +239,17 @@ export function DataSourcesPage() {
             onClick={() => syncDevices.mutate(source)}
           >
             <Cpu className="size-4" /> {t("Sync devices")}
+          </Button>
+        )}
+        {a?.reads_history && (
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={importHistory.isPending}
+            onClick={() => importHistory.mutate(source)}
+          >
+            <History className="size-4" />{" "}
+            {importHistory.isPending ? t("Importing…") : t("Import history")}
           </Button>
         )}
         {a?.can_manage && caps.gateway_management && (

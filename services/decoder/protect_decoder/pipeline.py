@@ -2090,12 +2090,14 @@ async def _update_current_state(
         session.add(connectivity)
     connectivity.status = ConnectivityStatus.ONLINE
     received = event.network_received_at or event.ingested_at
+    # forward only: history brought in later (decision D484) and a late delivery are older than
+    # what the device sent since
     if event.event_type == "join":
-        connectivity.last_join_at = received
+        connectivity.last_join_at = max(connectivity.last_join_at or received, received)
     elif event.event_type in ("downlink_ack", "downlink_transmitted"):
-        connectivity.last_downlink_at = received
+        connectivity.last_downlink_at = max(connectivity.last_downlink_at or received, received)
     else:
-        connectivity.last_uplink_at = received
+        connectivity.last_uplink_at = max(connectivity.last_uplink_at or received, received)
     meta = event.provider_metadata or {}
     if meta.get("best_rssi") is not None:
         connectivity.last_rssi = float(meta["best_rssi"])

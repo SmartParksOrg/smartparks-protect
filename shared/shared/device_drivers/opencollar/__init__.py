@@ -40,6 +40,7 @@ from shared.device_drivers.base import (
 )
 from shared.device_drivers.opencollar import settings_file
 from shared.device_drivers.opencollar.control import CONTROL_ACTIONS
+from shared.device_drivers.opencollar.decoded import frame_from_decoded
 from shared.enums import AcquisitionChannel, ErrorCode, Severity
 from shared.trace import ApplicationError
 
@@ -501,6 +502,12 @@ class OpenCollarDriver:
     }
     decodable_event_types: ClassVar[frozenset[str]] = DEFAULT_DECODABLE_EVENT_TYPES
     control_actions: ClassVar[dict[str, ControlAction]] = CONTROL_ACTIONS
+
+    @staticmethod
+    def frame_from_decoded(fields: Mapping[str, Any]) -> tuple[int, bytes] | None:
+        """The port and frame behind the public decoder's fields, for history a platform kept
+        decoded (decision D484); None for anything that cannot be written again without loss."""
+        return frame_from_decoded(fields)
 
     def decode(self, event: SourceEventData) -> DecodedRecords:
         """One delivery on any acquisition channel (architecture 25.1):
