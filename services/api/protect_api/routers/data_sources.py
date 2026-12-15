@@ -30,12 +30,12 @@ from protect_api.schemas.domain import (
 from protect_api.schemas.integrations import CursorReset, GatewaySyncResult
 from protect_api.serial import fill_serial_from_identity
 from protect_api.upstream import UPSTREAM_FAILED
-from shared.bus import RedisStreamsBus
+from shared.bus import RedisStreamsBus, Topic
 from shared.config import get_settings
 from shared.connectivity.base import AdapterCapabilities, DataSourceContext
 from shared.connectivity.channels import api_channel_key, channel_enabled
 from shared.connectivity.gateway_sync import gateway_lister, sync_source_gateways
-from shared.connectivity.history import history_lister, import_history
+from shared.connectivity.history import HistoryRun, history_lister, request_run, run_of
 from shared.connectivity.registry import ADAPTERS, channels_of, describe_adapter
 from shared.connectivity.state import read_api_test, read_connector, report_api_test
 from shared.connectivity.transports.http import hash_token, new_webhook_token
@@ -275,16 +275,36 @@ class DeviceSyncResult(BaseModel):
     updated: int
 
 
-class HistoryImportResult(BaseModel):
-    """What one call of the history import did (decision D484); `remaining` above zero means
-    ask again."""
+class HistoryImportRead(BaseModel):
+    """The history import of a data source (decision D484, phase 54): `state` is `none`,
+    `waiting` (asked for, the decoder has not taken it up), `running` or `finished`. The
+    counts are those of the run so far, or of the last run for a day after it ended."""
 
-    devices: int
-    found: int
-    known: int
-    unreadable: int
-    imported: int
-    remaining: int
+    state: str
+    requested_at: datetime | None = None
+    finished_at: datetime | None = None
+    error: str | None = None
+    devices: int = 0
+    devices_done: int = 0
+    devices_total: int = 0
+    found: int = 0
+    known: int = 0
+    unreadable: int = 0
+    imported: int = 0
+
+
+def _history_read(run: HistoryRun | None) -> HistoryImportRead:
+    if run is None:
+        return HistoryImportRead(state="none")
+    counts = asdict(run.counts)
+    counts.pop("remaining")
+    return HistoryImportRead(
+        state="finished" if not run.running else ("running" if run.begun else "waiting"),
+        requested_at=run.requested_at,
+        finished_at=run.finished_at,
+        error=run.error,
+        **counts,
+    )
 
 
 class ApplicationConnection(BaseModel):
@@ -804,16 +824,21 @@ async def sync_devices(
     return DeviceSyncResult(listed=len(listed), created=created, updated=updated)
 
 
-@router.post("/{data_source_id}/import-history", response_model=HistoryImportResult)
+@router.post(
+    "/{data_source_id}/import-history",
+    response_model=HistoryImportRead,
+    status_code=status.HTTP_202_ACCEPTED,
+)
 async def import_source_history(
     data_source_id: uuid.UUID,
     user: User = Depends(require_server_admin),
     session: AsyncSession = Depends(get_session),
     bus: RedisStreamsBus = Depends(get_bus),
-) -> HistoryImportResult:
+) -> HistoryImportRead:
     """Bring in what the platform kept of the source's linked devices from before Protect
-    listened (decision D484). One call stores at most 1,000 samples; `remaining` says how many
-    wait for the next call. Samples Protect already has are left out."""
+    listened (decision D484). The decoder runs it; the answer is the run as asked for, and
+    `GET` on the same path follows it. Samples Protect already has are left out, so asking
+    again is harmless; a run in progress is answered as it stands."""
     source = await get_or_404(session, DataSource, data_source_id, "Data source")
     if not channel_enabled(source.channels, api_channel_key(source.adapter_key)):
         raise HTTPException(status.HTTP_409_CONFLICT, "The API channel of this source is off")
@@ -822,22 +847,33 @@ async def import_source_history(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             "this data source's adapter reads no history",
         )
-    try:
-        done = await import_history(session, bus, source)
-    except ApplicationError as error:
-        raise HTTPException(UPSTREAM_FAILED, str(error)) from error
-    except httpx.HTTPError as error:
-        raise HTTPException(UPSTREAM_FAILED, f"platform unreachable: {error}") from error
+    running = await run_of(bus.redis, source.id)
+    if running is not None and running.running:
+        return _history_read(running)
+    await request_run(bus.redis, source.id, utc_now())
     await record_audit(
         session,
         user=user,
-        action="data_source.history_imported",
+        action="data_source.history_import_requested",
         object_type="data_source",
         object_id=str(source.id),
-        details=asdict(done),
+        details={},
     )
     await session.commit()
-    return HistoryImportResult(**asdict(done))
+    await bus.publish(Topic.HISTORY_IMPORT_REQUESTED, {"data_source_id": str(source.id)})
+    return _history_read(await run_of(bus.redis, source.id))
+
+
+@router.get("/{data_source_id}/import-history", response_model=HistoryImportRead)
+async def read_source_history_import(
+    data_source_id: uuid.UUID,
+    _: User = Depends(require_server_admin),
+    session: AsyncSession = Depends(get_session),
+    bus: RedisStreamsBus = Depends(get_bus),
+) -> HistoryImportRead:
+    """How the source's history import stands, or how its last one ended."""
+    source = await get_or_404(session, DataSource, data_source_id, "Data source")
+    return _history_read(await run_of(bus.redis, source.id))
 
 
 @router.post("/{data_source_id}/sync-gateways", response_model=GatewaySyncResult)

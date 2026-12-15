@@ -18,11 +18,13 @@ from protect_api.crud import get_or_404
 from protect_api.deps import (
     ProjectContext,
     ScopeContext,
+    accessible_project_ids,
     require_permission,
     require_scope_permission,
     require_server_admin,
 )
 from protect_api.health_areas import AreaHealth, area_health
+from shared.activity import waiting_messages, work_in_progress
 from shared.bus import RedisStreamsBus, Topic, is_stale
 from shared.config import get_settings
 from shared.connectivity.instances import instance_groups, siblings_of
@@ -614,6 +616,11 @@ class SystemStatus(BaseModel):
 SYSTEM_ALERT_GRACE = timedelta(minutes=30)
 
 
+def _minutes(seconds: float) -> str:
+    minutes = int(seconds // 60)
+    return f"{minutes} minutes" if minutes < 120 else f"{minutes // 60} hours"
+
+
 @router.get("/system/status", response_model=SystemStatus)
 async def system_status(
     _: User = Depends(current_active_user),
@@ -645,7 +652,57 @@ async def system_status(
         reasons.append(
             f"{lingering} system alert{'s' if lingering != 1 else ''} open for over 30 minutes"
         )
+    # work that waits too long is a fault (phase 54, Tim, 2026-12-15): messages the decoder has
+    # not reached within the threshold, on the whole server like the lines above
+    waiting, oldest = await waiting_messages(session, now)
+    if oldest is not None and now - oldest > timedelta(
+        minutes=get_settings().activity_waiting_minutes
+    ):
+        reasons.append(
+            f"{waiting} message{'s' if waiting != 1 else ''} waiting to be decoded, the oldest "
+            f"for {_minutes((now - oldest).total_seconds())}"
+        )
     return SystemStatus(level="degraded" if reasons else "ok", reasons=reasons, checked_at=now)
+
+
+class ActivityItem(BaseModel):
+    """One kind of work in progress. `count` is what the kind counts (messages, devices,
+    files, jobs); `done` of `total` where the work knows how far it is."""
+
+    kind: str
+    count: int
+    done: int | None = None
+    total: int | None = None
+    oldest_at: datetime | None = None
+
+
+class SystemActivity(BaseModel):
+    items: list[ActivityItem] = Field(default_factory=list)
+    checked_at: datetime
+
+
+@router.get("/system/activity", response_model=SystemActivity)
+async def system_activity(
+    user: User = Depends(current_active_user),
+    session: AsyncSession = Depends(get_session),
+    bus: RedisStreamsBus = Depends(get_bus),
+) -> SystemActivity:
+    """What the server is working on now, for the ring around the health dot (phase 54): the
+    work of the projects the account may read, all of it for a server admin. Bounded: one
+    count per kind, ten kinds."""
+    now = utc_now()
+    found = await work_in_progress(
+        session, bus.redis, now, await accessible_project_ids(user, session)
+    )
+    return SystemActivity(
+        items=[
+            ActivityItem(
+                kind=w.kind, count=w.count, done=w.done, total=w.total, oldest_at=w.oldest_at
+            )
+            for w in found
+        ],
+        checked_at=now,
+    )
 
 
 @router.get("/system/health", response_model=SystemHealth)

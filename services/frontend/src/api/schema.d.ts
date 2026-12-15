@@ -2064,13 +2064,18 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Read Source History Import
+         * @description How the source's history import stands, or how its last one ended.
+         */
+        get: operations["read_source_history_import_api_v1_data_sources__data_source_id__import_history_get"];
         put?: never;
         /**
          * Import Source History
          * @description Bring in what the platform kept of the source's linked devices from before Protect
-         *     listened (decision D484). One call stores at most 1,000 samples; `remaining` says how many
-         *     wait for the next call. Samples Protect already has are left out.
+         *     listened (decision D484). The decoder runs it; the answer is the run as asked for, and
+         *     `GET` on the same path follows it. Samples Protect already has are left out, so asking
+         *     again is harmless; a run in progress is answered as it stands.
          */
         post: operations["import_source_history_api_v1_data_sources__data_source_id__import_history_post"];
         delete?: never;
@@ -2967,6 +2972,28 @@ export interface paths {
          * @description The health dot's summary, deliberately slow to worry (decision D181).
          */
         get: operations["system_status_api_v1_system_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * System Activity
+         * @description What the server is working on now, for the ring around the health dot (phase 54): the
+         *     work of the projects the account may read, all of it for a server admin. Bounded: one
+         *     count per kind, ten kinds.
+         */
+        get: operations["system_activity_api_v1_system_activity_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6547,6 +6574,23 @@ export interface components {
          * @enum {string}
          */
         ActionType: "notify" | "webhook" | "integration" | "command";
+        /**
+         * ActivityItem
+         * @description One kind of work in progress. `count` is what the kind counts (messages, devices,
+         *     files, jobs); `done` of `total` where the work knows how far it is.
+         */
+        ActivityItem: {
+            /** Kind */
+            kind: string;
+            /** Count */
+            count: number;
+            /** Done */
+            done?: number | null;
+            /** Total */
+            total?: number | null;
+            /** Oldest At */
+            oldest_at?: string | null;
+        };
         /** AdminCommandRead */
         AdminCommandRead: {
             /**
@@ -12193,23 +12237,55 @@ export interface components {
             }[];
         };
         /**
-         * HistoryImportResult
-         * @description What one call of the history import did (decision D484); `remaining` above zero means
-         *     ask again.
+         * HistoryImportRead
+         * @description The history import of a data source (decision D484, phase 54): `state` is `none`,
+         *     `waiting` (asked for, the decoder has not taken it up), `running` or `finished`. The
+         *     counts are those of the run so far, or of the last run for a day after it ended.
          */
-        HistoryImportResult: {
-            /** Devices */
+        HistoryImportRead: {
+            /** State */
+            state: string;
+            /** Requested At */
+            requested_at?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Error */
+            error?: string | null;
+            /**
+             * Devices
+             * @default 0
+             */
             devices: number;
-            /** Found */
+            /**
+             * Devices Done
+             * @default 0
+             */
+            devices_done: number;
+            /**
+             * Devices Total
+             * @default 0
+             */
+            devices_total: number;
+            /**
+             * Found
+             * @default 0
+             */
             found: number;
-            /** Known */
+            /**
+             * Known
+             * @default 0
+             */
             known: number;
-            /** Unreadable */
+            /**
+             * Unreadable
+             * @default 0
+             */
             unreadable: number;
-            /** Imported */
+            /**
+             * Imported
+             * @default 0
+             */
             imported: number;
-            /** Remaining */
-            remaining: number;
         };
         /** ImportResult */
         ImportResult: {
@@ -16625,6 +16701,16 @@ export interface components {
             help?: string | null;
             /** Value */
             value?: string | null;
+        };
+        /** SystemActivity */
+        SystemActivity: {
+            /** Items */
+            items?: components["schemas"]["ActivityItem"][];
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
         };
         /** SystemHealth */
         SystemHealth: {
@@ -21949,7 +22035,7 @@ export interface operations {
             };
         };
     };
-    import_source_history_api_v1_data_sources__data_source_id__import_history_post: {
+    read_source_history_import_api_v1_data_sources__data_source_id__import_history_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -21966,7 +22052,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HistoryImportResult"];
+                    "application/json": components["schemas"]["HistoryImportRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_source_history_api_v1_data_sources__data_source_id__import_history_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                data_source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryImportRead"];
                 };
             };
             /** @description Validation Error */
@@ -23664,6 +23781,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SystemStatus"];
+                };
+            };
+        };
+    };
+    system_activity_api_v1_system_activity_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemActivity"];
                 };
             };
         };

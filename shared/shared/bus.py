@@ -55,6 +55,7 @@ class Topic:
     MAP_EXTRACT_REQUESTED = "map_extract.requested"
     CURATION_APPLIED = "curation.applied"
     IDENTITY_REPROCESS_REQUESTED = "identity.reprocess_requested"
+    HISTORY_IMPORT_REQUESTED = "history_import.requested"
 
 
 SCHEMA_VERSION = 1

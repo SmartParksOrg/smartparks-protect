@@ -6,8 +6,11 @@ import uuid
 from datetime import UTC, datetime
 
 import pytest
+import pytest_asyncio
 from sqlalchemy import select
 
+from shared.bus import Message, Topic
+from shared.connectivity import history
 from shared.connectivity.adapters import akenza
 from shared.connectivity.base import StoredSample
 from shared.models import DeviceProjectAssignment, SourceEvent
@@ -28,7 +31,28 @@ def sample(at: datetime, fields: dict) -> StoredSample:
     return StoredSample(at, fields, {"timestamp": at.isoformat(), "data": fields})
 
 
-async def test_history_is_imported_once(client, db, monkeypatch):
+async def run_import(bus, source_id: str) -> None:
+    """The decoder's part: the worker is not running in tests."""
+    from protect_decoder.main import build_worker
+
+    worker = build_worker()
+    worker.bus = bus
+    handler = dict(worker._subscriptions)[Topic.HISTORY_IMPORT_REQUESTED]
+    await handler(
+        Message(topic=Topic.HISTORY_IMPORT_REQUESTED, payload={"data_source_id": source_id})
+    )
+
+
+@pytest_asyncio.fixture
+async def bus():
+    from shared.bus import RedisStreamsBus
+
+    bus = RedisStreamsBus()
+    yield bus
+    await bus.close()
+
+
+async def test_history_is_imported_once(client, db, monkeypatch, bus):
     admin = await actor(client, db, superuser=True)
     h = admin.headers
     project = await create_project(db)
@@ -75,7 +99,7 @@ async def test_history_is_imported_once(client, db, monkeypatch):
     newer = datetime(2026, 12, 15, 14, 0, 31, 43000, tzinfo=UTC)
     asked: list[str] = []
 
-    async def history(self, external_id, attributes):
+    async def kept(self, external_id, attributes):
         asked.append(external_id)
         return [
             sample(older, {**POSITION, "fix_timestamp": 1790841600}),
@@ -83,18 +107,29 @@ async def test_history_is_imported_once(client, db, monkeypatch):
             sample(newer, POSITION),
         ]
 
-    monkeypatch.setattr(akenza.AkenzaManagement, "list_history", history)
+    monkeypatch.setattr(akenza.AkenzaManagement, "list_history", kept)
     base = f"/api/v1/data-sources/{source['id']}"
-    first = await client.post(f"{base}/import-history", headers=h)
-    assert first.status_code == 200, first.text
-    assert first.json() == {
+    assert (await client.get(f"{base}/import-history", headers=h)).json()["state"] == "none"
+    asked_for = await client.post(f"{base}/import-history", headers=h)
+    assert asked_for.status_code == 202, asked_for.text
+    assert asked_for.json()["state"] == "waiting"
+    # asked again while it waits: the same run, not a second one
+    assert (await client.post(f"{base}/import-history", headers=h)).json()["state"] == "waiting"
+    # the run shows as work in progress to the server admin
+    activity = (await client.get("/api/v1/system/activity", headers=h)).json()
+    assert "history_import" in {item["kind"] for item in activity["items"]}
+
+    await run_import(bus, source["id"])
+    first = (await client.get(f"{base}/import-history", headers=h)).json()
+    assert first["state"] == "finished" and first["error"] is None
+    assert {k: first[k] for k in ("devices", "found", "known", "unreadable", "imported")} == {
         "devices": 1,
         "found": 3,
         "known": 0,
         "unreadable": 1,
         "imported": 2,
-        "remaining": 0,
     }
+    assert first["devices_done"] == first["devices_total"] == 1
     assert asked == [dev_eui]
     events = (
         await db.scalars(
@@ -117,8 +152,13 @@ async def test_history_is_imported_once(client, db, monkeypatch):
     await db.refresh(assignment)
     assert assignment.validity.lower == datetime.fromtimestamp(1790841600, UTC) < older
 
-    again = (await client.post(f"{base}/import-history", headers=h)).json()
+    assert (await client.post(f"{base}/import-history", headers=h)).status_code == 202
+    await run_import(bus, source["id"])
+    again = (await client.get(f"{base}/import-history", headers=h)).json()
     assert again["known"] == 2 and again["imported"] == 0 and again["unreadable"] == 1
+    # a finished run is no work in progress
+    run = await history.run_of(bus.redis, uuid.UUID(source["id"]))
+    assert run is not None and not run.running
 
 
 async def test_a_source_without_history_says_so(client, db):

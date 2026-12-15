@@ -142,30 +142,26 @@ export function DataSourcesPage() {
       `${r.listed} devices listed, ${r.created} new identities (see Needs attention), ${r.updated} refreshed`,
   });
   const importHistory = useMutationToast({
-    // one call stores at most 1,000 samples and says how many wait (decision D484)
+    // the decoder runs it (decision D484, phase 54): ask, then follow the run while this
+    // page is open; the health dot's ring shows it on every page
     mutationFn: async (s: DataSource) => {
-      const total = { imported: 0, known: 0, unreadable: 0, remaining: 0 };
-      for (let call = 0; call < 100; call += 1) {
-        const r = await api.post<typeof total>(
-          `/api/v1/data-sources/${s.id}/import-history`,
-        );
-        total.imported += r.imported;
-        total.known = r.known;
-        total.unreadable = r.unreadable;
-        total.remaining = r.remaining;
-        if (r.remaining === 0 || r.imported === 0) break;
+      const path = `/api/v1/data-sources/${s.id}/import-history`;
+      let run = await api.post<HistoryImportRun>(path);
+      for (let poll = 0; poll < 720 && run.state !== "finished"; poll += 1) {
+        await new Promise((resolve) => window.setTimeout(resolve, 5000));
+        run = await api.get<HistoryImportRun>(path);
       }
-      return total;
+      if (run.error) throw new Error(run.error);
+      return run;
     },
-    invalidate: [queryKeys.dataSources],
+    invalidate: [queryKeys.dataSources, ["system", "activity"]],
     success: (r) =>
-      t(
-        "{{imported}} samples brought in, {{known}} were already here, {{unreadable}} could not be read",
-        r,
-      ) +
-      (r.remaining > 0
-        ? ` ${t("{{n}} still wait; press again", { n: r.remaining })}`
-        : ""),
+      r.state === "finished"
+        ? t(
+            "{{imported}} samples brought in, {{known}} were already here, {{unreadable}} could not be read",
+            r,
+          )
+        : t("The import is still running; the health dot shows it"),
   });
   const syncGateways = useMutationToast({
     mutationFn: (s: DataSource) =>
@@ -549,6 +545,14 @@ export function DataSourcesPage() {
   );
 }
 
+/** A data source's history import as the server tells it (decision D484, phase 54). */
+type HistoryImportRun = {
+  state: "none" | "waiting" | "running" | "finished";
+  error: string | null;
+  imported: number;
+  known: number;
+  unreadable: number;
+};
 type ChannelStatus = {
   key: string;
   label: string;

@@ -8086,8 +8086,55 @@
      "data sources"
     ],
     "summary": "Import Source History",
-    "description": "Bring in what the platform kept of the source's linked devices from before Protect\nlistened (decision D484). One call stores at most 1,000 samples; `remaining` says how many\nwait for the next call. Samples Protect already has are left out.",
+    "description": "Bring in what the platform kept of the source's linked devices from before Protect\nlistened (decision D484). The decoder runs it; the answer is the run as asked for, and\n`GET` on the same path follows it. Samples Protect already has are left out, so asking\nagain is harmless; a run in progress is answered as it stands.",
     "operationId": "import_source_history_api_v1_data_sources__data_source_id__import_history_post",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "data_source_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Data Source Id"
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HistoryImportRead"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "data sources"
+    ],
+    "summary": "Read Source History Import",
+    "description": "How the source's history import stands, or how its last one ended.",
+    "operationId": "read_source_history_import_api_v1_data_sources__data_source_id__import_history_get",
     "security": [
      {
       "OAuth2PasswordBearer": []
@@ -8111,7 +8158,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/HistoryImportResult"
+         "$ref": "#/components/schemas/HistoryImportRead"
         }
        }
       }
@@ -11464,6 +11511,33 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/SystemStatus"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/system/activity": {
+   "get": {
+    "tags": [
+     "network"
+    ],
+    "summary": "System Activity",
+    "description": "What the server is working on now, for the ring around the health dot (phase 54): the\nwork of the projects the account may read, all of it for a server admin. Bounded: one\ncount per kind, ten kinds.",
+    "operationId": "system_activity_api_v1_system_activity_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SystemActivity"
         }
        }
       }
@@ -26210,6 +26284,59 @@
     ],
     "title": "ActionType",
     "description": "What an automation does with an event (architecture 16). Integration and command are\nreserved for phases 8 and 6; the automation service rejects them until then."
+   },
+   "ActivityItem": {
+    "properties": {
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "count": {
+      "type": "integer",
+      "title": "Count"
+     },
+     "done": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Done"
+     },
+     "total": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total"
+     },
+     "oldest_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Oldest At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "kind",
+     "count"
+    ],
+    "title": "ActivityItem",
+    "description": "One kind of work in progress. `count` is what the kind counts (messages, devices,\nfiles, jobs); `done` of `total` where the work knows how far it is."
    },
    "AdminCommandRead": {
     "properties": {
@@ -41174,44 +41301,89 @@
     "title": "HeatResponse",
     "description": "The points of the heatmap layer: bare positions, the newest first up to a cap."
    },
-   "HistoryImportResult": {
+   "HistoryImportRead": {
     "properties": {
+     "state": {
+      "type": "string",
+      "title": "State"
+     },
+     "requested_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Requested At"
+     },
+     "finished_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished At"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
      "devices": {
       "type": "integer",
-      "title": "Devices"
+      "title": "Devices",
+      "default": 0
+     },
+     "devices_done": {
+      "type": "integer",
+      "title": "Devices Done",
+      "default": 0
+     },
+     "devices_total": {
+      "type": "integer",
+      "title": "Devices Total",
+      "default": 0
      },
      "found": {
       "type": "integer",
-      "title": "Found"
+      "title": "Found",
+      "default": 0
      },
      "known": {
       "type": "integer",
-      "title": "Known"
+      "title": "Known",
+      "default": 0
      },
      "unreadable": {
       "type": "integer",
-      "title": "Unreadable"
+      "title": "Unreadable",
+      "default": 0
      },
      "imported": {
       "type": "integer",
-      "title": "Imported"
-     },
-     "remaining": {
-      "type": "integer",
-      "title": "Remaining"
+      "title": "Imported",
+      "default": 0
      }
     },
     "type": "object",
     "required": [
-     "devices",
-     "found",
-     "known",
-     "unreadable",
-     "imported",
-     "remaining"
+     "state"
     ],
-    "title": "HistoryImportResult",
-    "description": "What one call of the history import did (decision D484); `remaining` above zero means\nask again."
+    "title": "HistoryImportRead",
+    "description": "The history import of a data source (decision D484, phase 54): `state` is `none`,\n`waiting` (asked for, the decoder has not taken it up), `running` or `finished`. The\ncounts are those of the run so far, or of the last run for a day after it ended."
    },
    "ImportResult": {
     "properties": {
@@ -53083,6 +53255,27 @@
     ],
     "title": "SubjectFieldRead",
     "description": "A field of the entity that a target needs, such as the ear tag number (D422)."
+   },
+   "SystemActivity": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/ActivityItem"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "checked_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Checked At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "checked_at"
+    ],
+    "title": "SystemActivity"
    },
    "SystemHealth": {
     "properties": {

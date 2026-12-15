@@ -160,6 +160,12 @@ class Settings(BaseSettings):
         default=8, ge=1, description="Concurrent lanes per consumer; one device stays in one lane"
     )
     heartbeat_stale_minutes: int = 15
+    activity_waiting_minutes: float = Field(
+        default=15,
+        gt=0,
+        description="Messages waiting longer than this for the decoder turn the health dot "
+        "amber (phase 54)",
+    )
     gateway_silent_hours: float = Field(
         default=24,
         description="A gateway seen no later than this reads silent, not online (decision D370)",

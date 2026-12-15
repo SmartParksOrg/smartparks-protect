@@ -274,7 +274,7 @@ async def test_traffic_traces_and_health(client, db, bus):
     }
     assert any(s["id"] == source["id"] and s["events_last_hour"] == 2 for s in body["data_sources"])
     # the health dot's summary (decision D181) is for every signed-in account and reads the
-    # workers and the lingering system alerts only
+    # workers, the lingering system alerts and the messages that wait too long (phase 54)
     from shared.enums import Role
     from tests.api.conftest import project_actor
 
@@ -283,7 +283,10 @@ async def test_traffic_traces_and_health(client, db, bus):
     assert status.status_code == 200, status.text
     summary = status.json()
     assert summary["level"] in ("ok", "degraded") and summary["checked_at"]
-    assert all("worker" in r or "system alert" in r for r in summary["reasons"])
+    assert all(
+        "worker" in r or "system alert" in r or "waiting to be decoded" in r
+        for r in summary["reasons"]
+    )
     assert (await client.get("/api/v1/system/status")).status_code == 401
 
 

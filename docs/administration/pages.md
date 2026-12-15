@@ -6,7 +6,9 @@ every object. There is no switch for detail: what a person may do follows the ro
 
 ## One click deeper
 
-The top bar on every page and screen size carries the Smart Parks logo and the product name on the left and, on the right, the theme switch (light, dark or follow the device; kept on the account) and a small health dot for every signed-in account: green while every worker reports and no system alert is open, amber once one has lingered (a worker silent over 15 minutes, a system alert open over 30 minutes), red only after two polls without an answer; a click names the reason and server admins get the way to Server admin, System health.
+The top bar on every page and screen size carries the Smart Parks logo and the product name on the left and, on the right, the theme switch (light, dark or follow the device; kept on the account) and a small health dot for every signed-in account: green while every worker reports and no system alert is open, amber once one has lingered (a worker silent over 15 minutes, a system alert open over 30 minutes), red only after two polls without an answer; a click names the reason and server admins get the way to Server admin, System health. Amber also when messages have waited over 15 minutes to be decoded (`ACTIVITY_WAITING_MINUTES`).
+
+A slow ring around the dot says the server is working on something, on every page: messages waiting for the decoder, earlier messages read again after a device was made, history brought in from a platform, records filed again after a move, log files, corrections, exports, analyses, offline maps and records on their way to an integration. A click lists the work with its counts, under the health line. The colour does not change for it: busy is not a fault. An account sees the work of its own projects, a server admin all of it. A message on its way counts only once it has waited 20 seconds, so ordinary traffic leaves the ring still.
 
 The entity page has four tabs and the device page five (Settings is the fifth). Overview holds what a ranger needs: the
 state, the health, a small map with the newest position, the assignments and the actions.

@@ -7,16 +7,23 @@ through the decoder like a live uplink: the same records under the same canonica
 platform's own record is the payload; `rebuilt_from` in the provider metadata says the frame
 is a reconstruction.
 
-Bounded: one call stores at most `budget` samples and says how many wait, so the caller asks
-again. A sample whose time a source event of the identity already carries is known and left
-out, which makes a second run and the overlap with live uplinks harmless.
+A sample whose time a source event of the identity already carries is known and left out,
+which makes a second run and the overlap with live uplinks harmless.
+
+A run belongs to the decoder (phase 54): the API notes it in Redis and publishes the request,
+the decoder takes it up, tells after every device how far it is, and leaves the counts of the
+finished run for a day. The page and the activity read look there, so nobody holds a request
+open for the minutes a workspace takes. `budget` bounds one call for a caller that wants to.
 """
 
+import json
 import uuid
-from dataclasses import dataclass
+from collections.abc import Awaitable, Callable
+from dataclasses import asdict, dataclass
 from datetime import datetime
-from typing import Any
+from typing import Any, cast
 
+import redis.asyncio as redis_async
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -29,11 +36,12 @@ from shared.domain.attribution import extend_first_assignments, publish_job
 from shared.enums import AcquisitionChannel, IngestionMethod
 from shared.ingest import commit_and_publish, data_source_context, store_inbound
 from shared.models import DataSource, Device, DeviceType, ExternalIdentity, SourceEvent
-from shared.timeutil import EARLIEST_RECORD_TIME
+from shared.timeutil import EARLIEST_RECORD_TIME, utc_now
 from shared.trace import ApplicationError
 
-#: Samples stored by one call at most.
-DEFAULT_BUDGET = 1000
+#: One Redis hash with a field per data source, alive for a day (as the reprocess walks).
+RUNS_KEY = "history_import:runs"
+RUNS_TTL_SECONDS = 24 * 3600
 #: Linked identities of one source looked at by one call at most.
 MAX_IDENTITIES = 500
 #: Source events committed and published together.
@@ -49,6 +57,77 @@ class HistoryImport:
     unreadable: int = 0  # fields the driver cannot write as a frame
     imported: int = 0  # stored by this call
     remaining: int = 0  # readable, new, and over this call's budget
+    devices_done: int = 0  # of `devices_total`, for a run in progress
+    devices_total: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class HistoryRun:
+    """A run as Redis holds it: asked for, taken up by the decoder, or finished."""
+
+    data_source_id: uuid.UUID
+    requested_at: datetime
+    begun: bool
+    finished_at: datetime | None
+    error: str | None
+    counts: HistoryImport
+
+    @property
+    def running(self) -> bool:
+        return self.finished_at is None
+
+
+async def _write_run(redis: redis_async.Redis, source_id: uuid.UUID, entry: dict[str, Any]) -> None:
+    await redis.hset(RUNS_KEY, str(source_id), json.dumps(entry, default=str))
+    await redis.expire(RUNS_KEY, RUNS_TTL_SECONDS)
+
+
+async def request_run(redis: redis_async.Redis, source_id: uuid.UUID, now: datetime) -> None:
+    await _write_run(
+        redis,
+        source_id,
+        {"requested_at": now.isoformat(), "begun": False, "counts": asdict(HistoryImport())},
+    )
+
+
+async def update_run(
+    redis: redis_async.Redis,
+    source_id: uuid.UUID,
+    counts: HistoryImport,
+    *,
+    finished_at: datetime | None = None,
+    error: str | None = None,
+) -> None:
+    raw = await redis.hget(RUNS_KEY, str(source_id))
+    entry: dict[str, Any] = json.loads(cast(str, raw)) if raw else {}
+    entry.setdefault("requested_at", utc_now().isoformat())
+    entry.update(begun=True, counts=asdict(counts))
+    if finished_at is not None:
+        entry.update(finished_at=finished_at.isoformat(), error=error)
+    await _write_run(redis, source_id, entry)
+
+
+def _run(source_id: str, raw: str) -> HistoryRun:
+    entry: dict[str, Any] = json.loads(raw)
+    finished = entry.get("finished_at")
+    return HistoryRun(
+        data_source_id=uuid.UUID(source_id),
+        requested_at=datetime.fromisoformat(entry["requested_at"]),
+        begun=bool(entry.get("begun")),
+        finished_at=datetime.fromisoformat(finished) if finished else None,
+        error=entry.get("error"),
+        counts=HistoryImport(**entry.get("counts", {})),
+    )
+
+
+async def run_of(redis: redis_async.Redis, source_id: uuid.UUID) -> HistoryRun | None:
+    raw = await redis.hget(RUNS_KEY, str(source_id))
+    return _run(str(source_id), cast(str, raw)) if raw else None
+
+
+async def runs(redis: redis_async.Redis) -> list[HistoryRun]:
+    entries = cast(dict[str, str], await redis.hgetall(RUNS_KEY))
+    return [_run(source_id, raw) for source_id, raw in entries.items()]
 
 
 def _oldest_record(
@@ -99,7 +178,8 @@ async def import_history(
     bus: RedisStreamsBus,
     source: DataSource,
     *,
-    budget: int = DEFAULT_BUDGET,
+    budget: int | None = None,
+    progress: Callable[[HistoryImport], Awaitable[None]] | None = None,
 ) -> HistoryImport:
     result = HistoryImport()
     lister = history_lister(source)
@@ -116,11 +196,15 @@ async def import_history(
             .limit(MAX_IDENTITIES)
         )
     ).all()
-    for identity_id, device_id, driver_key, firmware in linked:
-        driver = DRIVERS.get(driver_key)
-        rebuild = getattr(driver, "frame_from_decoded", None)
-        if driver is None or rebuild is None:
-            continue
+    readable = [row for row in linked if hasattr(DRIVERS.get(row[2]), "frame_from_decoded")]
+    result.devices_total = len(readable)
+    for identity_id, device_id, driver_key, firmware in readable:
+        if result.devices:
+            result.devices_done = result.devices
+            if progress is not None:
+                await progress(result)
+        driver = DRIVERS[driver_key]
+        rebuild = driver.frame_from_decoded  # type: ignore[attr-defined]
         result.devices += 1
         identity = await session.get(ExternalIdentity, identity_id)
         assert identity is not None
@@ -149,7 +233,7 @@ async def import_history(
                 result.unreadable += 1
                 continue
             todo.append((sample, *rebuilt))
-        take = todo[: max(budget - result.imported, 0)]
+        take = todo if budget is None else todo[: max(budget - result.imported, 0)]
         result.remaining += len(todo) - len(take)
         if not take:
             continue
@@ -186,9 +270,12 @@ async def import_history(
             ]
             await commit_and_publish(session, bus, stored)
             result.imported += len(stored)
+            if progress is not None:
+                await progress(result)
         # storing counts as a sighting now; the device was last heard when it was
         identity = await session.get(ExternalIdentity, identity_id)
         assert identity is not None
         identity.last_seen_at = max(last_seen or take[-1][0].time, take[-1][0].time)
         await session.commit()
+    result.devices_done = result.devices
     return result

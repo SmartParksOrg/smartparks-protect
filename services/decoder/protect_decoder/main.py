@@ -8,12 +8,14 @@ import uuid
 from collections.abc import Sequence
 from datetime import datetime
 
+import httpx
 from sqlalchemy import tuple_
 
 from protect_decoder.logfiles import handle_log_file, refresh_summary
 from protect_decoder.pipeline import Outcome, process_source_event, publish_outcome
 from shared import reprocessing
 from shared.bus import Message, Topic
+from shared.connectivity import history
 from shared.database import session_scope
 from shared.domain.attribution import extend_first_assignments, publish_job
 from shared.ingest import (
@@ -23,7 +25,8 @@ from shared.ingest import (
     unlinked_receptions,
 )
 from shared.logger import get_logger
-from shared.models import DeviceLogFile, ExternalIdentity, SourceEvent
+from shared.models import DataSource, DeviceLogFile, ExternalIdentity, SourceEvent
+from shared.timeutil import utc_now
 from shared.trace import ApplicationError
 from shared.worker import Worker
 
@@ -195,12 +198,50 @@ def build_worker() -> Worker:
             assignments_moved=moved,
         )
 
+    async def on_history_import(message: Message) -> None:
+        """A platform's kept history brought in for one data source (decision D484), as a run
+        the pages can follow (phase 54): the counts after every device and every 200 samples,
+        the result left in Redis when it ends, whatever way it ends."""
+        source_id = uuid.UUID(message.payload["data_source_id"])
+        redis = worker.bus.redis
+        counts = history.HistoryImport()
+
+        async def progress(so_far: history.HistoryImport) -> None:
+            nonlocal counts
+            counts = so_far
+            await history.update_run(redis, source_id, so_far)
+
+        error: str | None = None
+        try:
+            async with session_scope() as session:
+                source = await session.get(DataSource, source_id)
+                if source is None:
+                    error = "the data source is gone"
+                else:
+                    counts = await history.import_history(
+                        session, worker.bus, source, progress=progress
+                    )
+        except ApplicationError as exc:
+            error = str(exc)
+        except httpx.HTTPError as exc:
+            error = f"platform unreachable: {exc}"
+        await history.update_run(redis, source_id, counts, finished_at=utc_now(), error=error)
+        log.info(
+            "history import finished",
+            data_source_id=str(source_id),
+            imported=counts.imported,
+            known=counts.known,
+            unreadable=counts.unreadable,
+            error=error,
+        )
+
     async def on_log_file(message: Message) -> None:
         await handle_log_file(worker.bus, message.payload)
 
     worker.subscribe(Topic.SOURCE_EVENT_RECEIVED, handle)
     worker.subscribe(Topic.LOG_FILE_UPLOADED, on_log_file)
     worker.subscribe(Topic.IDENTITY_REPROCESS_REQUESTED, on_identity_reprocess)
+    worker.subscribe(Topic.HISTORY_IMPORT_REQUESTED, on_history_import)
     return worker
 
 

@@ -42,7 +42,7 @@ A command becomes `POST /v3/devices/{akenzaDeviceId}/downlink` with the `x-api-k
 
 ## History
 
-akenza's database keeps what the devices sent (about three months on the workspace seen on 2026-12-15, a day dropping off every day), as the values the device type's decoder made and without the frame. "Import history" on the data source brings it in for every linked device (decision D484):
+akenza's database keeps what the devices sent (about three months on the workspace seen on 2026-12-15, a day dropping off every day), as the values the device type's decoder made and without the frame. "Import history" on the data source brings it in for every linked device (decision D484). The decoder runs it: the ring around the health dot turns on every page while it does, with the count on a click, and the page says the result when it ends:
 
 - `POST /v3/devices/{akenzaDeviceId}/query` with the topic `default` gives the stored samples. Joins (topic `system.network`) are left out.
 - The OpenCollar driver writes the frame again from the decoded values where that loses nothing: the short position (`fix_timestamp`, `latitude`, `longitude`, `h_acc_est`) and the status message. The frame then goes through the decoder like a live uplink, so the history gives the same positions and measurements a live uplink gives. A sample of another shape is counted as not readable and left in akenza.
