@@ -1,13 +1,9 @@
 {
-  "data": {
+  "rawData": {
     "port": 2,
-    "customAttributes": null,
     "payloadHex": "f21c000000000000000000000000000000000000000000000000000000000000"
   },
   "uplinkMetrics": {
-    "id": "8888888888888888",
-    "uplinkId": "88888888-8888-8888-8888-888888888888",
-    "deviceId": "0000000000000fff",
     "uplinkSize": 364,
     "timestamp": "2026-09-04T12:43:46.083Z",
     "port": 2,
@@ -19,15 +15,24 @@
     "txPower": 16,
     "numberOfGateways": 1,
     "esp": -120.97,
-    "sqi": 3
+    "sqi": 3,
+    "batteryLevel": null
   },
-  "topic": "default",
   "device": {
-    "customFields": {"SiteId": "AK_OFFICE"},
     "name": "Rhino 14 collar",
     "description": "OpenCollar Edge",
+    "integrationId": "0000000000000aaa",
+    "workspaceId": "0000000000000bbb",
+    "dataFlowId": "0000000000000ccc",
+    "connectivity": "LORA",
     "id": "0000000000000fff",
-    "deviceId": "70B3D57ED0001234"
+    "deviceId": "70B3D57ED0001234",
+    "customFields": {
+      "SiteId": "AK_OFFICE"
+    }
   },
+  "deviceId": "70B3D57ED0001234",
+  "akenzaDeviceId": "0000000000000fff",
+  "topic": "default",
   "timestamp": "2026-09-04T12:43:46.083Z"
 }

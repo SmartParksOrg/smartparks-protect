@@ -1,0 +1,44 @@
+{
+  "content": [
+    {
+      "id": "0000000000000fff",
+      "deviceId": "70b3d57ed0001234",
+      "name": "Rhino 14 collar",
+      "description": "OpenCollar Edge",
+      "type": "DEVICE",
+      "workspaceId": "0000000000000bbb",
+      "connectivity": "LORA",
+      "dataFlowId": "0000000000000ccc",
+      "dataFlow": {
+        "id": "0000000000000ccc",
+        "name": "OpenCollar to Protect"
+      },
+      "integration": {
+        "id": "0000000000000aaa",
+        "name": "TTN",
+        "type": "TTN"
+      },
+      "customFields": {
+        "SiteId": "AK_OFFICE"
+      },
+      "loraProperties": {
+        "deviceEui": "70b3d57ed0001234",
+        "applicationKey": "00112233445566778899AABBCCDDEEFF"
+      }
+    },
+    {
+      "id": "0000000000000eee",
+      "deviceId": "mqtt-weather-1",
+      "name": "Weather station",
+      "type": "DEVICE",
+      "workspaceId": "0000000000000bbb",
+      "connectivity": "MQTT"
+    }
+  ],
+  "totalElements": 2,
+  "totalPages": 1,
+  "number": 0,
+  "size": 100,
+  "last": true,
+  "first": true
+}

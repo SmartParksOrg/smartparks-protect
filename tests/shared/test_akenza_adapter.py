@@ -1,4 +1,4 @@
-"""akenza: the webhook sample, identity by akenza id, the REST downlink."""
+"""akenza: the webhook sample, identity by DevEUI (D483), the REST downlink, the device list."""
 
 import json
 import uuid
@@ -8,7 +8,12 @@ from pathlib import Path
 import httpx
 import pytest
 
-from shared.connectivity.adapters.akenza import AkenzaAdapter, AkenzaCommands, parse_sample
+from shared.connectivity.adapters.akenza import (
+    AkenzaAdapter,
+    AkenzaCommands,
+    AkenzaManagement,
+    parse_sample,
+)
 from shared.connectivity.base import AdapterCapabilities, DataSourceContext
 from shared.connectivity.registry import ADAPTERS, describe_adapter
 from shared.device_drivers.base import lorawan_frame
@@ -29,17 +34,17 @@ def source(config=None, credentials=None) -> DataSourceContext:
     )
 
 
-def test_webhook_sample():
-    body = json.loads((FIXTURES / "uplink.json").read_text())
+@pytest.mark.parametrize("name", ["uplink.json", "uplink_decoder_input.json"])
+def test_webhook_sample(name):
+    body = json.loads((FIXTURES / name).read_text())
     messages = AkenzaAdapter().parse_webhook(source(), body, {})
     assert len(messages) == 1
     m = messages[0]
-    assert m.external_id == "0000000000000fff" and m.identity_type == "akenza_device_id"
+    assert m.external_id == "70B3D57ED0001234" and m.identity_type == "dev_eui"
     assert (
-        m.identity_attributes["dev_eui"] == "70B3D57ED0001234"
+        m.identity_attributes["akenza_device_id"] == "0000000000000fff"
         and m.identity_attributes["name"] == "Rhino 14 collar"
     )
-    assert m.identity_attributes["workspace_id"] == "ws1"
     assert m.event_type == "uplink" and m.ingestion_method == IngestionMethod.WEBHOOK
     assert m.network_received_at == datetime(2026, 9, 4, 12, 43, 46, 83000, tzinfo=UTC)
     meta = m.provider_metadata
@@ -51,6 +56,31 @@ def test_webhook_sample():
     )
     frame, port = lorawan_frame(m.payload, meta)
     assert port == 2 and frame is not None and frame[0] == 0xF2 and len(frame) == 32
+
+
+def test_workspace_from_the_sample_before_the_config():
+    body = json.loads((FIXTURES / "uplink.json").read_text())
+    assert parse_sample(source(), body).identity_attributes["workspace_id"] == "0000000000000bbb"
+    del body["device"]["workspaceId"]
+    assert parse_sample(source(), body).identity_attributes["workspace_id"] == "ws1"
+
+
+def test_sample_with_the_top_level_ids_alone():
+    """A custom payload without `device`: the DevEUI and the akenza id stand at the top."""
+    body = json.loads((FIXTURES / "uplink.json").read_text())
+    body["device"] = None
+    body["deviceId"] = "70b3d57ed0001234"
+    m = parse_sample(source(), body)
+    assert m.external_id == "70B3D57ED0001234"
+    assert m.identity_attributes["akenza_device_id"] == "0000000000000fff"
+
+
+def test_sample_without_a_frame_or_a_device_is_refused():
+    body = json.loads((FIXTURES / "uplink.json").read_text())
+    for broken in ({**body, "rawData": None}, {**body, "device": None, "deviceId": None}):
+        with pytest.raises(ApplicationError) as excinfo:
+            parse_sample(source(), broken)
+        assert excinfo.value.code == ErrorCode.PAYLOAD_DECODE_FAILED
 
 
 def test_decoded_sample_is_refused():
@@ -74,7 +104,13 @@ async def test_downlink_body_and_headers(monkeypatch):
         httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(handler), **kw)
     )
     result = await AkenzaCommands(source()).submit(
-        "0000000000000fff", b"\xa4\x00", {"f_port": 32, "confirmed": True}
+        "70B3D57ED0001234",
+        b"\xa4\x00",
+        {
+            "f_port": 32,
+            "confirmed": True,
+            "identity_attributes": {"akenza_device_id": "0000000000000fff"},
+        },
     )
     assert result["provider_ref"] == "dl-1" and result["statuses"] == ["accepted_by_network"]
     request = calls[0]
@@ -118,7 +154,61 @@ async def test_missing_api_key():
         await AkenzaCommands(source(credentials={})).submit("x", b"\x00", {"f_port": 1})
 
 
+@pytest.mark.asyncio
+async def test_downlink_looks_the_akenza_id_up(monkeypatch):
+    """An identity without the attribute (made by hand): the DevEUI gives the akenza id."""
+    calls: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        if request.method == "GET":
+            return httpx.Response(200, json={"id": "0000000000000fff", "deviceId": "70B3"})
+        return httpx.Response(200)
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(
+        httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(handler), **kw)
+    )
+    await AkenzaCommands(source()).submit("70B3D57ED0001234", b"\x00", {"f_port": 1})
+    assert calls[0].url.path == "/v3/devices/by-device-id"
+    assert calls[0].url.params["deviceId"] == "70B3D57ED0001234"
+    assert calls[1].url.path == "/v3/devices/0000000000000fff/downlink"
+
+
+@pytest.mark.asyncio
+async def test_device_list(monkeypatch):
+    calls: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return httpx.Response(200, json=json.loads((FIXTURES / "assets_list.json").read_text()))
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(
+        httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(handler), **kw)
+    )
+    listed = await AkenzaManagement(source()).list_devices()
+    assert len(calls) == 1 and calls[0].url.path == "/v3/assets/list"
+    assert calls[0].headers["x-api-key"] == "k3y"
+    assert json.loads(calls[0].content)["workspaceIds"] == ["ws1"]
+    # the LoRaWAN device alone, by its DevEUI, and never its keys
+    assert [d["external_id"] for d in listed] == ["70B3D57ED0001234"]
+    device = listed[0]
+    assert device["identity_type"] == "dev_eui" and device["name"] == "Rhino 14 collar"
+    assert device["attributes"]["akenza_device_id"] == "0000000000000fff"
+    assert device["attributes"]["data_flow"] == "OpenCollar to Protect"
+    assert "applicationKey" not in json.dumps(listed)
+
+
+@pytest.mark.asyncio
+async def test_device_list_needs_a_workspace():
+    with pytest.raises(ApplicationError) as excinfo:
+        await AkenzaManagement(source(config={})).list_devices()
+    assert excinfo.value.user_actionable
+
+
 def test_registered():
     described = describe_adapter(ADAPTERS["akenza"])
     assert described["push"] is True and described["can_send_commands"] is True
+    assert described["can_manage"] is True
     assert described["default_capabilities"]["gateway_metadata"] is False
