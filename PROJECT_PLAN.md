@@ -2169,6 +2169,33 @@ Asked by Tim on 2026-12-04 after his first setting read over the air on SP051307
 
 Not in this phase: a settings file over the air, the same change to many devices, rows with several settings behind them (choices, switches, the port matrix, keys), a draft shared between people, Bluetooth as a route of the draft (phase 50 S9).
 
+### Phase 54: work in progress, seen from every page (planned on 2026-12-15, nothing built)
+
+**Goal.** A person sees on any page that the server is working on something that changes what they look at, and what it is. Tim asked on 2026-12-15, after the akenza history import: 8,650 messages waited for the decoder for 25 minutes, SP052216 showed no positions, and nothing said why unless the panel of that one device was open.
+
+**Why here.** The pieces exist apart: the "Data coming in" row per device (D366), the reprocess walk's count, the jobs and deliveries on System health, the export and analysis runs on their own pages. No place adds them up, and a project member sees none of the server's side.
+
+**Shape, as proposed to Tim.**
+
+- The health dot keeps its colours for health. Work in progress is a second sign on the same spot, a slow ring around the dot, so nothing moves and nothing new takes room. Busy is not a fault and must not teach people to ignore amber.
+- A click opens the dot's popover as today, with the work listed in a few lines under the health line: messages waiting to be decoded, devices being attributed again, log and card files being read, history being imported, exports and analysis runs, backfills of an integration. Each line with a count and, where there is one, a link to the page that shows more.
+- One read behind it, `GET /system/activity`, bounded and cheap, polled with the status the dot already polls. It counts what the tables and the streams already hold; no new bookkeeping where a count exists.
+- Scoped: a project member gets the work of their projects, a server admin all of it, the all-projects scope as on the lists.
+- The ring respects the reduce-motion rule (phase 46) and the dot's one beat (D390).
+
+**Deliverables.**
+
+- [ ] P1 the inventory: every kind of background work, where its count comes from, whether it can be scoped to a project, what it costs to count. The decoder's backlog first: source events in `received` per project, read without scanning the hypertable.
+- [ ] P2 the read: `GET /system/activity`, its schema, the scoping, the tests per role.
+- [ ] P3 the sign: the ring on `HealthDot`, the popover's lines, phone and desktop, reduce motion, English and Dutch.
+- [ ] P4 the history import reports itself: a run with its counts instead of a held request, so the ring and the data source page show "7,000 of 8,650" (the import of D484 answers only when a call is done).
+- [ ] P5 the documents: the guide's page on the health dot, `DEVELOPERS.md`, the changelog, an ADR if the read becomes a contract for other clients.
+- [ ] P6 the dev server: an import or a card upload watched from the live map by a project member.
+
+**Open, Tim's to decide before P2.** Whether work that waits too long becomes a fault: amber when messages wait longer than a set number of minutes. Proposed: yes, with the threshold as a server setting. And whether the ring shows for every kind of work or only for work that changes what the open page shows.
+
+**Exit criteria.** During an import on dev the ring turns on every page within a minute, the popover names the work with a falling count, a project member of another project sees nothing, and the ring stops when the queue is empty.
+
 ## Risks and mitigations
 
 | Risk | Impact | Mitigation |
@@ -3790,3 +3817,4 @@ Listed by the phase where they are first needed.
 - Tim: yes, commit, push and deploy. D483 committed as 45fdc6d, CI green, deployed to dev with `--tags env-refresh`: dev at 45fdc6d, every service up. `verify-server.sh` not run. Next: Tim names the new project, makes the akenza.io data source on dev and the webhook output connector and API key in akenza; then the first real samples are read.
 - Later that day, live: Tim made the project Studio Alpino and the data source "Akenza Studio Alpino" on dev, the webhook output connector with the custom payload on akenza's data flow "Swisscom Roaming to eu.smartparks.org" (device type `opencollar_edge_v6`, left as it is) and an API key. The first sample came at 11:41 UTC and was read without a code change; "Sync devices" listed the workspace's ten LoRaWAN devices; SP052216 and SP052244 are devices with their serial from the DevEUI and seven measurements each from a port 4 status message. One request per uplink, no duplicates. The sample is kept as `uplink_recorded.json` with made-up ids. akenza passes no gateway names: one gateway counted, none named. Open: the webhook on the second data flow ("Swisscom to eu.smartparks.org", three devices), eight devices under Needs attention, entities, a first position and a first downlink through akenza (the key's permission), the device path in akenza's web app for the `OPEN_DEVICE` template (the app's addresses begin `/org/<org>/ws/<workspace>`), Protect setting up the webhook itself.
 - Tim: yes, bring akenza's history in. Read on dev with the stored key: 8,719 samples for the ten devices since 2026-09-15 (5,755 short positions, 2,900 status messages, 63 joins, one empty), decoded values without frames; three devices hold nothing. Tim's choices: positions and status values; a button on the data source. Built as D484: `StoredSample` and `list_history` on the akenza management connector, `frame_from_decoded` on the OpenCollar driver (`decoded.py`), `shared/connectivity/history.py`, `POST /data-sources/{id}/import-history`, the "Import history" button, the last uplink forward only. Tests: the rebuilt frames equal the frames dev received; the endpoint imports once, moves the assignment back and leaves the known out; shared 840, decoder 41, the API files of data sources, frontend 435 pass locally (Postgres on 5433); ruff, mypy, lint, both catalogues, the build and the OpenAPI schema clean. Not committed when written.
+- Tim: yes, commit, push, deploy, then start the import. D484 committed as 8f83b2a, CI green, dev at 8f83b2a. The import ran on dev from the API container (no audit row): 8,650 samples stored in nine calls, 6 known from the webhook, 1 not readable; the decoder took 25 minutes, about five a second. Result: 5,755 positions and the status messages on seven devices from 2026-09-15, all in Studio Alpino; SP010285, SP010310 and SP010343 hold nothing in akenza. Found: three devices' first fix lay seconds before the project start, since a fix is older than the uplink that carries it; repaired on dev with `extend_first_assignments`, and the import now takes the oldest record the samples give (the rebuilt frames decoded once more for their times). Tim asked where the processing can be seen: planned as phase 54, nothing built.

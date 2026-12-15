@@ -14,6 +14,7 @@ out, which makes a second run and the overlap with live uplinks harmless.
 
 import uuid
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import select
@@ -22,11 +23,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from shared.bus import RedisStreamsBus
 from shared.connectivity.base import InboundMessage, StoredSample
 from shared.connectivity.registry import ADAPTERS
+from shared.device_drivers.base import DeviceDriver, SourceEventData
 from shared.device_drivers.registry import DRIVERS
 from shared.domain.attribution import extend_first_assignments, publish_job
 from shared.enums import AcquisitionChannel, IngestionMethod
 from shared.ingest import commit_and_publish, data_source_context, store_inbound
 from shared.models import DataSource, Device, DeviceType, ExternalIdentity, SourceEvent
+from shared.timeutil import EARLIEST_RECORD_TIME
+from shared.trace import ApplicationError
 
 #: Samples stored by one call at most.
 DEFAULT_BUDGET = 1000
@@ -45,6 +49,41 @@ class HistoryImport:
     unreadable: int = 0  # fields the driver cannot write as a frame
     imported: int = 0  # stored by this call
     remaining: int = 0  # readable, new, and over this call's budget
+
+
+def _oldest_record(
+    driver: DeviceDriver,
+    firmware: str | None,
+    todo: list[tuple[StoredSample, int, bytes]],
+) -> datetime:
+    """The oldest record the samples will give. A fix is older than the uplink that carried
+    it, by seconds or, for a position sent again, by days, so the sample's own time is not the
+    floor (seen on dev, 2026-12-15: one fix a few seconds before its device's project began)."""
+    oldest = todo[0][0].time
+    for sample, port, frame in todo:
+        try:
+            records = driver.decode(
+                SourceEventData(
+                    id=0,
+                    event_type="uplink",
+                    payload={},
+                    provider_metadata={},
+                    network_received_at=sample.time,
+                    ingested_at=sample.time,
+                    device_attributes={},
+                    device_type_settings={},
+                    frame=frame,
+                    f_port=port,
+                    acquisition_channel=AcquisitionChannel.LORAWAN,
+                    firmware_version=firmware,
+                )
+            )
+        except ApplicationError:
+            continue  # the decoder will say why on the event's trace
+        records.drop_before(EARLIEST_RECORD_TIME)
+        for group in (records.positions, records.measurements, records.states, records.events):
+            oldest = min([oldest, *(r.time for r in group)])
+    return oldest
 
 
 def history_lister(source: DataSource) -> Any:
@@ -69,7 +108,7 @@ async def import_history(
     source_id: uuid.UUID = source.id
     linked = (
         await session.execute(
-            select(ExternalIdentity.id, Device.id, DeviceType.driver_key)
+            select(ExternalIdentity.id, Device.id, DeviceType.driver_key, Device.firmware_version)
             .join(Device, Device.id == ExternalIdentity.device_id)
             .join(DeviceType, DeviceType.id == Device.device_type_id)
             .where(ExternalIdentity.data_source_id == source_id, ~ExternalIdentity.ignored)
@@ -77,9 +116,10 @@ async def import_history(
             .limit(MAX_IDENTITIES)
         )
     ).all()
-    for identity_id, device_id, driver_key in linked:
-        rebuild = getattr(DRIVERS.get(driver_key), "frame_from_decoded", None)
-        if rebuild is None:
+    for identity_id, device_id, driver_key, firmware in linked:
+        driver = DRIVERS.get(driver_key)
+        rebuild = getattr(driver, "frame_from_decoded", None)
+        if driver is None or rebuild is None:
             continue
         result.devices += 1
         identity = await session.get(ExternalIdentity, identity_id)
@@ -114,9 +154,9 @@ async def import_history(
         if not take:
             continue
         # the device gets its history: its only project and entity assignments move back to
-        # the oldest sample, so the records land in the project (decisions D330 and D395)
+        # the oldest record, so the records land in the project (decisions D330 and D395)
         _, jobs = await extend_first_assignments(
-            session, device_id, todo[0][0].time, reason="history.import"
+            session, device_id, _oldest_record(driver, firmware, todo), reason="history.import"
         )
         last_seen = identity.last_seen_at
         await session.commit()

@@ -109,12 +109,13 @@ async def test_history_is_imported_once(client, db, monkeypatch):
     assert meta["rebuilt_from"] == "decoded_history" and meta["f_port"] == 13
     assert meta["frame_hex"] == "930efa47216b0d7a821b4efe46051400"
     assert events[1].payload["data"] == POSITION
-    # the device's only project assignment now begins at its oldest sample
+    # the device's only project assignment now begins at its oldest record: the fix of the
+    # oldest sample, which the device took before the uplink that carried it
     assignment = await db.scalar(
         select(DeviceProjectAssignment).where(DeviceProjectAssignment.device_id == device_id)
     )
     await db.refresh(assignment)
-    assert assignment.validity.lower == older
+    assert assignment.validity.lower == datetime.fromtimestamp(1790841600, UTC) < older
 
     again = (await client.post(f"{base}/import-history", headers=h)).json()
     assert again["known"] == 2 and again["imported"] == 0 and again["unreadable"] == 1

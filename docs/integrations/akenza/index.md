@@ -48,7 +48,7 @@ akenza's database keeps what the devices sent (about three months on the workspa
 - The OpenCollar driver writes the frame again from the decoded values where that loses nothing: the short position (`fix_timestamp`, `latitude`, `longitude`, `h_acc_est`) and the status message. The frame then goes through the decoder like a live uplink, so the history gives the same positions and measurements a live uplink gives. A sample of another shape is counted as not readable and left in akenza.
 - Each imported source event keeps akenza's record as its payload and says `rebuilt_from: decoded_history` in its metadata. It carries no signal values: akenza stores none with the sample.
 - A sample whose time Protect already has is left out, so pressing twice and the overlap with the webhook are harmless.
-- A device that has had one project gets that assignment moved back to its oldest sample, as an uploaded log file does; the same for its only entity.
+- A device that has had one project gets that assignment moved back to the oldest record the samples give (a fix is a few seconds older than the uplink that carried it), as an uploaded log file does; the same for its only entity.
 - Link the devices first: history is read for linked devices only.
 
 ## Troubleshooting
