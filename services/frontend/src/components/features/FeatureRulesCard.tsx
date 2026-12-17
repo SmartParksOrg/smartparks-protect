@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useMutationToast } from "@/hooks/useMutationToast";
 import { useNow } from "@/hooks/useNow";
 import { formatAgo } from "@/lib/format";
@@ -274,12 +275,23 @@ function NewRuleForm({
   const [since] = useState(() =>
     new Date(Date.now() - PREVIEW_DAYS * 86_400_000).toISOString(),
   );
+  // the replay takes seconds on a week of fixes: it runs once the slider has stood still,
+  // and a replay of a distance already left behind is cancelled, so the map's buffer is not
+  // kept waiting behind it (Tim's Kettingdijk on dev, 2026-12-17)
+  const settled = useDebouncedValue(JSON.stringify(document), 600);
   const preview = useQuery({
-    queryKey: ["rule-preview", projectId, JSON.stringify(document)],
-    queryFn: () =>
+    queryKey: ["rule-preview", projectId, settled],
+    queryFn: ({ signal }) =>
       api.post<ReplayResult>(
         `/api/v1/projects/${projectId}/rules/test-document`,
-        { body: { from: since, to: new Date().toISOString(), document } },
+        {
+          body: {
+            from: since,
+            to: new Date().toISOString(),
+            document: JSON.parse(settled) as Record<string, unknown>,
+          },
+          signal,
+        },
       ),
     enabled: valid,
     staleTime: 60_000,

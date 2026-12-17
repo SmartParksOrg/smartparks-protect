@@ -156,10 +156,10 @@ export function FeaturePage() {
       "buffers",
       distances.map((d) => d.meters),
     ],
-    queryFn: () =>
+    queryFn: ({ signal }) =>
       api.get<GeoJSON.Geometry[]>(
         `/api/v1/projects/${projectId}/features/${featureId}/buffers`,
-        { query: { m: distances.map((d) => String(d.meters)) } },
+        { query: { m: distances.map((d) => String(d.meters)) }, signal },
       ),
     enabled: shape !== null && !isPointShape && distances.length > 0,
     placeholderData: keepPreviousData,

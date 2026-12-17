@@ -3,6 +3,7 @@ positions and measurements of the project are replayed in time order through the
 in-memory state; schedule rules step through time. Bounded: a replay scans at most
 `MAX_SAMPLES` rows and returns at most `MAX_EVENTS` would-be events."""
 
+import asyncio
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -32,6 +33,10 @@ MAX_SCHEDULE_STEPS = 5_000
 
 class ReplayTooLarge(ValueError):
     pass
+
+
+#: How many samples a replay evaluates before it gives the event loop back for a moment.
+YIELD_EVERY = 200
 
 
 @dataclass(slots=True)
@@ -149,8 +154,15 @@ async def replay(
     states: dict[str, SubjectState] = {}
     result = ReplayResult()
     names: dict[str, tuple[str | None, str | None]] = {}
+    seen = [0]
 
     async def run(subject: Subject, sample: Sample) -> None:
+        # a replay is seconds of work in the API's one event loop: give the loop back every so
+        # often so the other requests (a map's buffer, another user's page) are not held up
+        # behind it (2026-12-17)
+        seen[0] += 1
+        if seen[0] % YIELD_EVERY == 0:
+            await asyncio.sleep(0)
         state = states.setdefault(subject.key, SubjectState())
         verdict = await evaluate(doc, subject, sample, state, data)
         if not verdict.fire:

@@ -26,9 +26,10 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Protocol
 
+import numpy as np
+import shapely
 from shapely.geometry import Point
 from shapely.geometry.base import BaseGeometry
-from shapely.ops import transform
 
 from shared.geodesy import metres_between
 from shared.rules.schema import (
@@ -92,15 +93,13 @@ class EntityPoint:
 def metres_to_geometry(point: tuple[float, float], geometry: BaseGeometry) -> float:
     """Distance in metres from a (lon, lat) point to a geometry: the geometry is projected onto
     a local flat plane around the point (metres east and north), exact enough within the tens of
-    kilometres a proximity rule spans; a point inside a polygon is at distance 0."""
+    kilometres a proximity rule spans; a point inside a polygon is at distance 0. The projection
+    runs on all coordinates at once (`shapely.transform`); the per-coordinate `shapely.ops`
+    transform took 3.4 of a replay's 4.5 seconds on a week of Grazelands fixes (2026-12-17)."""
     lon0, lat0 = point
-    east = 111_320.0 * math.cos(math.radians(lat0))
-    north = 110_574.0
-
-    def to_local(x: float, y: float, z: float | None = None) -> tuple[float, float]:
-        return ((x - lon0) * east, (y - lat0) * north)
-
-    local = transform(to_local, geometry)
+    scale = np.array([111_320.0 * math.cos(math.radians(lat0)), 110_574.0])
+    origin = np.array([lon0, lat0])
+    local = shapely.transform(geometry, lambda xy: (xy - origin) * scale)
     return float(local.distance(Point(0.0, 0.0)))
 
 
