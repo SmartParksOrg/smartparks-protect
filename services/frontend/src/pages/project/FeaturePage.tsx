@@ -20,6 +20,7 @@ import { ColorChoice } from "@/components/common/ColorChoice";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Page, PageHeader } from "@/components/common/PageHeader";
 import { FeatureMap } from "@/components/features/FeatureMap";
+import { FeatureRulesCard } from "@/components/features/FeatureRulesCard";
 import { DrawMap } from "@/components/map/DrawMap";
 import { drawKindFor } from "@/components/map/featureTools";
 import { heldByEditor } from "@/components/map/propose";
@@ -170,42 +171,53 @@ export function FeaturePage() {
         )}
         {f && geometry && (
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
-            <Card>
-              <CardContent className="space-y-3">
-                <FeatureMap geometry={geometry} color={f.color ?? null} />
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-                  {m.area_m2 != null && (
-                    <span>
-                      <span className="text-muted-foreground">{t("Area")}</span>{" "}
-                      {formatArea(m.area_m2)}
+            <div className="space-y-4">
+              <Card>
+                <CardContent className="space-y-3">
+                  <FeatureMap geometry={geometry} color={f.color ?? null} />
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                    {m.area_m2 != null && (
+                      <span>
+                        <span className="text-muted-foreground">
+                          {t("Area")}
+                        </span>{" "}
+                        {formatArea(m.area_m2)}
+                      </span>
+                    )}
+                    {m.length_m != null && (
+                      <span>
+                        <span className="text-muted-foreground">
+                          {m.area_m2 != null ? t("Perimeter") : t("Length")}
+                        </span>{" "}
+                        {formatLength(m.length_m)}
+                      </span>
+                    )}
+                    <span className="text-muted-foreground">
+                      {geometry.type}
                     </span>
-                  )}
-                  {m.length_m != null && (
-                    <span>
-                      <span className="text-muted-foreground">
-                        {m.area_m2 != null ? t("Perimeter") : t("Length")}
-                      </span>{" "}
-                      {formatLength(m.length_m)}
-                    </span>
-                  )}
-                  <span className="text-muted-foreground">{geometry.type}</span>
-                  {canWrite && editable(geometry) && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      className="ml-auto"
-                      onClick={() => {
-                        setDrawn(null);
-                        setDrawing(true);
-                      }}
-                    >
-                      <PenLine className="size-4" /> {t("Edit the shape")}
-                    </Button>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
+                    {canWrite && editable(geometry) && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="ml-auto"
+                        onClick={() => {
+                          setDrawn(null);
+                          setDrawing(true);
+                        }}
+                      >
+                        <PenLine className="size-4" /> {t("Edit the shape")}
+                      </Button>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+              <FeatureRulesCard
+                projectId={projectId}
+                feature={f}
+                canWrite={can("rules:write")}
+              />
+            </div>
             <div className="space-y-4">
               <Card>
                 <CardHeader>

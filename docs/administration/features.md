@@ -62,6 +62,18 @@ features come from each, to download or delete. Deleting a file removes only the
 features made from it stay, and each still knows what the file gave it, so "Restore from file"
 keeps working; only the download is gone.
 
+## Rules on a feature
+
+A feature's page has a Rules card. Its tiles are what the shape lends itself to: an area
+**Leaves**, **Enters** and **Comes near**, a line **Leaves the line** and **Comes near**, a site
+**Comes near**. A tile asks three things: who (everyone, or one entity type of the project), the
+distance where there is one, and whether it raises an alert (the bell). Under them stands what the
+rule would have done in the last 7 days, so a rule that would fire all day shows before it is made.
+**Create** makes the rule on this feature, switched on, named after the feature and the tile.
+The card lists the rules naming the feature with a switch each and a link to the rule; a line
+under them counts the rules that hold for every feature of its type. A fence line's rules are on
+its own page.
+
 ## Rename
 
 The pencil on a feature's row of the Features page renames it. Names are unique within a

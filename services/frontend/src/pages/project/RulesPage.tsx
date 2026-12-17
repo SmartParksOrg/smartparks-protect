@@ -37,16 +37,20 @@ export function RulesPage() {
   const [params, setParams] = useSearchParams();
   const linkedTemplate = params.get("new") ?? undefined;
   const linkedFeature = params.get("feature") ?? undefined;
+  // `?rule=<id>` opens that rule's editor: a feature's page links its rules here
+  const linkedRule =
+    rules.data?.items.find((r) => r.id === params.get("rule")) ?? null;
   const [editing, setEditing] = useState<Rule | null>(null);
   const [openState, setOpenState] = useState(false);
-  const open = openState || Boolean(linkedTemplate);
+  const open = openState || Boolean(linkedTemplate) || linkedRule !== null;
   const setOpen = (next: boolean) => {
     setOpenState(next);
-    if (!next && linkedTemplate)
+    if (!next && (linkedTemplate || linkedRule))
       setParams(
         (p) => {
           p.delete("new");
           p.delete("feature");
+          p.delete("rule");
           return p;
         },
         { replace: true },
@@ -212,7 +216,7 @@ export function RulesPage() {
       <RuleEditor
         key={linkedTemplate ?? "editor"}
         projectId={projectId}
-        rule={editing}
+        rule={editing ?? linkedRule}
         open={open}
         onOpenChange={setOpen}
         initialTemplate={linkedTemplate}
