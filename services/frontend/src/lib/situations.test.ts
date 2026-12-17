@@ -7,6 +7,7 @@ import {
   ruleDocument,
   SITUATION_BY_KEY,
   SITUATION_OF_TEMPLATE,
+  situationsForFeature,
   stepIndex,
 } from "@/lib/situations";
 
@@ -97,5 +98,19 @@ describe("situations (rules in steps)", () => {
     expect(formatValue(72, "h")).toBe("3 d");
     expect(formatValue(3.2, "V")).toBe("3.2 V");
     expect(stepIndex([10, 20, 50], 22)).toBe(1);
+  });
+});
+
+describe("the tiles of a feature", () => {
+  it("offer what its shape lends itself to, and leave a fence line to its own page", () => {
+    expect(situationsForFeature("zone")).toEqual([
+      "exit",
+      "enter",
+      "near",
+      "speed_in_area",
+    ]);
+    expect(situationsForFeature("site")).toEqual(["near", "away"]);
+    expect(situationsForFeature("route")).toEqual(["off_road", "near"]);
+    expect(situationsForFeature("fence")).toEqual([]);
   });
 });

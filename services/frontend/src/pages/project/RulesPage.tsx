@@ -68,12 +68,17 @@ export function RulesPage() {
   const linkedFeature = params.get("feature") ?? undefined;
   const linkedRule =
     rules.data?.items.find((r) => r.id === params.get("rule")) ?? null;
+  // `?advanced=<id>` or `?advanced=new`: the technical editor, from a feature's page
+  const linkedAdvanced = params.get("advanced");
+  const advancedRule =
+    rules.data?.items.find((r) => r.id === linkedAdvanced) ?? null;
   const clearLink = () =>
     setParams(
       (p) => {
         p.delete("new");
         p.delete("feature");
         p.delete("rule");
+        p.delete("advanced");
         return p;
       },
       { replace: true },
@@ -99,6 +104,11 @@ export function RulesPage() {
         : null);
   const editor: Editor | null =
     editorState ??
+    (linkedAdvanced === "new"
+      ? { rule: null }
+      : advancedRule
+        ? { rule: advancedRule }
+        : null) ??
     (linkedTemplate && !linkedSituation
       ? { rule: null, template: linkedTemplate, feature: linkedFeature }
       : linkedRule && !linkedRecognised

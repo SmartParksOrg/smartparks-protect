@@ -64,18 +64,16 @@ keeps working; only the download is gone.
 
 ## Rules on a feature
 
-A feature's page has a Rules card. Its tiles are what the shape lends itself to: an area
-**Leaves**, **Enters** and **Comes near**, a line **Leaves the line** and **Comes near**, a site
-**Comes near** and **Goes away**. An area's **Comes near** fires when an animal comes within the distance from outside, once; animals living in the area, or walking out of it, do not set it off. The distance is set with a slider or a number, and the small map
-draws it while it is set: a circle around a site, a band of that width around a zone or along a
-line, measured on the ground. The distances of the feature's rules are already there, dashed
-(fainter when the rule is off). A tile asks three things: who (everyone, or one entity type of the project), the
-distance where there is one, and whether it raises an alert (the bell). Under them stands what the
-rule would have done in the last 7 days, so a rule that would fire all day shows before it is made.
-**Create** makes the rule on this feature, switched on, named after the feature and the tile.
-The card lists the rules naming the feature with a switch each and a link to the rule; a line
-under them counts the rules that hold for every feature of its type. A fence line's rules are on
-its own page.
+A feature's page has a Rules card with a tile for each situation its shape lends itself to: an
+area **Leaves an area**, **Enters an area**, **Comes near** and **Too fast in an area**, a site
+**Comes near** and **Goes away**, a road **Off the road** and **Comes near**. A tile opens the
+same three steps as the Rules page (see [Rules](../rules/index.md)), with this feature already
+chosen and its distance drawn around it on the map. An area's **Comes near** fires when an
+animal comes within the distance from outside, once; animals living in the area, or walking out
+of it, do not set it off. The card lists the rules naming the feature with a switch each; a
+click opens one in the steps, or in the technical editor when the steps cannot show it whole.
+A line under them counts the rules that hold for every feature of its type, and the distances of
+the feature's rules are drawn on its map, dashed. A fence line's rules are on its own page.
 
 ## Rename
 

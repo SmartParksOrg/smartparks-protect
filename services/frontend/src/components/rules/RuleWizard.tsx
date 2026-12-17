@@ -217,8 +217,15 @@ export function RuleWizard({
     (whoMode === "everyone" ||
       (whoMode === "types" && who.entityTypeIds.length > 0) ||
       (whoMode === "entities" && who.entityIds.length > 0));
+  // a new near rule on an area is the approach from outside, decided once the feature is
+  // known (the list may still be loading when the steps open on it); an edited rule keeps
+  // its own
+  const built: Params =
+    !rule && situation?.key === "near" && feature
+      ? { ...params, outsideOnly: AREA_TYPES.includes(feature.feature_type) }
+      : params;
   const document = situation
-    ? ruleDocument(situation, params, effectiveWho, report, rule?.document)
+    ? ruleDocument(situation, built, effectiveWho, report, rule?.document)
     : null;
 
   const whoWords = situation

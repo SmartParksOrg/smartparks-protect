@@ -714,3 +714,14 @@ export function stepIndex(steps: number[], value: number): number {
   });
   return best;
 }
+
+/** The situations a feature lends itself to, as tiles on its own page: an area is left,
+ * entered, approached or driven too fast in; a point is approached or gone away from; a road
+ * is left or approached. A fence line's rules are on its own page. */
+export function situationsForFeature(featureType: string): SituationKey[] {
+  if (featureType === "zone" || featureType === "geofence")
+    return ["exit", "enter", "near", "speed_in_area"];
+  if (featureType === "site") return ["near", "away"];
+  if (featureType === "route") return ["off_road", "near"];
+  return [];
+}

@@ -124,8 +124,7 @@ export function FeaturePage() {
   const [drawing, setDrawing] = useState(false);
   const [drawn, setDrawn] = useState<GeoJSON.Geometry | null>(null);
   const [restoring, setRestoring] = useState(false);
-  // the circles of a point (Tim, 2026-12-17): its rules' distances, and the one being set
-  const [draft, setDraft] = useState<number | null>(null);
+  // the distances of the feature's rules, drawn around it (Tim, 2026-12-17)
   const rules = useQuery({
     queryKey: queryKeys.rules(projectId),
     queryFn: () =>
@@ -133,17 +132,16 @@ export function FeaturePage() {
         query: { limit: 500 },
       }),
   });
-  // the distances to draw: the one being set first, then the rules' (at most ten)
+  // the distances of the feature's rules, drawn around it (at most ten)
   const distances = useMemo(
     () =>
       [
-        ...(draft ? [{ meters: draft, draft: true, enabled: true }] : []),
         ...circlesOf(rules.data?.items ?? [], featureId).map((c) => ({
           ...c,
           draft: false,
         })),
       ].slice(0, 10),
-    [rules.data, featureId, draft],
+    [rules.data, featureId],
   );
   const rings = useFeatureRings(
     projectId,
@@ -249,7 +247,6 @@ export function FeaturePage() {
                 projectId={projectId}
                 feature={f}
                 canWrite={can("rules:write")}
-                onDraft={setDraft}
               />
             </div>
             <div className="space-y-4">
