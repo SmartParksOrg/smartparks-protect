@@ -137,7 +137,10 @@ async def test_geofence_exit_from_positions(db, bus, world):
     await cache.reload()
     inside = await _position(db, world, 31.5, -24.5, 0)
     outside = await _position(db, world, 33.0, -24.5, 1)
-    for row in (inside, outside):
+    # decision D489: an exit counts on the second sure fix outside, the stored state carrying
+    # the first one over
+    again = await _position(db, world, 33.0, -24.6, 2)
+    for row in (inside, outside, again):
         await handle_position(
             bus,
             cache,

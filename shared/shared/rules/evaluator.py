@@ -13,8 +13,13 @@ Firing semantics:
   EXIT are true for the transition sample only, so they fire once per crossing.
 - The state remembers whether the condition is active, since when it holds, when the rule last
   fired and which features the subject was inside of (needed for ENTER and EXIT).
+- A position is judged with a margin (decision D489, `PositionCheck`): within the fix's own
+  accuracy of a feature's edge, or of a near or far distance, it is unsure and changes nothing;
+  a change of side counts after `confirm_fixes` sure fixes in a row. The confirmed side per
+  feature or distance is in `inside`, a change on its way in `pending`.
 """
 
+import json
 import math
 import uuid
 from dataclasses import dataclass, field
@@ -137,6 +142,9 @@ class SubjectState:
     holding_since: datetime | None = None
     last_fired_at: datetime | None = None
     inside: dict[str, bool] = field(default_factory=dict)
+    #: A change of side on its way (decision D489): the side seen and in how many sure fixes
+    #: in a row, per feature or distance condition.
+    pending: dict[str, list[Any]] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -144,6 +152,7 @@ class SubjectState:
             "holding_since": self.holding_since.isoformat() if self.holding_since else None,
             "last_fired_at": self.last_fired_at.isoformat() if self.last_fired_at else None,
             "inside": self.inside,
+            "pending": self.pending,
         }
 
     @classmethod
@@ -154,6 +163,7 @@ class SubjectState:
             holding_since=_parse(data.get("holding_since")),
             last_fired_at=_parse(data.get("last_fired_at")),
             inside=dict(data.get("inside") or {}),
+            pending=dict(data.get("pending") or {}),
         )
 
 
@@ -179,6 +189,10 @@ class _Eval:
     data: DataAccess
     values: dict[str, Any] = field(default_factory=dict)
     inside_now: dict[str, bool] = field(default_factory=dict)
+    pending_now: dict[str, list[Any] | None] = field(default_factory=dict)
+    #: The judgement of each feature or distance in this sample, (before, after), so two
+    #: conditions on one feature count a fix once.
+    judged: dict[str, tuple[bool | None, bool | None]] = field(default_factory=dict)
     feature: str | None = None
     metric: str | None = None
     value: float | None = None
@@ -214,6 +228,59 @@ async def _point(e: _Eval) -> tuple[float, float] | None:
     return e.point
 
 
+def _margin(e: _Eval) -> float:
+    """The margin a fix is judged with (decision D489): the rule's own, else the fix's
+    accuracy, else the fallback for a fix that reports none."""
+    check = e.doc.position_check
+    if check.margin_m is not None:
+        margin = check.margin_m
+    else:
+        accuracy = e.sample.values.get("accuracy_m")
+        margin = float(accuracy) if accuracy is not None else check.fallback_margin_m
+    e.values["margin_m"] = round(margin, 1)
+    return margin
+
+
+def _judge(e: _Eval, key: str, seen: bool | None) -> tuple[bool | None, bool | None]:
+    """The confirmed side of `key` before and after this fix. `seen` is the side the fix is
+    sure of, or None when it is not. The first sure fix sets the side without a change; after
+    that a change needs `confirm_fixes` sure fixes on the other side in a row."""
+    if key in e.judged:
+        return e.judged[key]
+    before = e.state.inside.get(key)
+    after = before
+    waiting = e.state.pending.get(key)
+    pending: list[Any] | None = None
+    if seen is not None:
+        if before is None:
+            after = seen
+        elif seen != before:
+            count = int(waiting[1]) + 1 if waiting and waiting[0] == seen else 1
+            if count >= e.doc.position_check.confirm_fixes:
+                after = seen
+            else:
+                pending = [seen, count]
+    if after is not None:
+        e.inside_now[key] = after
+    e.pending_now[key] = pending
+    e.judged[key] = (before, after)
+    return before, after
+
+
+def _distance_key(cond: Any) -> str:
+    """A near or far condition's own key in the state: the same condition, the same key."""
+    return f"{cond.type}:" + json.dumps(cond.model_dump(mode="json"), sort_keys=True)
+
+
+def _sure(distance: float, limit: float, margin: float) -> bool | None:
+    """Whether a fix is surely within `limit` (True), surely beyond it (False), or unsure."""
+    if distance + margin <= limit:
+        return True
+    if distance - margin > limit:
+        return False
+    return None
+
+
 async def _leaf(cond: Any, e: _Eval) -> bool:
     if isinstance(cond, ThresholdCondition):
         value = e.sample.values.get(cond.metric)
@@ -237,19 +304,23 @@ async def _leaf(cond: Any, e: _Eval) -> bool:
             e.missing.append("features")
             return False
         location = Point(point[0], point[1])
-        inside = {str(f.id): bool(f.geometry.covers(location)) for f in features}
-        e.inside_now.update(inside)
-        previous = e.state.inside
+        margin = _margin(e)
+        sides: dict[str, tuple[bool | None, bool | None]] = {}
+        for f in features:
+            within = bool(f.geometry.covers(location))
+            # an area's edge is its boundary; a line or a point has no inside
+            polygonal = f.geometry.geom_type in ("Polygon", "MultiPolygon")
+            edge = metres_to_geometry(point, f.geometry.boundary if polygonal else f.geometry)
+            seen = None if polygonal and margin > 0 and edge < margin else within
+            sides[str(f.id)] = _judge(e, str(f.id), seen)
         if cond.relation == "inside":
-            hits = [f for f in features if inside[str(f.id)]]
+            hits = [f for f in features if sides[str(f.id)][1] is True]
         elif cond.relation == "outside":
-            hits = [] if any(inside.values()) else list(features)
+            hits = [] if any(after is True for _, after in sides.values()) else list(features)
         elif cond.relation == "enter":
-            hits = [f for f in features if inside[str(f.id)] and previous.get(str(f.id)) is False]
+            hits = [f for f in features if sides[str(f.id)] == (False, True)]
         else:  # exit
-            hits = [
-                f for f in features if not inside[str(f.id)] and previous.get(str(f.id)) is True
-            ]
+            hits = [f for f in features if sides[str(f.id)] == (True, False)]
         if hits:
             e.feature = hits[0].name
             e.values["features"] = [f.name for f in hits]
@@ -284,7 +355,8 @@ async def _leaf(cond: Any, e: _Eval) -> bool:
         e.values["distance_m"] = distance
         if e.metric is None:
             e.metric, e.value = "distance_m", distance
-        if nearest[0] <= cond.meters:
+        _, near = _judge(e, _distance_key(cond), _sure(nearest[0], cond.meters, _margin(e)))
+        if near is True:
             e.feature = nearest[1]
             return True
         return False
@@ -293,11 +365,6 @@ async def _leaf(cond: Any, e: _Eval) -> bool:
         point = await _point(e)
         if point is None:
             e.missing.append("position")
-            return False
-        # a fix that could itself lie beside the road by more than the distance says nothing
-        accuracy = e.sample.values.get("accuracy_m")
-        if accuracy is not None and accuracy > cond.meters:
-            e.values["accuracy_m"] = accuracy
             return False
         nearest_far: tuple[float, str] | None = None
         for f in await e.data.features(e.subject.project_id, cond.feature_ids, cond.feature_type):
@@ -312,7 +379,10 @@ async def _leaf(cond: Any, e: _Eval) -> bool:
         if e.metric is None:
             e.metric, e.value = "distance_m", distance
         e.feature = nearest_far[1]
-        return nearest_far[0] > cond.meters
+        # far is "surely not within": a fix as likely beside the road as off it says nothing
+        close = _sure(nearest_far[0], cond.meters, _margin(e))
+        _, on_the_line = _judge(e, _distance_key(cond), close)
+        return on_the_line is False
 
     if isinstance(cond, NoDataCondition):
         last = await e.data.last_seen(e.subject, e.sample.time)
@@ -373,6 +443,11 @@ async def evaluate(
     condition = await _tree(doc.conditions, e)
     if e.inside_now:
         state.inside = {**state.inside, **e.inside_now}
+    for key, waiting in e.pending_now.items():
+        if waiting is None:
+            state.pending.pop(key, None)
+        else:
+            state.pending[key] = waiting
 
     if condition:
         if state.holding_since is None or sample.time < state.holding_since:

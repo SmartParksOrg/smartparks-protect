@@ -56,6 +56,7 @@ import {
   emptyCondition,
   FEATURE_TYPES,
   formToDocument,
+  judgesPositions,
   OPERATORS,
   RELATIONS,
   type RuleFormValues,
@@ -100,6 +101,9 @@ const schema = z.object({
   title: z.string().min(1).max(300),
   event_description: z.string(),
   create_alert: z.boolean(),
+  margin_m: z.number().min(0).max(10000).nullable(),
+  fallback_margin_m: z.number().min(0).max(10000),
+  confirm_fixes: z.number().int().min(1).max(10),
 });
 type Values = z.infer<typeof schema>;
 
@@ -143,6 +147,9 @@ function unflatten(v: Values): RuleFormValues {
     title: v.title,
     description: v.event_description,
     create_alert: v.create_alert,
+    margin_m: v.margin_m,
+    fallback_margin_m: v.fallback_margin_m,
+    confirm_fixes: v.confirm_fixes,
   };
 }
 
@@ -1087,6 +1094,14 @@ export function RuleEditor({
                       />
                     </Field>
                   </div>
+                  {judgesPositions(form.watch("conditions")) && (
+                    <PositionCheckRow
+                      margin={form.watch("margin_m")}
+                      confirm={form.watch("confirm_fixes")}
+                      onMargin={(v) => form.setValue("margin_m", v)}
+                      onConfirm={(v) => form.setValue("confirm_fixes", v)}
+                    />
+                  )}
                   <div className="space-y-3 rounded-md border p-3">
                     <span className="text-sm font-medium">{t("Event")}</span>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -1263,5 +1278,79 @@ export function RuleEditor({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+const AUTO = "auto";
+const FIXED = "fixed";
+
+/**
+ * How sure a position must be before it counts against a feature or a distance (decision
+ * D489): the margin, each fix's own accuracy or a fixed number of metres, and how many sure
+ * fixes in a row a change needs. One row, the defaults already right for most rules.
+ */
+function PositionCheckRow({
+  margin,
+  confirm,
+  onMargin,
+  onConfirm,
+}: {
+  margin: number | null;
+  confirm: number;
+  onMargin: (margin: number | null) => void;
+  onConfirm: (confirm: number) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="space-y-2 rounded-md border p-3">
+      <span className="text-sm font-medium">{t("Position accuracy")}</span>
+      <div className="flex flex-wrap items-center gap-2">
+        <Select
+          value={margin === null ? AUTO : FIXED}
+          onValueChange={(v) => onMargin(v === AUTO ? null : 25)}
+        >
+          <SelectTrigger className="w-52" aria-label={t("Margin")}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={AUTO}>
+              {t("Margin: the fix's accuracy")}
+            </SelectItem>
+            <SelectItem value={FIXED}>{t("Margin: fixed")}</SelectItem>
+          </SelectContent>
+        </Select>
+        {margin !== null && (
+          <Input
+            type="number"
+            min={0}
+            max={10000}
+            className="w-24"
+            value={margin}
+            aria-label={t("Margin in metres")}
+            onChange={(e) => onMargin(Number(e.target.value || 0))}
+          />
+        )}
+        <Select
+          value={String(confirm)}
+          onValueChange={(v) => onConfirm(Number(v))}
+        >
+          <SelectTrigger className="w-40" aria-label={t("Confirm after")}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {[1, 2, 3].map((n) => (
+              <SelectItem key={n} value={String(n)}>
+                {t("Confirm after {{count}} fixes", { count: n })}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {t(
+          "A fix within its margin of an edge or a distance changes nothing; a change counts after the fixes in a row.",
+        )}
+      </p>
+    </div>
   );
 }

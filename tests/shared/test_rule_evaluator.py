@@ -60,6 +60,10 @@ class Memory:
         return [p for p in getattr(self, "others", []) if p.id in entity_ids]
 
 
+#: The exact edge and one fix, as before decision D489: the tests of the geometry itself.
+EXACT = {"margin_m": 0, "confirm_fixes": 1}
+
+
 def doc(**overrides):
     base = {
         "trigger": {"kind": "measurement", "metric_key": "battery_voltage"},
@@ -131,6 +135,7 @@ async def test_enter_and_exit_fire_on_the_crossing():
         trigger={"kind": "position"},
         conditions={"type": "spatial", "relation": "exit", "feature_type": "geofence"},
         event={"event_type": "GEOFENCE_EXIT", "title": "{entity} left {feature}"},
+        position_check=EXACT,
     )
     state, data = SubjectState(), Memory()
     # first sample inside: no history, so no transition
@@ -157,6 +162,7 @@ async def test_inside_and_speed_with_for():
         },
         for_seconds=30,
         event={"event_type": "SPEED", "title": "{entity} at {value} km/h in {feature}"},
+        position_check=EXACT,
     )
     state, data = SubjectState(), Memory()
     fast = 15.0  # 54 km/h
@@ -248,11 +254,13 @@ def test_distances_in_metres():
 
 async def test_far_from_every_route_and_a_poor_fix_does_not_count():
     """Phase 38 (decision D300): the off-road condition fires outside the distance from every
-    route, not inside it, and a fix whose own accuracy is worse than the distance is skipped."""
+    route, not inside it; a fix whose accuracy reaches back within the distance is unsure
+    (decision D489) and says nothing."""
     rule = doc(
         trigger={"kind": "position"},
         conditions={"type": "far", "meters": 50, "feature_type": "route"},
         event={"event_type": "OFF_ROAD", "title": "{entity} {value} m from {feature}"},
+        position_check={"confirm_fixes": 1},
     )
     state, data = SubjectState(), Memory()
     on_road = await evaluate(rule, SUBJECT, position(0.5, 0.5, 0), state, data)
@@ -260,7 +268,7 @@ async def test_far_from_every_route_and_a_poor_fix_does_not_count():
     off_road = await evaluate(rule, SUBJECT, position(0.5, 1.001, 1), state, data)  # 111 m
     assert off_road.fire is True and off_road.context["feature"] == "Core area"
     assert off_road.context["value"] == pytest.approx(111, abs=1)
-    poor = position(0.5, 1.01, 2)
+    poor = position(0.5, 1.001, 2)  # 111 m off, but it could be 89 m either way
     poor.values["accuracy_m"] = 200.0
     state2 = SubjectState()
     assert (await evaluate(rule, SUBJECT, poor, state2, data)).condition is False
@@ -271,6 +279,7 @@ async def test_near_a_feature_and_near_another_entity():
         trigger={"kind": "position"},
         conditions={"type": "near", "meters": 200, "feature_type": "geofence"},
         event={"event_type": "PROXIMITY", "title": "{entity} within {value} m of {feature}"},
+        position_check=EXACT,
     )
     state, data = SubjectState(), Memory()
     far = await evaluate(rule, SUBJECT, position(0.5, 1.01, 0), state, data)  # about 1.1 km
@@ -287,9 +296,100 @@ async def test_near_a_feature_and_near_another_entity():
         trigger={"kind": "position"},
         conditions={"type": "near", "meters": 500, "entity_ids": [str(other), str(ENTITY)]},
         event={"event_type": "PROXIMITY", "title": "{entity} near {feature}"},
+        position_check=EXACT,
     )
     state, data = SubjectState(), Memory()
     data.others = [EntityPoint(other, "Lion 3", (10.0, 10.0), T0)]
     assert (await evaluate(rule, SUBJECT, position(10.02, 10.0, 0), state, data)).fire is False
     verdict = await evaluate(rule, SUBJECT, position(10.003, 10.0, 1), state, data)
     assert verdict.fire is True and verdict.context["feature"] == "Lion 3"
+
+
+def fix(x: float, y: float, minutes: int, accuracy: float | None) -> Sample:
+    sample = position(x, y, minutes)
+    if accuracy is not None:
+        sample.values["accuracy_m"] = accuracy
+    return sample
+
+
+# about 11 m outside the top edge, 55 m outside, 22 m inside (0.0001 degree is about 11 m)
+EDGE_OUT, FAR_OUT, EDGE_IN = (0.5, 1.0001), (0.5, 1.0005), (0.5, 0.9998)
+
+
+async def test_noise_along_the_edge_changes_nothing_and_an_exit_needs_two_sure_fixes():
+    """Decision D489, the default: within the fix's accuracy of the edge a fix is unsure; a
+    change counts after two sure fixes in a row; one stray fix outside is forgotten."""
+    rule = doc(
+        trigger={"kind": "position"},
+        conditions={"type": "spatial", "relation": "exit", "feature_type": "geofence"},
+        event={"event_type": "GEOFENCE_EXIT", "title": "{entity} left {feature}"},
+    )
+    state, data = SubjectState(), Memory()
+    assert (await evaluate(rule, SUBJECT, fix(0.5, 0.5, 0, 30), state, data)).fire is False
+    # 11 m outside with 30 m accuracy, and 22 m inside: unsure, nothing moves
+    for minutes, point in enumerate([EDGE_OUT, EDGE_IN, EDGE_OUT], start=1):
+        verdict = await evaluate(rule, SUBJECT, fix(*point, minutes, 30), state, data)
+        assert verdict.fire is False
+        assert verdict.context["values"]["margin_m"] == 30
+    assert state.inside == {str(FENCE): True}
+    # one sure fix outside, then back in: forgotten
+    assert (await evaluate(rule, SUBJECT, fix(*FAR_OUT, 4, 30), state, data)).fire is False
+    assert state.pending == {str(FENCE): [False, 1]}
+    assert (await evaluate(rule, SUBJECT, fix(0.5, 0.5, 5, 30), state, data)).fire is False
+    assert state.pending == {}
+    # two sure fixes outside: the exit, on the second
+    assert (await evaluate(rule, SUBJECT, fix(*FAR_OUT, 6, 30), state, data)).fire is False
+    left = await evaluate(rule, SUBJECT, fix(*FAR_OUT, 7, 30), state, data)
+    assert left.fire is True and left.context["feature"] == "Core area"
+    assert state.inside == {str(FENCE): False}
+    # the state, pending included, survives a round trip through JSON
+    assert SubjectState.from_dict(state.to_dict()) == state
+
+
+async def test_a_fix_without_accuracy_takes_the_fallback_and_a_fixed_margin_wins():
+    rule = doc(
+        trigger={"kind": "position"},
+        conditions={"type": "spatial", "relation": "exit", "feature_type": "geofence"},
+        event={"event_type": "GEOFENCE_EXIT", "title": "{entity} left {feature}"},
+        position_check={"confirm_fixes": 1},
+    )
+    state, data = SubjectState(), Memory()
+    await evaluate(rule, SUBJECT, fix(0.5, 0.5, 0, None), state, data)
+    # 11 m outside, no accuracy: within the fallback of 25 m, unsure
+    unsure = await evaluate(rule, SUBJECT, fix(*EDGE_OUT, 1, None), state, data)
+    assert unsure.fire is False and unsure.context["values"]["margin_m"] == 25
+    fixed = doc(
+        trigger={"kind": "position"},
+        conditions={"type": "spatial", "relation": "exit", "feature_type": "geofence"},
+        event={"event_type": "GEOFENCE_EXIT", "title": "{entity} left {feature}"},
+        position_check={"margin_m": 5, "confirm_fixes": 1},
+    )
+    state = SubjectState()
+    await evaluate(fixed, SUBJECT, fix(0.5, 0.5, 0, 30), state, data)
+    # a margin of 5 m set on the rule: 11 m outside is sure, whatever the fix's accuracy
+    assert (await evaluate(fixed, SUBJECT, fix(*EDGE_OUT, 1, 30), state, data)).fire is True
+
+
+async def test_near_waits_for_a_sure_fix_within_the_distance():
+    rule = doc(
+        trigger={"kind": "position"},
+        conditions={"type": "near", "meters": 200, "feature_type": "geofence"},
+        event={"event_type": "PROXIMITY", "title": "{entity} within {value} m of {feature}"},
+    )
+    state, data = SubjectState(), Memory()
+    assert (await evaluate(rule, SUBJECT, fix(0.5, 1.01, 0, 30), state, data)).condition is False
+    # 190 m with 30 m accuracy could be 220 m: unsure
+    unsure = await evaluate(rule, SUBJECT, fix(0.5, 1.0017, 1, 30), state, data)
+    assert unsure.condition is False
+    # 111 m, twice: within, on the second
+    assert (await evaluate(rule, SUBJECT, fix(0.5, 1.001, 2, 30), state, data)).fire is False
+    assert (await evaluate(rule, SUBJECT, fix(0.5, 1.001, 3, 30), state, data)).fire is True
+
+
+def test_the_check_is_on_by_default_and_can_be_switched_off():
+    rule = doc()
+    assert rule.position_check.margin_m is None
+    assert rule.position_check.fallback_margin_m == 25
+    assert rule.position_check.confirm_fixes == 2
+    exact = doc(position_check=EXACT)
+    assert (exact.position_check.margin_m, exact.position_check.confirm_fixes) == (0, 1)

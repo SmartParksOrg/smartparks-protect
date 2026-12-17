@@ -84,6 +84,23 @@ export interface RuleFormValues {
   title: string;
   description: string;
   create_alert: boolean;
+  /** How sure a position must be (decision D489): a fixed margin in metres, or null for each
+   * fix's own accuracy; the margin for a fix without one; sure fixes before a change counts. */
+  margin_m: number | null;
+  fallback_margin_m: number;
+  confirm_fixes: number;
+}
+
+/** The position check of a rule that names none (decision D489). */
+export const POSITION_CHECK = {
+  margin_m: null,
+  fallback_margin_m: 25,
+  confirm_fixes: 2,
+} as const;
+
+/** Whether a rule judges positions against features or distances, so the check applies. */
+export function judgesPositions(conditions: { type: string }[]): boolean {
+  return conditions.some((c) => ["spatial", "near", "far"].includes(c.type));
 }
 
 export const emptyCondition = (type = "threshold"): FormCondition => ({
@@ -115,6 +132,7 @@ export const defaultForm = (): RuleFormValues => ({
   title: "{entity} battery at {value} V",
   description: "",
   create_alert: true,
+  ...POSITION_CHECK,
 });
 
 type Doc = Record<string, unknown>;
@@ -173,6 +191,7 @@ export function documentToForm(doc: Doc): RuleFormValues | null {
   const trigger = (doc.trigger ?? {}) as Doc;
   const scope = (doc.scope ?? {}) as Doc;
   const event = (doc.event ?? {}) as Doc;
+  const check = (doc.position_check ?? {}) as Doc;
   const conditions = doc.conditions as Doc;
   const leaves = Array.isArray(conditions?.all)
     ? (conditions.all as Doc[])
@@ -201,6 +220,14 @@ export function documentToForm(doc: Doc): RuleFormValues | null {
     title: String(event.title ?? ""),
     description: String(event.description ?? ""),
     create_alert: Boolean(event.create_alert ?? true),
+    margin_m:
+      check.margin_m === undefined || check.margin_m === null
+        ? null
+        : Number(check.margin_m),
+    fallback_margin_m: Number(
+      check.fallback_margin_m ?? POSITION_CHECK.fallback_margin_m,
+    ),
+    confirm_fixes: Number(check.confirm_fixes ?? POSITION_CHECK.confirm_fixes),
   };
 }
 
@@ -269,6 +296,14 @@ export function formToDocument(v: RuleFormValues): Doc {
   if (Object.keys(scope).length > 0) doc.scope = scope;
   if (v.for_seconds > 0) doc.for_seconds = v.for_seconds;
   if (v.cooldown_seconds > 0) doc.cooldown_seconds = v.cooldown_seconds;
+  // only what differs from the defaults, so a rule follows them unless it says otherwise
+  const check: Doc = {};
+  if (v.margin_m !== null) check.margin_m = v.margin_m;
+  if (v.fallback_margin_m !== POSITION_CHECK.fallback_margin_m)
+    check.fallback_margin_m = v.fallback_margin_m;
+  if (v.confirm_fixes !== POSITION_CHECK.confirm_fixes)
+    check.confirm_fixes = v.confirm_fixes;
+  if (Object.keys(check).length > 0) doc.position_check = check;
   return doc;
 }
 

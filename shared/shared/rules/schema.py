@@ -210,6 +210,34 @@ class EventTemplate(BaseModel):
     create_alert: bool = True
 
 
+class PositionCheck(BaseModel):
+    """How sure a position must be before it counts against a feature's edge or a distance
+    (decision D489, Tim 2026-12-17: a feature is exact, a fix is not, and a rule fired on the
+    noise along the edge, 49 exits from one zone in a week). A fix is judged with a margin: the
+    fix's own accuracy (`accuracy_m`) unless `margin_m` sets one, `fallback_margin_m` for a fix
+    without it. Within the margin of an edge or a distance the fix is unsure and changes
+    nothing; a change counts after `confirm_fixes` sure fixes in a row. `margin_m: 0` with
+    `confirm_fixes: 1` is the exact edge as before."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    margin_m: float | None = Field(
+        default=None,
+        ge=0,
+        le=10_000,
+        description="A fixed margin in metres; null takes each fix's own accuracy",
+    )
+    fallback_margin_m: float = Field(
+        default=25,
+        ge=0,
+        le=10_000,
+        description="The margin for a fix that reports no accuracy, when margin_m is null",
+    )
+    confirm_fixes: int = Field(
+        default=2, ge=1, le=10, description="Sure fixes in a row before a change counts"
+    )
+
+
 class RuleDocument(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -227,6 +255,7 @@ class RuleDocument(BaseModel):
         description="While the condition stays active, fire again after this long (0: never)",
     )
     event: EventTemplate
+    position_check: PositionCheck = Field(default_factory=PositionCheck)
 
     @model_validator(mode="after")
     def _trigger_matches_conditions(self) -> "RuleDocument":

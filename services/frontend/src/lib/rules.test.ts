@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { documentToForm, formToDocument } from "@/lib/rules";
+import { documentToForm, formToDocument, judgesPositions } from "@/lib/rules";
 
 const SPEEDING = {
   trigger: { kind: "position" },
@@ -33,6 +33,43 @@ describe("the rule form's scope by entity type (phase 37)", () => {
   it("writes no scope when nothing is chosen and still hands a device scope to JSON", () => {
     const form = documentToForm({ ...SPEEDING, scope: {} });
     expect(formToDocument(form!).scope).toBeUndefined();
-    expect(documentToForm({ ...SPEEDING, scope: { device_ids: ["x"] } })).toBeNull();
+    expect(
+      documentToForm({ ...SPEEDING, scope: { device_ids: ["x"] } }),
+    ).toBeNull();
+  });
+});
+
+describe("the position check (D489)", () => {
+  const exit = {
+    trigger: { kind: "position" },
+    conditions: { type: "spatial", relation: "exit", feature_type: "zone" },
+    event: { event_type: "GEOFENCE_EXIT", title: "{entity} left {feature}" },
+  };
+
+  it("takes the defaults when a document names none, and writes none back", () => {
+    const form = documentToForm(exit);
+    expect(form?.margin_m).toBeNull();
+    expect(form?.confirm_fixes).toBe(2);
+    expect(formToDocument(form!).position_check).toBeUndefined();
+  });
+
+  it("round-trips a fixed margin and one fix, the exact edge", () => {
+    const form = documentToForm({
+      ...exit,
+      position_check: { margin_m: 0, confirm_fixes: 1 },
+    });
+    expect(form?.margin_m).toBe(0);
+    expect(formToDocument(form!).position_check).toEqual({
+      margin_m: 0,
+      confirm_fixes: 1,
+    });
+  });
+
+  it("applies to rules on areas and distances only", () => {
+    expect(judgesPositions([{ type: "spatial" }])).toBe(true);
+    expect(judgesPositions([{ type: "threshold" }, { type: "far" }])).toBe(
+      true,
+    );
+    expect(judgesPositions([{ type: "threshold" }])).toBe(false);
   });
 });

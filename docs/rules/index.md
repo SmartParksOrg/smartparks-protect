@@ -22,11 +22,28 @@ The subject of a rule is the entity the data belongs to, or the device when no e
 | Threshold | metric, operator, value | The triggering measurement, a derived position metric (`speed_kmh`, `speed_mps`, `altitude_m`) or the latest value of another metric of the subject (within seven days) compared with the value. `speed_kmh` is the speed the device reported with its fix (an OpenCollar with active tracking on, a Traccar tracker); a fix without a speed carries none and a speed rule stays quiet on it |
 | Geofence or area | relation (enter, exit, inside, outside), features by type or by selection | Enter and exit fire on the crossing and need a position trigger; inside and outside are checked on every sample |
 | Near a feature or entity | metres, features by type or by selection, or entities | The subject's position is within the distance of the nearest of them (decision D140); the distance is the event's value and the nearest one its feature |
-| Far from every feature | metres, features by type (routes by default) or by selection | The subject's position is farther than the distance from every one of them (phase 38, decision D300): a vehicle off the known roads. The nearest route and the distance to it are the event's feature and value. A fix whose own accuracy is worse than the distance does not count, and the document's `for` guards against one bad fix beside the road |
+| Far from every feature | metres, features by type (routes by default) or by selection | The subject's position is farther than the distance from every one of them (phase 38, decision D300): a vehicle off the known roads. The nearest route and the distance to it are the event's feature and value. A fix that could lie within the distance (its accuracy reaches back) does not count, and the document's `for` guards against one bad fix beside the road |
 | No data | duration | The subject has not been seen for this long; needs a schedule trigger. A subject that never reported does not count |
 | Window aggregate | metric, aggregate (avg, min, max, sum, count), window, operator, value | The aggregate over the last window of the metric compared with the value |
 
 Reserved for a later release, accepted by the schema but not by the evaluator: `dwell`, `crossed`, `baseline`, `correlation`, `event_chain`. A rule that uses one can be saved but not enabled.
+
+## Position accuracy
+
+A feature is exact; a GNSS fix is not, often 30 metres either way. A rule on an area or a distance
+judges every fix with a margin, so the noise along an edge does not fire it (decision D489): on
+one zone in a week, 49 exits became 2.
+
+- **Margin.** The fix's own accuracy, when the device reports one, else 25 metres. Within the
+  margin of an area's edge, or of a near or far distance, the fix is unsure and changes nothing.
+- **Confirm.** A change counts after 2 sure fixes in a row on the other side; one stray fix is
+  forgotten. An exit is reported on the second fix outside.
+
+Both apply to every rule with an area, near or far condition. "Position accuracy" in the editor
+sets a fixed margin or another number of fixes; a fixed margin of 0 with "Count at once" is the
+exact edge. In the document it is `position_check`: `margin_m` (null for each fix's accuracy),
+`fallback_margin_m` (25) and `confirm_fixes` (2). The event's context shows the margin used
+(`margin_m`).
 
 ## Firing
 
