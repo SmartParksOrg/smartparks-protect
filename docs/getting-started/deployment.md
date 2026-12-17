@@ -38,6 +38,16 @@ No monitoring stack beyond System Health and no intrusion detection beyond fail2
 
 Mail: `mail_server`, `mail_port`, `mail_username`, `mail_password` and `mail_from` in the host vars; a non-production server mails only `dev_notify_emails` unless `mail_deliver_to_all: true`, which makes a development server deliver like production. Two optional touches. Set `maptiler_key` in the host vars to add the Satellite base map and 3D terrain to the live map; without it the map offers the free base maps only. The sign-in, registration and password pages sit on one of four Smart Parks landscapes, picked at random per visit; they are served unhashed from `services/frontend/public/auth-background-1.webp` to `-4.webp`, blurred in the files themselves, so a server can put its own pictures there and restart the frontend without a rebuild.
 
+## API workers
+
+The API runs several worker processes, so one slow request (a rule tested on a week of
+history, a large export page) does not hold up every other user. `API_WORKERS` sets how many
+(default 4, about one per CPU), `API_INTAKE_WORKERS` the webhook copy's on a server with the
+`rolling` profile (default 2). Each worker is a process of about 280 MB with its own database
+pool of 5 connections and `API_DB_MAX_OVERFLOW` (default 5) more under load; PostgreSQL in this
+stack allows 200 connections, room for every service at load. On a server with fewer CPUs or
+less memory, lower `API_WORKERS`.
+
 ## Updating
 
 See the [update guide](../operations/update-guide.md).

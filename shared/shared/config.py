@@ -24,6 +24,19 @@ class Settings(BaseSettings):
         description="PostgreSQL statement_timeout for this process's connections; 0 is none. "
         "The API runs with 120 (decision D147, the proxy's patience), the workers unbounded.",
     )
+    db_pool_size: int = Field(
+        default=5,
+        ge=1,
+        le=50,
+        description="Connections a process keeps open to PostgreSQL (SQLAlchemy's pool_size).",
+    )
+    db_max_overflow: int = Field(
+        default=10,
+        ge=0,
+        le=50,
+        description="Connections a process may open beyond the pool under load. The API runs "
+        "several workers, each a process with its own pool, and takes 5 (API_DB_MAX_OVERFLOW).",
+    )
     redis_url: str = Field(description="redis://:password@host:port/db")
 
     minio_endpoint: str = Field(description="host:port of the MinIO API, without scheme")

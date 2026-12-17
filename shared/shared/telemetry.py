@@ -9,6 +9,7 @@ The bus records one span and two metrics per handled message (`shared.bus`).
 """
 
 import os
+import socket
 from typing import Any
 
 from opentelemetry import metrics, trace
@@ -62,6 +63,9 @@ def configure_telemetry(service: str) -> bool:
     resource = Resource.create(
         {
             "service.name": f"protect-{service}",
+            # one per process: the API's workers each send their own metrics, which would
+            # overwrite each other under one identity
+            "service.instance.id": f"{socket.gethostname()}-{os.getpid()}",
             "service.version": __version__,
             "deployment.environment.name": get_settings().environment,
         }
