@@ -227,6 +227,8 @@ export function fenceSectionFeatures(feature: Feature): GeoJSON.Feature[] {
     id: feature.id,
     name: feature.name,
     feature_type: feature.feature_type,
+    // a feature's own colour (decision D487); a fence section is drawn in its level's
+    color: feature.color ?? undefined,
   };
   if (!geometry) return [];
   const sections = feature.fence_sections ?? null;

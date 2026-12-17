@@ -1,5 +1,6 @@
 """Entities, features and device-to-entity assignments inside a project."""
 
+import asyncio
 import uuid
 from collections.abc import Sequence
 from dataclasses import asdict
@@ -67,9 +68,11 @@ from protect_api.schemas.domain import (
     ProposedArea,
     ProposedAreas,
     SearchAreasRequest,
+    ShapesFromFile,
     TrackingDevice,
     UnionAreasRequest,
 )
+from protect_api.shape_files import MAX_FILE_BYTES, ShapeFileError, read_shapes
 from protect_api.upstream import UPSTREAM_FAILED
 from protect_api.visibility import group_and_subgroups
 from shared.bus import RedisStreamsBus
@@ -697,6 +700,23 @@ async def create_feature(
     )
     await session.commit()
     return feature_read(feature)
+
+
+@router.post("/features/read-file", response_model=ShapesFromFile)
+async def read_feature_file(
+    file: UploadFile,
+    context: ProjectContext = Depends(require_permission(Permission.FEATURES_WRITE)),
+) -> ShapesFromFile:
+    """The shapes of a file that may carry its own projection (decision D486): a shapefile
+    zip, GeoParquet, or GeoJSON with a `crs` member, read with GDAL and brought to WGS 84 by
+    PROJ. The import's preview shows them; only the kept ones are saved, through
+    `POST /features`. Nothing is stored here."""
+    data = await file.read(MAX_FILE_BYTES + 1)
+    try:
+        shapes = await asyncio.to_thread(read_shapes, data, file.filename or "")
+    except ShapeFileError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    return ShapesFromFile(crs=shapes.crs, features=shapes.features)
 
 
 @router.post("/features/propose", response_model=ProposedAreas)

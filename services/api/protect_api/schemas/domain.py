@@ -230,7 +230,13 @@ class FeatureCreate(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     geometry: GeoJSONGeometry
     icon_key: str | None = Field(default=None, pattern=ICON_PATTERN)
+    color: str | None = Field(default=None, pattern=COLOR_PATTERN)
     attributes: dict[str, Any] = Field(default_factory=dict)
+
+    @field_validator("color")
+    @classmethod
+    def _lower(cls, value: str | None) -> str | None:
+        return value.lower() if value else value
 
 
 class FeatureUpdate(BaseModel):
@@ -238,7 +244,14 @@ class FeatureUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=200)
     geometry: GeoJSONGeometry | None = None
     icon_key: str | None = Field(default=None, pattern=ICON_PATTERN)
+    #: An explicit null brings the map's usual colour back.
+    color: str | None = Field(default=None, pattern=COLOR_PATTERN)
     attributes: dict[str, Any] | None = None
+
+    @field_validator("color")
+    @classmethod
+    def _lower(cls, value: str | None) -> str | None:
+        return value.lower() if value else value
 
 
 class FeatureRead(ORMModel):
@@ -248,6 +261,7 @@ class FeatureRead(ORMModel):
     name: str
     geometry: dict[str, Any] | None = None
     icon_key: str | None
+    color: str | None = None
     attributes: dict[str, Any]
     created_at: datetime
     updated_at: datetime
@@ -318,6 +332,14 @@ class CombineFeaturesRequest(BaseModel):
     feature_type: FeatureType
     feature_ids: list[uuid.UUID] = Field(min_length=2, max_length=50)
     remove_parts: bool = False
+
+
+class ShapesFromFile(BaseModel):
+    """The shapes of an uploaded file in WGS 84 (decision D486), for the import's preview;
+    nothing is stored. `crs` names the projection the file was in, null when it named none."""
+
+    crs: str | None
+    features: list[dict[str, Any]]
 
 
 class CombinedArea(BaseModel):

@@ -5,6 +5,7 @@ import type {
   MapLayerMouseEvent,
 } from "maplibre-gl";
 
+import { FEATURE_FILL, FEATURE_LINE } from "@/lib/featureColors";
 import {
   ensureMarkerImage,
   type MarkerState,
@@ -960,7 +961,11 @@ export function ensureFeatureLayers(map: MapLibreMap): void {
       type: "fill",
       source: SOURCES.features,
       filter: ["==", ["geometry-type"], "Polygon"],
-      paint: { "fill-color": "#90AE9B", "fill-opacity": 0.2 },
+      // a feature's own colour (decision D487), else the usual green
+      paint: {
+        "fill-color": ["coalesce", ["get", "color"], FEATURE_FILL],
+        "fill-opacity": 0.2,
+      },
     },
     "entity-clusters",
   );
@@ -987,7 +992,7 @@ export function ensureFeatureLayers(map: MapLibreMap): void {
           FENCE_COLORS.down,
           "unknown",
           FENCE_COLORS.unknown,
-          "#52735E",
+          ["coalesce", ["get", "color"], FEATURE_LINE],
         ],
         "line-width": ["case", ["has", "fence_level"], 4, 2],
         "line-dasharray": [2, 1],
@@ -1003,8 +1008,8 @@ export function ensureFeatureLayers(map: MapLibreMap): void {
       filter: ["==", ["geometry-type"], "Point"],
       paint: {
         "circle-radius": 6,
-        "circle-color": "#90AE9B",
-        "circle-stroke-color": "#52735E",
+        "circle-color": ["coalesce", ["get", "color"], FEATURE_FILL],
+        "circle-stroke-color": ["coalesce", ["get", "color"], FEATURE_LINE],
         "circle-stroke-width": 2,
       },
     },

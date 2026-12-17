@@ -676,6 +676,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/features/read-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Feature File
+         * @description The shapes of a file that may carry its own projection (decision D486): a shapefile
+         *     zip, GeoParquet, or GeoJSON with a `crs` member, read with GDAL and brought to WGS 84 by
+         *     PROJ. The import's preview shows them; only the kept ones are saved, through
+         *     `POST /features`. Nothing is stored here.
+         */
+        post: operations["read_feature_file_api_v1_projects__project_id__features_read_file_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/features/propose": {
         parameters: {
             query?: never;
@@ -7653,6 +7676,11 @@ export interface components {
             /** File */
             file: string;
         };
+        /** Body_read_feature_file_api_v1_projects__project_id__features_read_file_post */
+        Body_read_feature_file_api_v1_projects__project_id__features_read_file_post: {
+            /** File */
+            file: string;
+        };
         /** Body_reset_forgot_password_api_v1_auth_forgot_password_post */
         Body_reset_forgot_password_api_v1_auth_forgot_password_post: {
             /**
@@ -11472,6 +11500,8 @@ export interface components {
             geometry: components["schemas"]["GeoJSONGeometry"];
             /** Icon Key */
             icon_key?: string | null;
+            /** Color */
+            color?: string | null;
             /** Attributes */
             attributes?: {
                 [key: string]: unknown;
@@ -11499,6 +11529,8 @@ export interface components {
             } | null;
             /** Icon Key */
             icon_key: string | null;
+            /** Color */
+            color?: string | null;
             /** Attributes */
             attributes: {
                 [key: string]: unknown;
@@ -11539,6 +11571,8 @@ export interface components {
             geometry?: components["schemas"]["GeoJSONGeometry"] | null;
             /** Icon Key */
             icon_key?: string | null;
+            /** Color */
+            color?: string | null;
             /** Attributes */
             attributes?: {
                 [key: string]: unknown;
@@ -16477,6 +16511,19 @@ export interface components {
          * @enum {string}
          */
         Severity: "info" | "warning" | "critical";
+        /**
+         * ShapesFromFile
+         * @description The shapes of an uploaded file in WGS 84 (decision D486), for the import's preview;
+         *     nothing is stored. `crs` names the projection the file was in, null when it named none.
+         */
+        ShapesFromFile: {
+            /** Crs */
+            crs: string | null;
+            /** Features */
+            features: {
+                [key: string]: unknown;
+            }[];
+        };
         /** SkippedMember */
         SkippedMember: {
             /** Name */
@@ -19109,6 +19156,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FeatureRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_feature_file_api_v1_projects__project_id__features_read_file_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_read_feature_file_api_v1_projects__project_id__features_read_file_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShapesFromFile"];
                 };
             };
             /** @description Validation Error */

@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
-import { Upload } from "lucide-react";
+import { Dices, Upload } from "lucide-react";
 import type { GeoJSONSource } from "maplibre-gl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -9,6 +9,7 @@ import { api } from "@/api/client";
 import { queryKeys } from "@/api/queryKeys";
 import type { Feature } from "@/api/types";
 import { Callout } from "@/components/common/Callout";
+import { ColorChoice } from "@/components/common/ColorChoice";
 import {
   basemapsFor,
   basemapStyle,
@@ -36,24 +37,38 @@ import {
 } from "@/components/ui/select";
 import { useTheme } from "@/hooks/useTheme";
 import {
+  FEATURE_FILL,
+  FEATURE_LINE,
+  randomFeatureColor,
+} from "@/lib/featureColors";
+import {
   ACCEPTED_EXTENSIONS,
+  guessNameColumn,
   MAX_SHAPES,
+  nameColumns,
+  nameFor,
   shapesOfFile,
   type ImportedShape,
+  type ServerShapes,
 } from "@/lib/importShapes";
 
 /**
- * Areas, routes and sites from a file (phase 33, decisions D268 and D269): a shapefile zip,
- * KML, KMZ, GPX or GeoJSON is read in the browser, every shape is shown on a map with a
- * checkbox, a name and a type, and the kept ones are saved as features of the project one
- * request each. The file itself never leaves the browser.
+ * Areas, routes and sites from a file (phase 33, decisions D268 and D269): every shape of a
+ * shapefile zip, KML, KMZ, GPX, GeoJSON or GeoParquet file is shown on a map with a checkbox,
+ * a name and a type, and the kept ones are saved as features of the project one request each.
+ * A file that can name its own projection is read by the server (decision D486); the names
+ * come from a column the person can change ("Name from").
  */
+
+const NUMBERED = "__numbered__";
 
 type FeatureType = "site" | "zone" | "geofence" | "route" | "fence";
 
 interface Row extends ImportedShape {
   keep: boolean;
   type: FeatureType;
+  /** Its own colour (decision D487); null keeps the usual green. */
+  color: string | null;
 }
 
 const TYPES_BY_GEOMETRY: Record<ImportedShape["featureType"], FeatureType[]> = {
@@ -79,7 +94,7 @@ function ShapesMap({ rows }: { rows: Row[] }) {
       features: rows.map((r) => ({
         type: "Feature",
         geometry: r.geometry,
-        properties: { keep: r.keep },
+        properties: { keep: r.keep, color: r.color },
       })),
     };
     const source = map.getSource("import") as GeoJSONSource | undefined;
@@ -94,7 +109,7 @@ function ShapesMap({ rows }: { rows: Row[] }) {
       source: "import",
       filter: ["==", ["geometry-type"], "Polygon"],
       paint: {
-        "fill-color": "#90AE9B",
+        "fill-color": ["coalesce", ["get", "color"], FEATURE_FILL],
         "fill-opacity": ["case", ["get", "keep"], 0.35, 0.08],
       },
     });
@@ -103,7 +118,7 @@ function ShapesMap({ rows }: { rows: Row[] }) {
       type: "line",
       source: "import",
       paint: {
-        "line-color": "#52735E",
+        "line-color": ["coalesce", ["get", "color"], FEATURE_LINE],
         "line-width": 2,
         "line-opacity": ["case", ["get", "keep"], 1, 0.3],
       },
@@ -115,7 +130,7 @@ function ShapesMap({ rows }: { rows: Row[] }) {
       filter: ["==", ["geometry-type"], "Point"],
       paint: {
         "circle-radius": 5,
-        "circle-color": "#52735E",
+        "circle-color": ["coalesce", ["get", "color"], FEATURE_LINE],
         "circle-stroke-color": "#ffffff",
         "circle-stroke-width": 2,
         "circle-opacity": ["case", ["get", "keep"], 1, 0.3],
@@ -144,6 +159,8 @@ export function ImportFeaturesDialog({
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [rows, setRows] = useState<Row[]>([]);
+  const [columns, setColumns] = useState<string[]>([]);
+  const [nameColumn, setNameColumn] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState<{ done: number; total: number } | null>(
@@ -155,6 +172,8 @@ export function ImportFeaturesDialog({
   const [oneName, setOneName] = useState("");
   const reset = useCallback(() => {
     setRows([]);
+    setColumns([]);
+    setNameColumn(null);
     setFileName(null);
     setError(null);
     setSaving(null);
@@ -164,13 +183,29 @@ export function ImportFeaturesDialog({
   const read = async (file: File) => {
     setError(null);
     try {
-      const shapes = await shapesOfFile(file);
+      const shapes = await shapesOfFile(file, async (f) => {
+        const body = new FormData();
+        body.append("file", f);
+        return api.post<ServerShapes>(
+          `/api/v1/projects/${projectId}/features/read-file`,
+          { body },
+        );
+      });
       if (shapes.length === 0) {
         setError(t("The file holds no shapes"));
         return;
       }
       setFileName(file.name);
-      setRows(shapes.map((s) => ({ ...s, keep: true, type: s.featureType })));
+      setColumns(nameColumns(shapes));
+      setNameColumn(guessNameColumn(shapes));
+      setRows(
+        shapes.map((s) => ({
+          ...s,
+          keep: true,
+          type: s.featureType,
+          color: null,
+        })),
+      );
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -225,6 +260,7 @@ export function ImportFeaturesDialog({
             name: row.name.trim() || `Shape ${index + 1}`,
             feature_type: row.type,
             geometry: row.geometry,
+            color: row.color,
             attributes: { imported_from: fileName },
           },
         });
@@ -303,6 +339,38 @@ export function ImportFeaturesDialog({
           {rows.length > 0 && (
             <>
               <ShapesMap rows={rows} />
+              {columns.length > 0 && (
+                <div className="flex items-center gap-2 text-sm">
+                  <span className="text-muted-foreground">
+                    {t("Name from")}
+                  </span>
+                  <Select
+                    value={nameColumn ?? NUMBERED}
+                    onValueChange={(v) => {
+                      const column = v === NUMBERED ? null : v;
+                      setNameColumn(column);
+                      setRows((rs) =>
+                        rs.map((r) => ({ ...r, name: nameFor(r, column) })),
+                      );
+                    }}
+                  >
+                    <SelectTrigger
+                      className="h-8 w-48"
+                      aria-label={t("Name from")}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {columns.map((column) => (
+                        <SelectItem key={column} value={column}>
+                          {column}
+                        </SelectItem>
+                      ))}
+                      <SelectItem value={NUMBERED}>{t("Numbered")}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
               <div className="max-h-64 overflow-y-auto rounded-md border">
                 <table className="w-full text-sm">
                   <thead className="sticky top-0 bg-card text-left text-xs text-muted-foreground">
@@ -319,6 +387,26 @@ export function ImportFeaturesDialog({
                             )
                           }
                         />
+                      </th>
+                      <th className="w-10 px-1 py-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="size-8"
+                          aria-label={t("A random colour for each")}
+                          title={t("A random colour for each")}
+                          onClick={() =>
+                            setRows((rs) =>
+                              rs.map((r) => ({
+                                ...r,
+                                color: randomFeatureColor(),
+                              })),
+                            )
+                          }
+                        >
+                          <Dices className="size-4" />
+                        </Button>
                       </th>
                       <th className="px-2 py-1">{t("Name")}</th>
                       <th className="px-2 py-1">{t("Type")}</th>
@@ -337,6 +425,12 @@ export function ImportFeaturesDialog({
                             onChange={(e) =>
                               update(row.id, { keep: e.target.checked })
                             }
+                          />
+                        </td>
+                        <td className="px-1 py-1">
+                          <ColorChoice
+                            value={row.color}
+                            onChange={(color) => update(row.id, { color })}
                           />
                         </td>
                         <td className="px-2 py-1">

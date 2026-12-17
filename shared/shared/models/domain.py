@@ -7,6 +7,7 @@ from typing import Any
 from geoalchemy2 import Geometry
 from sqlalchemy import (
     Boolean,
+    CheckConstraint,
     DateTime,
     ForeignKey,
     Index,
@@ -135,6 +136,7 @@ class Feature(UuidPrimaryKeyMixin, TimestampMixin, Base):
     __table_args__ = (
         UniqueConstraint("project_id", "name", name="uq_features_project_name"),
         enum_check("feature_type", FeatureType, "ck_features_type"),
+        CheckConstraint("color ~ '^#[0-9a-f]{6}$'", name="ck_features_color"),
     )
 
     project_id: Mapped[uuid.UUID] = mapped_column(
@@ -146,6 +148,9 @@ class Feature(UuidPrimaryKeyMixin, TimestampMixin, Base):
         Geometry(geometry_type="GEOMETRY", srid=4326, spatial_index=True), nullable=False
     )
     icon_key: Mapped[str | None] = mapped_column(String(128))
+    #: Its colour on the map as `#rrggbb` in lower case (decision D487); None is the map's
+    #: usual green. A fence line keeps its level's colour whatever this says.
+    color: Mapped[str | None] = mapped_column(String(7))
     attributes: Mapped[dict[str, Any]] = mapped_column(
         JSONB, nullable=False, server_default=text("'{}'::jsonb")
     )

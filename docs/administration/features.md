@@ -19,15 +19,40 @@ add one, Delete removes one. The bar shows the length, area or radius while you 
 
 "Import" on the Features page reads a file people already have: a shapefile (the `.shp`,
 `.shx`, `.dbf` and `.prj` files zipped together), KML, KMZ, GPX, GeoJSON or GeoParquet (a
-`.parquet` file as QGIS, ArcGIS Pro, GeoPandas or Ecoscope write it: the geometry as WKB in
-longitude and latitude, named in the file's `geo` metadata; the other columns give the shape
-its name). The file is read in the browser and never uploaded; every shape it holds is shown on a map and listed with a
-checkbox, a name taken from the file where it has one, and a type: a polygon becomes a zone
-(or a geofence), a line a route (or a fence line), a point a site. Keep the shapes you want and
-import them; each becomes a feature of the project with the file's name kept in its
-attributes. A file holds at most 200 shapes at once; altitudes are dropped, and a shape made
-of several parts is imported as one feature per part. A shapefile in a projection other than
-WGS 84 is reprojected when its `.prj` file is in the zip.
+`.parquet` file as QGIS, ArcGIS Pro, GeoPandas or Ecoscope write it, the geometry as WKB and
+named in the file's `geo` metadata). Every shape it holds is shown on a map and listed with a
+checkbox, a name and a type: a polygon becomes a zone (or a geofence), a line a route (or a
+fence line), a point a site. Keep the shapes you want and import them; each becomes a feature
+of the project with the file's name kept in its attributes. A file holds at most 200 shapes at
+once; altitudes are dropped, and a shape made of several parts is imported as one feature per
+part.
+
+The names come from a column of the file. Protect picks the column that looks like one
+(`name`, `naam`, `nom`, `nombre`, `title`, `label` and a few more, whatever their case, an `id`
+last); "Name from" above the list takes any other column, or numbers the shapes. A name can
+still be typed per row.
+
+A file in another projection than WGS 84 lands where it belongs: a shapefile, a GeoParquet file
+and a GeoJSON file with a `crs` member are read by the server, which brings them to WGS 84 with
+the official transformation of their datum (RD New and Belgian Lambert 72 to within a metre).
+The file is not stored. A shapefile without its `.prj` is read only when its coordinates are
+longitude and latitude, and a projection whose datum has no known transformation is refused
+with the reason; save such a file in WGS 84 (EPSG:4326) and import it again. KML, KMZ, GPX and
+GeoJSON without `crs` are longitude and latitude by definition and are read in the browser.
+
+## Rename
+
+The pencil on a feature's row of the Features page renames it. Names are unique within a
+project; a name already in use is refused with the reason.
+
+## Colours
+
+Every feature is drawn in the map's usual green until it is given a colour of its own. The swatch
+before a feature's name on the Features page opens three choices: the colour picker, a random
+colour (the dice) and the usual colour again. The colour shows on the live map and in the data
+explorer, as the fill and the outline of an area, a line, or a site's dot. A fence line keeps the
+colour of its level. In the import, each shape has the same swatch, and the dice above the list
+gives every shape a colour of its own at once.
 
 ## Roads
 

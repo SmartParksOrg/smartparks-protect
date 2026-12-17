@@ -109,7 +109,12 @@ export function ExploreMap({
         .map((f) => ({
           type: "Feature",
           geometry: f.geometry as unknown as GeoJSON.Geometry,
-          properties: { id: f.id, name: f.name, feature_type: f.feature_type },
+          properties: {
+            id: f.id,
+            name: f.name,
+            feature_type: f.feature_type,
+            color: f.color ?? undefined,
+          },
         })),
     );
   }, [mapRef, ready, features]);

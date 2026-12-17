@@ -77,7 +77,7 @@ packages = ["shared", "protect_api", "protect_ingest", "protect_decoder", "prote
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["pmtiles", "pmtiles.*", "shapely.*", "pyarrow", "pyarrow.*", "chirpstack_api.*", "google.protobuf.*", "grpc", "grpc.*", "weasyprint", "weasyprint.*", "hsa", "hsa.*", "rasterio", "rasterio.*", "rioxarray", "xarray", "geopandas", "pandas", "pyproj"]
+module = ["pmtiles", "pmtiles.*", "shapely.*", "pyarrow", "pyarrow.*", "chirpstack_api.*", "google.protobuf.*", "grpc", "grpc.*", "weasyprint", "weasyprint.*", "hsa", "hsa.*", "rasterio", "rasterio.*", "rioxarray", "xarray", "geopandas", "pandas", "pyproj", "pyogrio", "pyogrio.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

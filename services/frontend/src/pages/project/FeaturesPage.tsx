@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
   Combine,
+  Pencil,
   Plus,
   Route as RouteIcon,
   Trash2,
@@ -21,6 +22,7 @@ import { api } from "@/api/client";
 import { queryKeys } from "@/api/queryKeys";
 import type { CurrentState, Feature, Page as PageType } from "@/api/types";
 import { Callout } from "@/components/common/Callout";
+import { ColorChoice } from "@/components/common/ColorChoice";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Field } from "@/components/common/FormField";
 import { Page, PageHeader } from "@/components/common/PageHeader";
@@ -123,6 +125,9 @@ export function FeaturesPage() {
   );
   const [combineRoutesOpen, setCombineRoutesOpen] = useState(false);
   const [removing, setRemoving] = useState<Feature | null>(null);
+  // a feature renamed from its row (Tim, 2026-12-17: imported zones could not be renamed)
+  const [renaming, setRenaming] = useState<Feature | null>(null);
+  const [newName, setNewName] = useState("");
   // propose mode (phase 33): a click asks what encloses it, a candidate goes into the editor
   const [proposing, setProposing] = useState(false);
   const [loaded, setLoaded] = useState<{ geometry: GeoJSON.Geometry } | null>(
@@ -217,9 +222,41 @@ export function FeaturesPage() {
     success: t("Feature deleted"),
     onSuccess: () => setRemoving(null),
   });
+  // a feature's own colour on the map (decision D487), saved as it is chosen
+  const recolor = useMutationToast({
+    mutationFn: ({ id, color }: { id: string; color: string | null }) =>
+      api.patch<Feature>(`/api/v1/projects/${projectId}/features/${id}`, {
+        body: { color },
+      }),
+    invalidate: [queryKeys.features(projectId)],
+  });
+  const rename = useMutationToast({
+    mutationFn: ({ id, name }: { id: string; name: string }) =>
+      api.patch<Feature>(`/api/v1/projects/${projectId}/features/${id}`, {
+        body: { name },
+      }),
+    invalidate: [queryKeys.features(projectId)],
+    success: t("Name saved"),
+    onSuccess: () => setRenaming(null),
+  });
   const analysisModules = useAnalysisModules(projectId);
   const grazingOn = analysisModules.includes("grazing") && can("analysis:run");
   const columns: ColumnDef<Feature, unknown>[] = [
+    {
+      id: "color",
+      header: "",
+      cell: ({ row }) => (
+        <ColorChoice
+          value={row.original.color ?? null}
+          disabled={recolor.isPending}
+          onChange={
+            can("features:write")
+              ? (color) => recolor.mutate({ id: row.original.id, color })
+              : undefined
+          }
+        />
+      ),
+    },
     { header: t("Name"), accessorKey: "name" },
     { header: t("Type"), accessorKey: "feature_type" },
     { header: t("Geometry"), accessorFn: (f) => f.geometry?.type ?? "" },
@@ -259,6 +296,20 @@ export function FeaturesPage() {
                 </Link>
               </Button>
             )}
+          {can("features:write") && (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t("Rename")}
+              title={t("Rename")}
+              onClick={() => {
+                setNewName(row.original.name);
+                setRenaming(row.original);
+              }}
+            >
+              <Pencil className="size-4" />
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="icon"
@@ -498,6 +549,44 @@ export function FeaturesPage() {
                 {t("Cancel")}
               </Button>
               <Button type="submit" disabled={create.isPending}>
+                {t("Save")}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+      <Dialog
+        open={renaming != null}
+        onOpenChange={(o) => !o && setRenaming(null)}
+      >
+        <DialogContent className="sm:max-w-sm">
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (renaming && newName.trim())
+                rename.mutate({ id: renaming.id, name: newName.trim() });
+            }}
+          >
+            <DialogHeader>
+              <DialogTitle>{t("Rename")}</DialogTitle>
+            </DialogHeader>
+            <Input
+              autoFocus
+              maxLength={200}
+              value={newName}
+              aria-label={t("Name")}
+              onChange={(e) => setNewName(e.target.value)}
+            />
+            <DialogFooter>
+              <Button
+                type="submit"
+                disabled={
+                  !newName.trim() ||
+                  newName.trim() === renaming?.name ||
+                  rename.isPending
+                }
+              >
                 {t("Save")}
               </Button>
             </DialogFooter>
