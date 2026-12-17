@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import {
   ArrowLeft,
   Download,
@@ -19,10 +19,9 @@ import type { Feature, FeatureFile, Page as PageType, Rule } from "@/api/types";
 import { ColorChoice } from "@/components/common/ColorChoice";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Page, PageHeader } from "@/components/common/PageHeader";
-import { FeatureMap, type Ring } from "@/components/features/FeatureMap";
+import { FeatureMap } from "@/components/features/FeatureMap";
 import { FeatureRulesCard } from "@/components/features/FeatureRulesCard";
 import { DrawMap } from "@/components/map/DrawMap";
-import { circlePolygon } from "@/components/map/networkLocations";
 import { drawKindFor } from "@/components/map/featureTools";
 import { heldByEditor } from "@/components/map/propose";
 import { Button } from "@/components/ui/button";
@@ -50,6 +49,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useFeatureRings } from "@/hooks/useFeatureRings";
 import { useMutationToast } from "@/hooks/useMutationToast";
 import { usePermissions } from "@/hooks/useProjects";
 import { formatArea, formatLength, measure } from "@/lib/geodesy";
@@ -145,42 +145,12 @@ export function FeaturePage() {
       ].slice(0, 10),
     [rules.data, featureId, draft],
   );
-  const shape = (feature.data?.geometry ?? null) as GeoJSON.Geometry | null;
-  const isPointShape = shape?.type === "Point";
-  // a zone's or a line's areas come from the server, measured on the ground; the last answer
-  // stays drawn while the next distance is on its way
-  const buffers = useQuery({
-    queryKey: [
-      ...queryKeys.features(projectId),
-      featureId,
-      "buffers",
-      distances.map((d) => d.meters),
-    ],
-    queryFn: ({ signal }) =>
-      api.get<GeoJSON.Geometry[]>(
-        `/api/v1/projects/${projectId}/features/${featureId}/buffers`,
-        { query: { m: distances.map((d) => String(d.meters)) }, signal },
-      ),
-    enabled: shape !== null && !isPointShape && distances.length > 0,
-    placeholderData: keepPreviousData,
-  });
-  const rings = useMemo((): Ring[] => {
-    if (!shape || distances.length === 0) return [];
-    if (shape.type === "Point") {
-      const [lon, lat] = shape.coordinates;
-      return distances.map((d) => ({
-        geometry: circlePolygon(lat, lon, d.meters),
-        draft: d.draft,
-        enabled: d.enabled,
-      }));
-    }
-    const answered = buffers.data ?? [];
-    return distances.flatMap((d, i) =>
-      answered[i]
-        ? [{ geometry: answered[i], draft: d.draft, enabled: d.enabled }]
-        : [],
-    );
-  }, [shape, distances, buffers.data]);
+  const rings = useFeatureRings(
+    projectId,
+    featureId,
+    (feature.data?.geometry ?? null) as GeoJSON.Geometry | null,
+    distances,
+  );
   const [removing, setRemoving] = useState(false);
 
   const f = feature.data;

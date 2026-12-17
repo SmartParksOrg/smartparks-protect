@@ -2,6 +2,27 @@
 
 A rule turns observations into events (architecture 15). Rules are versioned documents: every event references the exact version that created it, and a version can be tested against history before it is enabled. Rules live per project under Rules in the sidebar.
 
+## Making a rule
+
+**New rule** on the Rules page asks three things, one screen each:
+
+1. **What** you want to know, as tiles: an animal or vehicle leaves an area, enters one, comes
+   near, goes away from a point, leaves the road, is too fast (in an area or anywhere), does not
+   move; a battery is low, a device sends nothing; a fence goes down, a fence monitor falls
+   silent, a trap shuts, a station has no SD card. Only what the project has is offered: no
+   fence tiles without fence monitors.
+2. **Where and who**: the area, point or road on a small map with the distance drawn around it,
+   the one value the situation needs on a slider (metres, km/h, volts, hours), and who it is
+   for: everyone, some kinds, or chosen ones.
+3. **Report**: note it (in the list only), warn (with an alert) or alarm (a critical alert).
+
+The rule reads as a sentence at the bottom, "Warn when a Cow leaves Kettingdijk", with what it
+would have done in the last 7 days; it becomes the rule's name and the rule is switched on when
+it is created. The list shows every rule by that sentence, with a switch and when it last
+fired; a click opens it in the same steps. **Advanced** opens the technical editor described
+below, for a rule of several conditions or anything the steps do not show; a rule the steps
+cannot show whole opens there by itself.
+
 ## What a rule is
 
 | Part | Meaning |

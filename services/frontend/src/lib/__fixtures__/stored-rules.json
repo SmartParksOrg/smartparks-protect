@@ -1,0 +1,629 @@
+{
+ "templates": {
+  "geofence_exit": {
+   "schema_version": 1,
+   "trigger": {
+    "kind": "position",
+    "every_seconds": 300
+   },
+   "scope": {
+    "entity_ids": [],
+    "entity_type_ids": [],
+    "device_ids": []
+   },
+   "conditions": {
+    "type": "spatial",
+    "relation": "exit",
+    "feature_ids": [],
+    "feature_type": "geofence"
+   },
+   "for_seconds": 0,
+   "cooldown_seconds": 0,
+   "event": {
+    "event_type": "GEOFENCE_EXIT",
+    "severity": "warning",
+    "title": "{entity} left {feature}",
+    "create_alert": true
+   },
+   "position_check": {
+    "fallback_margin_m": 25.0,
+    "confirm_fixes": 2
+   }
+  },
+  "geofence_enter": {
+   "schema_version": 1,
+   "trigger": {
+    "kind": "position",
+    "every_seconds": 300
+   },
+   "scope": {
+    "entity_ids": [],
+    "entity_type_ids": [],
+    "device_ids": []
+   },
+   "conditions": {
+    "type": "spatial",
+    "relation": "enter",
+    "feature_ids": [],
+    "feature_type": "geofence"
+   },
+   "for_seconds": 0,
+   "cooldown_seconds": 0,
+   "event": {
+    "event_type": "GEOFENCE_ENTER",
+    "severity": "info",
+    "title": "{entity} entered {feature}",
+    "create_alert": false
+   },
+   "position_check": {
+    "fallback_margin_m": 25.0,
+    "confirm_fixes": 2
+   }
+  },
+  "speed_limit": {
+   "schema_version": 1,
+   "trigger": {
+    "kind": "position",
+    "every_seconds": 300
+   },
+   "scope": {
+    "entity_ids": [],
+    "entity_type_ids": [],
+    "device_ids": []
+   },
+   "conditions": {
+    "all": [
+     {
+      "type": "threshold",
+      "metric": "speed_kmh",
+      "op": ">",
+      "value": 40.0
+     },
+     {
+      "type": "spatial",
+      "relation": "inside",
+      "feature_ids": [],
+      "feature_type": "zone"
+     }
+    ]
+   },
+   "for_seconds": 30,
+   "cooldown_seconds": 600,
+   "event": {
+    "event_type": "SPEED_LIMIT_VIOLATION",
+    "severity": "warning",
+    "title": "{entity} at {value} km/h inside {feature}",
+    "create_alert": true
+   },
+   "position_check": {
+    "fallback_margin_m": 25.0,
+    "confirm_fixes": 2
+   }
+  },
+  "speeding": {
+   "schema_version": 1,
+   "trigger": {
+    "kind": "position",
+    "every_seconds": 300
+   },
+   "scope": {
+    "entity_ids": [],
+    "entity_type_ids": [],
+    "device_ids": []
+   },
+   "conditions": {
+    "type": "threshold",
+    "metric": "speed_kmh",
+    "op": ">",
+    "value": 60.0
+   },
+   "for_seconds": 0,
+   "cooldown_seconds": 600,
+   "event": {
+    "event_type": "SPEED_LIMIT_VIOLATION",
+    "severity": "warning",
+    "title": "{entity} at {value} km/h",
+    "create_alert": true
+   },
+   "position_check": {
+    "fallback_margin_m": 25.0,
+    "confirm_fixes": 2
+   }
+  },
+  "off_road": {
+   "schema_version": 1,
+   "trigger": {
+    "kind": "position",
+    "every_seconds": 300
+   },
+   "scope": {
+    "entity_ids": [],
+    "entity_type_ids": [],
+    "device_ids": []
+   },
+   "conditions": {
+    "type": "far",
+    "meters": 50.0,
+    "feature_ids": [],
+    "feature_type": "route"
+   },
+   "for_seconds": 120,
+   "cooldown_seconds": 1800,
+   "event": {
+    "event_type": "OFF_ROAD",
+    "severity": "warning",
+    "title": "{entity} {value} m from the nearest road",
+    "create_alert": true
+   },
+   "position_check": {
+    "fallback_margin_m": 25.0,
+    "confirm_fixes": 2
+   }
+  },
+  "no_data": {
+   "schema_version": 1,
+   "trigger": {
+    "kind": "schedule",
+    "every_seconds": 300
+   },
+   "scope": {
+    "entity_ids": [],
+    "entity_type_ids": [],
+    "device_ids": []
+   },
+   "conditions": {
+    "type": "no_data",
+    "for_seconds": 43200
+   },
+   "for_seconds": 0,
+   "cooldown_seconds": 86400,
+   "event": {
+    "event_type": "NO_DATA",
+    "severity": "warning",
+    "title": "{entity} has not reported for 12 hours",
+    "create_alert": true
+   },
+   "position_check": {
+    "fallback_margin_m": 25.0,
+    "confirm_fixes": 2
+   }
+  },
+  "near_site": {
+   "schema_version": 1,
+   "trigger": {
+    "kind": "position",
+    "every_seconds": 300
+   },
+   "scope": {
+    "entity_ids": [],
+    "entity_type_ids": [],
+    "device_ids": []
+   },
+   "conditions": {
+    "type": "near",
+    "meters": 200.0,
+    "feature_ids": [],
+    "feature_type": "site",
+    "entity_ids": [],
+    "outside_only": false
+   },
+   "for_seconds": 0,
+   "cooldown_seconds": 3600,
+   "event": {
+    "event_type": "PROXIMITY",
+    "severity": "warning",
+    "title": "{entity} within {value} m of {feature}",
+    "create_alert": true
+   },
+   "position_check": {
+    "fallback_margin_m": 25.0,
+    "confirm_fixes": 2
+   }
+  },
+  "battery_low": {
+   "schema_version": 1,
+   "trigger": {
+    "kind": "measurement",
+    "metric_key": "battery_voltage",
+    "every_seconds": 300
+   },
+   "scope": {
+    "entity_ids": [],
+    "entity_type_ids": [],
+    "device_ids": []
+   },
+   "conditions": {
+    "type": "threshold",
+    "metric": "battery_voltage",
+    "op": "<",
+    "value": 3.2
+   },
+   "for_seconds": 0,
+   "cooldown_seconds": 86400,
+   "event": {
+    "event_type": "BATTERY_LOW",
+    "severity": "warning",
+    "title": "{entity} battery at {value} V",
+    "create_alert": true
+   },
+   "position_check": {
+    "fallback_margin_m": 25.0,
+    "confirm_fixes": 2
+   }
+  },
+  "fence_down": {
+   "schema_version": 1,
+   "trigger": {
+    "kind": "measurement",
+    "metric_key": "fence_voltage",
+    "every_seconds": 300
+   },
+   "scope": {
+    "entity_ids": [],
+    "entity_type_ids": [],
+    "device_ids": []
+   },
+   "conditions": {
+    "type": "threshold",
+    "metric": "fence_voltage",
+    "op": "<",
+    "value": 2000.0
+   },
+   "for_seconds": 0,
+   "cooldown_seconds": 86400,
+   "event": {
+    "event_type": "FENCE_DOWN",
+    "severity": "critical",
+    "title": "{entity} reads {value} V on the fence",
+    "create_alert": true
+   },
+   "position_check": {
+    "fallback_margin_m": 25.0,
+    "confirm_fixes": 2
+   }
+  },
+  "fence_monitor_silent": {
+   "schema_version": 1,
+   "trigger": {
+    "kind": "schedule",
+    "every_seconds": 300
+   },
+   "scope": {
+    "entity_ids": [],
+    "entity_type_ids": [],
+    "device_ids": []
+   },
+   "conditions": {
+    "type": "no_data",
+    "for_seconds": 21600
+   },
+   "for_seconds": 0,
+   "cooldown_seconds": 86400,
+   "event": {
+    "event_type": "FENCE_MONITOR_SILENT",
+    "severity": "warning",
+    "title": "{entity} has not reported for 6 hours",
+    "create_alert": true
+   },
+   "position_check": {
+    "fallback_margin_m": 25.0,
+    "confirm_fixes": 2
+   }
+  },
+  "trap_closed": {
+   "schema_version": 1,
+   "trigger": {
+    "kind": "measurement",
+    "metric_key": "trap_triggered",
+    "every_seconds": 300
+   },
+   "scope": {
+    "entity_ids": [],
+    "entity_type_ids": [],
+    "device_ids": []
+   },
+   "conditions": {
+    "type": "threshold",
+    "metric": "trap_triggered",
+    "op": ">=",
+    "value": 1.0
+   },
+   "for_seconds": 0,
+   "cooldown_seconds": 86400,
+   "event": {
+    "event_type": "TRAP_SHUT",
+    "severity": "critical",
+    "title": "{entity} is shut",
+    "create_alert": true
+   },
+   "position_check": {
+    "fallback_margin_m": 25.0,
+    "confirm_fixes": 2
+   }
+  },
+  "offload_station_no_card": {
+   "schema_version": 1,
+   "trigger": {
+    "kind": "measurement",
+    "metric_key": "lp0_sd_card_ok",
+    "every_seconds": 300
+   },
+   "scope": {
+    "entity_ids": [],
+    "entity_type_ids": [],
+    "device_ids": []
+   },
+   "conditions": {
+    "type": "threshold",
+    "metric": "lp0_sd_card_ok",
+    "op": "<",
+    "value": 1.0
+   },
+   "for_seconds": 0,
+   "cooldown_seconds": 86400,
+   "event": {
+    "event_type": "OFFLOAD_STATION_NO_CARD",
+    "severity": "critical",
+    "title": "{entity} has no usable SD card",
+    "create_alert": true
+   },
+   "position_check": {
+    "fallback_margin_m": 25.0,
+    "confirm_fixes": 2
+   }
+  },
+  "possible_immobility": {
+   "schema_version": 1,
+   "trigger": {
+    "kind": "schedule",
+    "every_seconds": 3600
+   },
+   "scope": {
+    "entity_ids": [],
+    "entity_type_ids": [],
+    "device_ids": []
+   },
+   "conditions": {
+    "all": [
+     {
+      "type": "window",
+      "metric": "activity",
+      "aggregate": "max",
+      "seconds": 43200,
+      "op": "<",
+      "value": 1.0
+     },
+     {
+      "type": "window",
+      "metric": "activity",
+      "aggregate": "count",
+      "seconds": 43200,
+      "op": ">=",
+      "value": 3.0
+     },
+     {
+      "type": "threshold",
+      "metric": "battery_voltage",
+      "op": ">",
+      "value": 3.2
+     }
+    ]
+   },
+   "for_seconds": 0,
+   "cooldown_seconds": 43200,
+   "event": {
+    "event_type": "POSSIBLE_IMMOBILITY",
+    "severity": "critical",
+    "title": "{entity} has not moved for 12 hours",
+    "create_alert": true
+   },
+   "position_check": {
+    "fallback_margin_m": 25.0,
+    "confirm_fixes": 2
+   }
+  }
+ },
+ "feature_page": {
+  "exit": {
+   "schema_version": 1,
+   "trigger": {
+    "kind": "position",
+    "every_seconds": 300
+   },
+   "scope": {
+    "entity_ids": [],
+    "entity_type_ids": [
+     "11111111-1111-4111-8111-111111111111"
+    ],
+    "device_ids": []
+   },
+   "conditions": {
+    "type": "spatial",
+    "relation": "exit",
+    "feature_ids": [
+     "64b0b457-b49f-4bd2-906a-1f0d567ab5f3"
+    ]
+   },
+   "for_seconds": 0,
+   "cooldown_seconds": 0,
+   "event": {
+    "event_type": "GEOFENCE_EXIT",
+    "severity": "warning",
+    "title": "{entity} left {feature}",
+    "create_alert": true
+   },
+   "position_check": {
+    "fallback_margin_m": 25.0,
+    "confirm_fixes": 2
+   }
+  },
+  "near_area": {
+   "schema_version": 1,
+   "trigger": {
+    "kind": "position",
+    "every_seconds": 300
+   },
+   "scope": {
+    "entity_ids": [],
+    "entity_type_ids": [],
+    "device_ids": []
+   },
+   "conditions": {
+    "type": "near",
+    "meters": 500.0,
+    "feature_ids": [
+     "64b0b457-b49f-4bd2-906a-1f0d567ab5f3"
+    ],
+    "entity_ids": [],
+    "outside_only": true
+   },
+   "for_seconds": 0,
+   "cooldown_seconds": 0,
+   "event": {
+    "event_type": "PROXIMITY",
+    "severity": "warning",
+    "title": "x",
+    "create_alert": true
+   },
+   "position_check": {
+    "fallback_margin_m": 25.0,
+    "confirm_fixes": 2
+   }
+  },
+  "near_point": {
+   "schema_version": 1,
+   "trigger": {
+    "kind": "position",
+    "every_seconds": 300
+   },
+   "scope": {
+    "entity_ids": [],
+    "entity_type_ids": [],
+    "device_ids": []
+   },
+   "conditions": {
+    "type": "near",
+    "meters": 200.0,
+    "feature_ids": [
+     "64b0b457-b49f-4bd2-906a-1f0d567ab5f3"
+    ],
+    "entity_ids": [],
+    "outside_only": false
+   },
+   "for_seconds": 0,
+   "cooldown_seconds": 3600,
+   "event": {
+    "event_type": "PROXIMITY",
+    "severity": "warning",
+    "title": "x",
+    "create_alert": true
+   },
+   "position_check": {
+    "fallback_margin_m": 25.0,
+    "confirm_fixes": 2
+   }
+  },
+  "away": {
+   "schema_version": 1,
+   "trigger": {
+    "kind": "position",
+    "every_seconds": 300
+   },
+   "scope": {
+    "entity_ids": [],
+    "entity_type_ids": [],
+    "device_ids": []
+   },
+   "conditions": {
+    "type": "far",
+    "meters": 750.0,
+    "feature_ids": [
+     "64b0b457-b49f-4bd2-906a-1f0d567ab5f3"
+    ]
+   },
+   "for_seconds": 0,
+   "cooldown_seconds": 3600,
+   "event": {
+    "event_type": "AWAY_FROM_SITE",
+    "severity": "warning",
+    "title": "x",
+    "create_alert": true
+   },
+   "position_check": {
+    "fallback_margin_m": 25.0,
+    "confirm_fixes": 2
+   }
+  },
+  "off_line": {
+   "schema_version": 1,
+   "trigger": {
+    "kind": "position",
+    "every_seconds": 300
+   },
+   "scope": {
+    "entity_ids": [],
+    "entity_type_ids": [],
+    "device_ids": []
+   },
+   "conditions": {
+    "type": "far",
+    "meters": 80.0,
+    "feature_ids": [
+     "64b0b457-b49f-4bd2-906a-1f0d567ab5f3"
+    ]
+   },
+   "for_seconds": 120,
+   "cooldown_seconds": 1800,
+   "event": {
+    "event_type": "OFF_ROUTE",
+    "severity": "warning",
+    "title": "x",
+    "create_alert": true
+   },
+   "position_check": {
+    "fallback_margin_m": 25.0,
+    "confirm_fixes": 2
+   }
+  },
+  "two_conditions": {
+   "schema_version": 1,
+   "trigger": {
+    "kind": "position",
+    "every_seconds": 300
+   },
+   "scope": {
+    "entity_ids": [],
+    "entity_type_ids": [],
+    "device_ids": []
+   },
+   "conditions": {
+    "all": [
+     {
+      "type": "spatial",
+      "relation": "exit",
+      "feature_ids": [],
+      "feature_type": "zone"
+     },
+     {
+      "type": "threshold",
+      "metric": "speed_kmh",
+      "op": ">",
+      "value": 5.0
+     }
+    ]
+   },
+   "for_seconds": 0,
+   "cooldown_seconds": 0,
+   "event": {
+    "event_type": "CUSTOM_RULE",
+    "severity": "warning",
+    "title": "x",
+    "create_alert": true
+   },
+   "position_check": {
+    "fallback_margin_m": 25.0,
+    "confirm_fixes": 2
+   }
+  }
+ }
+}

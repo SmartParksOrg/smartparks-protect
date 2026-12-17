@@ -1,61 +1,124 @@
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
-import type { ColumnDef } from "@tanstack/react-table";
-import { Plus, Trash2 } from "lucide-react";
+import { ChevronRight, Plus, Settings2, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useParams, useSearchParams } from "react-router";
 
 import { api } from "@/api/client";
 import { queryKeys } from "@/api/queryKeys";
-import type { Page as PageType, Rule } from "@/api/types";
+import type { EntityType, Page as PageType, Rule } from "@/api/types";
 import { Callout } from "@/components/common/Callout";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Page, PageHeader } from "@/components/common/PageHeader";
-import { StatusBadge } from "@/components/common/StatusBadge";
-import { DataTable } from "@/components/data/DataTable";
 import { RuleEditor } from "@/components/rules/RuleEditor";
+import { RuleWizard } from "@/components/rules/RuleWizard";
+import { situationIcon } from "@/components/rules/situationText";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { useNow } from "@/hooks/useNow";
 import { usePermissions } from "@/hooks/useProjects";
 import { useMutationToast } from "@/hooks/useMutationToast";
 import { formatAgo } from "@/lib/format";
-import { describeDocument } from "@/lib/rules";
+import {
+  recognise,
+  type Recognised,
+  SITUATION_OF_TEMPLATE,
+  type SituationKey,
+} from "@/lib/situations";
 
-/** Rules of the project (architecture 15): list, enable and disable, editor with versions and replay. */
+type Wizard = {
+  rule: Rule | null;
+  recognised: Recognised | null;
+  start?: { situation: SituationKey; featureId?: string };
+};
+type Editor = { rule: Rule | null; template?: string; feature?: string };
+
+/**
+ * The project's rules as sentences (Tim, 2026-12-17: the page was technical): one card per
+ * rule with its icon, a switch and when it last fired. A rule opens in the three steps when
+ * they can show it whole, else in the technical editor, which "Advanced" opens as well. Links
+ * from the map and from a feature (`?new=<template>&feature=<id>`, `?rule=<id>`) open the
+ * steps where they can.
+ */
 export function RulesPage() {
   const { t } = useTranslation();
   const { projectId = "" } = useParams();
   const { can } = usePermissions(projectId);
   const admin = can("rules:write");
+  const now = useNow();
   const base = `/api/v1/projects/${projectId}/rules`;
   const rules = useQuery({
     queryKey: queryKeys.rules(projectId),
     queryFn: () => api.get<PageType<Rule>>(base, { query: { limit: 500 } }),
   });
-  // a link from the map (phase 19): `?new=<template>&feature=<id>` opens the editor on that
-  // template with the feature selected; the editor stays open until closed
+  const types = useQuery({
+    queryKey: queryKeys.entityTypes,
+    queryFn: () =>
+      api.get<PageType<EntityType>>("/api/v1/entity-types", {
+        query: { limit: 500 },
+      }),
+  });
+  const typeIdOf = (key: string) =>
+    types.data?.items.find((type) => type.key === key)?.id;
+  const read = (rule: Rule) =>
+    recognise((rule.document ?? {}) as Record<string, unknown>, typeIdOf);
+
   const [params, setParams] = useSearchParams();
-  const linkedTemplate = params.get("new") ?? undefined;
+  const linkedTemplate = params.get("new");
   const linkedFeature = params.get("feature") ?? undefined;
-  // `?rule=<id>` opens that rule's editor: a feature's page links its rules here
   const linkedRule =
     rules.data?.items.find((r) => r.id === params.get("rule")) ?? null;
-  const [editing, setEditing] = useState<Rule | null>(null);
-  const [openState, setOpenState] = useState(false);
-  const open = openState || Boolean(linkedTemplate) || linkedRule !== null;
-  const setOpen = (next: boolean) => {
-    setOpenState(next);
-    if (!next && (linkedTemplate || linkedRule))
-      setParams(
-        (p) => {
-          p.delete("new");
-          p.delete("feature");
-          p.delete("rule");
-          return p;
-        },
-        { replace: true },
-      );
+  const clearLink = () =>
+    setParams(
+      (p) => {
+        p.delete("new");
+        p.delete("feature");
+        p.delete("rule");
+        return p;
+      },
+      { replace: true },
+    );
+
+  const [wizardState, setWizard] = useState<Wizard | null>(null);
+  const [editorState, setEditor] = useState<Editor | null>(null);
+  // a link opens the steps where they can show the rule, else the technical editor
+  const linkedSituation = linkedTemplate
+    ? SITUATION_OF_TEMPLATE[linkedTemplate]
+    : undefined;
+  const linkedRecognised = linkedRule ? read(linkedRule) : null;
+  const wizard: Wizard | null =
+    wizardState ??
+    (linkedSituation
+      ? {
+          rule: null,
+          recognised: null,
+          start: { situation: linkedSituation, featureId: linkedFeature },
+        }
+      : linkedRule && linkedRecognised
+        ? { rule: linkedRule, recognised: linkedRecognised }
+        : null);
+  const editor: Editor | null =
+    editorState ??
+    (linkedTemplate && !linkedSituation
+      ? { rule: null, template: linkedTemplate, feature: linkedFeature }
+      : linkedRule && !linkedRecognised
+        ? { rule: linkedRule }
+        : null);
+
+  const openRule = (rule: Rule) => {
+    const recognised = read(rule);
+    if (recognised) setWizard({ rule, recognised });
+    else setEditor({ rule });
   };
+  const closeWizard = () => {
+    setWizard(null);
+    clearLink();
+  };
+  const closeEditor = () => {
+    setEditor(null);
+    clearLink();
+  };
+
   const [removing, setRemoving] = useState<Rule | null>(null);
   const toggle = useMutationToast({
     mutationFn: ({ rule, enabled }: { rule: Rule; enabled: boolean }) =>
@@ -70,164 +133,136 @@ export function RulesPage() {
     onSuccess: () => setRemoving(null),
   });
 
-  const columns: ColumnDef<Rule, unknown>[] = [
-    {
-      header: t("Enabled"),
-      accessorKey: "enabled",
-      cell: ({ row }) => (
-        <span onClick={(e) => e.stopPropagation()}>
-          <Switch
-            checked={row.original.enabled}
-            disabled={!admin || (row.original.reserved_types ?? []).length > 0}
-            aria-label={`Enable ${row.original.name}`}
-            onCheckedChange={(v) =>
-              toggle.mutate({ rule: row.original, enabled: v })
-            }
-          />
-        </span>
-      ),
-    },
-    {
-      header: t("Name"),
-      accessorKey: "name",
-      cell: ({ row }) => (
-        <div>
-          <div className="font-medium">{row.original.name}</div>
-          <div className="text-xs text-muted-foreground">
-            {describeDocument(row.original.document as Record<string, unknown>)}
-          </div>
-        </div>
-      ),
-    },
-    {
-      header: t("Event"),
-      accessorFn: (r) =>
-        String(
-          (r.document as { event?: { event_type?: string } }).event
-            ?.event_type ?? "",
-        ),
-      cell: ({ row }) => {
-        const ev = (
-          row.original.document as {
-            event?: {
-              event_type?: string;
-              severity?: string;
-              create_alert?: boolean;
-            };
-          }
-        ).event;
-        return (
-          <span className="inline-flex items-center gap-2">
-            <code className="text-xs">{ev?.event_type}</code>
-            <StatusBadge value={ev?.severity} />
-            {ev?.create_alert && (
-              <span className="text-xs text-muted-foreground">
-                {t("alert")}
-              </span>
-            )}
-          </span>
-        );
-      },
-    },
-    { header: t("Version"), accessorKey: "current_version" },
-    {
-      header: t("Last fired"),
-      accessorKey: "last_fired_at",
-      cell: ({ getValue }) => formatAgo(getValue<string | null>()),
-    },
-    {
-      header: t("State"),
-      id: "state",
-      cell: ({ row }) =>
-        (row.original.reserved_types ?? []).length > 0 ? (
-          <span className="text-xs text-brand-sand">
-            {t("uses {{types}} (later phase)", {
-              types: (row.original.reserved_types ?? []).join(", "),
-            })}
-          </span>
-        ) : row.original.last_error ? (
-          <span
-            className="text-xs text-destructive"
-            title={row.original.last_error}
-          >
-            {t("failed: {{error}}", {
-              error: row.original.last_error.slice(0, 60),
-            })}
-          </span>
-        ) : (
-          <StatusBadge value={row.original.enabled ? "active" : "inactive"} />
-        ),
-    },
-    {
-      id: "actions",
-      header: "",
-      cell: ({ row }) =>
-        admin && (
-          <span onClick={(e) => e.stopPropagation()}>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={t("Delete rule")}
-              onClick={() => setRemoving(row.original)}
-            >
-              <Trash2 className="size-4" />
-            </Button>
-          </span>
-        ),
-    },
-  ];
-
+  const items = rules.data?.items ?? [];
   return (
     <>
       <PageHeader
         title={t("Rules")}
-        description={t(
-          "Versioned rules turn positions, measurements and silence into events and alerts",
-        )}
+        description={t("What you want to know, and how you hear of it")}
         actions={
           admin && (
-            <Button
-              onClick={() => {
-                setEditing(null);
-                setOpen(true);
-              }}
-            >
-              <Plus className="size-4" /> {t("New rule")}
-            </Button>
+            <>
+              <Button
+                variant="outline"
+                onClick={() => setEditor({ rule: null })}
+                title={t("The technical editor")}
+              >
+                <Settings2 className="size-4" /> {t("Advanced")}
+              </Button>
+              <Button
+                onClick={() => setWizard({ rule: null, recognised: null })}
+              >
+                <Plus className="size-4" /> {t("New rule")}
+              </Button>
+            </>
           )
         }
       />
       <Page>
         {rules.error && <Callout kind="error">{rules.error.message}</Callout>}
-        <DataTable
-          columns={columns}
-          data={rules.data?.items}
-          searchable
-          isLoading={rules.isPending}
-          emptyMessage={t(
-            "No rules yet. Start from a template: geofence exit, speed limit, no data, battery low.",
-          )}
-          onRowClick={(r) => {
-            setEditing(r);
-            setOpen(true);
+        {rules.isPending ? (
+          <p className="text-sm text-muted-foreground">{t("Loading…")}</p>
+        ) : items.length === 0 ? (
+          <div className="rounded-md border border-dashed p-8 text-center text-sm text-muted-foreground">
+            <p>{t("No rules yet.")}</p>
+            {admin && (
+              <Button
+                className="mt-3"
+                onClick={() => setWizard({ rule: null, recognised: null })}
+              >
+                <Plus className="size-4" /> {t("New rule")}
+              </Button>
+            )}
+          </div>
+        ) : (
+          <ul className="divide-y rounded-md border">
+            {items.map((rule) => {
+              const recognised = read(rule);
+              const Icon = recognised
+                ? situationIcon(recognised.situation.key)
+                : Settings2;
+              return (
+                <li key={rule.id} className="flex items-center gap-3 px-3 py-3">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted">
+                    <Icon className="size-5 text-primary" />
+                  </span>
+                  <button
+                    type="button"
+                    className="min-w-0 flex-1 text-left"
+                    onClick={() => openRule(rule)}
+                  >
+                    <span className="block truncate text-sm font-medium">
+                      {rule.name}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {rule.last_error
+                        ? t("Error: {{error}}", { error: rule.last_error })
+                        : rule.last_fired_at
+                          ? t("Last {{ago}}", {
+                              ago: formatAgo(rule.last_fired_at, now),
+                            })
+                          : t("Not fired yet")}
+                      {!recognised && ` · ${t("Advanced")}`}
+                    </span>
+                  </button>
+                  <Switch
+                    checked={rule.enabled}
+                    disabled={!admin || toggle.isPending}
+                    onCheckedChange={(enabled) =>
+                      toggle.mutate({ rule, enabled })
+                    }
+                    aria-label={t("Enabled")}
+                  />
+                  {admin && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={t("Delete rule")}
+                      title={t("Delete rule")}
+                      onClick={() => setRemoving(rule)}
+                    >
+                      <Trash2 className="size-4" />
+                    </Button>
+                  )}
+                  <ChevronRight className="hidden size-4 text-muted-foreground sm:block" />
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Page>
+      {wizard && (
+        <RuleWizard
+          key={`${wizard.rule?.id ?? "new"}-${wizard.start?.situation ?? ""}`}
+          projectId={projectId}
+          open
+          onOpenChange={(o) => !o && closeWizard()}
+          rule={wizard.rule}
+          recognised={wizard.recognised}
+          start={wizard.start}
+          onAdvanced={() => {
+            const rule = wizard.rule;
+            closeWizard();
+            setEditor({ rule });
           }}
         />
-      </Page>
+      )}
       <RuleEditor
-        key={linkedTemplate ?? "editor"}
+        key={`${editor?.rule?.id ?? "new"}-${editor?.template ?? ""}`}
         projectId={projectId}
-        rule={editing ?? linkedRule}
-        open={open}
-        onOpenChange={setOpen}
-        initialTemplate={linkedTemplate}
-        initialFeatureId={linkedFeature}
+        rule={editor?.rule ?? null}
+        open={editor !== null}
+        onOpenChange={(o) => !o && closeEditor()}
+        initialTemplate={editor?.template}
+        initialFeatureId={editor?.feature}
       />
       <ConfirmDialog
         open={removing !== null}
         onOpenChange={(o) => !o && setRemoving(null)}
-        title={`Delete rule ${removing?.name ?? ""}?`}
+        title={t("Delete rule")}
         description={t(
-          "Events created by this rule keep their reference to it, but the rule and its versions are gone.",
+          "{{name}} and its history of versions are removed. Events it made stay.",
+          { name: removing?.name ?? "" },
         )}
         confirmLabel={t("Delete")}
         pending={remove.isPending}

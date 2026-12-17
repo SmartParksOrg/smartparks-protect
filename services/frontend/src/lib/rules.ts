@@ -312,35 +312,6 @@ export function formToDocument(v: RuleFormValues): Doc {
   return doc;
 }
 
-export function describeDocument(doc: Doc): string {
-  const trigger = (doc.trigger ?? {}) as Doc;
-  const conditions = doc.conditions as Doc;
-  const leaves = Array.isArray(conditions?.all)
-    ? (conditions.all as Doc[])
-    : Array.isArray(conditions?.any)
-      ? (conditions.any as Doc[])
-      : [conditions];
-  const parts = leaves.map((l) => {
-    switch (l?.type) {
-      case "threshold":
-        return `${String(l.metric)} ${String(l.op)} ${String(l.value)}`;
-      case "spatial":
-        return `${String(l.relation)} ${String(l.feature_type ?? "selected features")}`;
-      case "near":
-        return `within ${String(l.meters)} m of ${l.feature_type ? `any ${String(l.feature_type)}` : (l.feature_ids as unknown[] | undefined)?.length ? "selected features" : ""}${(l.entity_ids as unknown[] | undefined)?.length ? `${l.feature_type || (l.feature_ids as unknown[] | undefined)?.length ? " or " : ""}selected entities` : ""}`;
-      case "far":
-        return `farther than ${String(l.meters)} m from ${l.feature_type ? `every ${String(l.feature_type)}` : "the selected features"}`;
-      case "no_data":
-        return `no data for ${Math.round(Number(l.for_seconds) / 3600)} h`;
-      case "window":
-        return `${String(l.aggregate)}(${String(l.metric)}, ${Math.round(Number(l.seconds) / 3600)} h) ${String(l.op)} ${String(l.value)}`;
-      default:
-        return String(l?.type ?? "?");
-    }
-  });
-  return `on ${String(trigger.kind)}${trigger.metric_key ? ` of ${String(trigger.metric_key)}` : ""}: ${parts.join(Array.isArray(conditions?.any) ? " or " : " and ")}`;
-}
-
 /** Marker icon for an event type, same mapping as the API's map layer. */
 const EVENT_ICONS: Record<string, string> = {
   GEOFENCE_ENTER: "event.geofence_enter",
