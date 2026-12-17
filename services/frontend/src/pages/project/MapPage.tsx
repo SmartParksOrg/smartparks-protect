@@ -487,9 +487,16 @@ export function MapPage() {
   // (`?heard=`, `?device_heard=` and `?gateway_heard=` list them); the period and the lines
   // are the layer preference's
   const heardIds = useMemo(() => listParam(params, "heard"), [params]);
-  const heardDeviceIds = useMemo(() => listParam(params, "device_heard"), [params]);
-  const heardGatewayIds = useMemo(() => listParam(params, "gateway_heard"), [params]);
-  const heardOn = heardIds.length + heardDeviceIds.length + heardGatewayIds.length > 0;
+  const heardDeviceIds = useMemo(
+    () => listParam(params, "device_heard"),
+    [params],
+  );
+  const heardGatewayIds = useMemo(
+    () => listParam(params, "gateway_heard"),
+    [params],
+  );
+  const heardOn =
+    heardIds.length + heardDeviceIds.length + heardGatewayIds.length > 0;
   const [heardSettingsOpen, setHeardSettingsOpen] = useState(false);
   const setHeardLists = useCallback(
     (entityIds: string[], deviceIds: string[], gatewayIds: string[]) =>
@@ -517,11 +524,23 @@ export function MapPage() {
     if (next !== layers) setLayers(next);
   }, [heardActive, layers, setLayers]);
   const toggleHeard = (entityId: string) =>
-    setHeardLists(toggleId(heardIds, entityId), heardDeviceIds, heardGatewayIds);
+    setHeardLists(
+      toggleId(heardIds, entityId),
+      heardDeviceIds,
+      heardGatewayIds,
+    );
   const toggleDeviceHeard = (deviceId: string) =>
-    setHeardLists(heardIds, toggleId(heardDeviceIds, deviceId), heardGatewayIds);
+    setHeardLists(
+      heardIds,
+      toggleId(heardDeviceIds, deviceId),
+      heardGatewayIds,
+    );
   const toggleGatewayHeard = (gatewayId: string) =>
-    setHeardLists(heardIds, heardDeviceIds, toggleId(heardGatewayIds, gatewayId));
+    setHeardLists(
+      heardIds,
+      heardDeviceIds,
+      toggleId(heardGatewayIds, gatewayId),
+    );
   const setHeatLists = useCallback(
     (entityIds: string[], deviceIds: string[]) =>
       setParams(
@@ -630,6 +649,9 @@ export function MapPage() {
       api.get<PageType<Feature>>(`/api/v1/projects/${projectId}/features`, {
         query: { limit: 500 },
       }),
+    // a feature changed in another tab (a colour, a name, a shape) shows when the map's tab
+    // is looked at again (Tim, 2026-12-17); at most 500 rows, so a cheap read
+    refetchOnWindowFocus: true,
   });
   const [viewport, setViewport] = useState<{
     bbox: string;
@@ -714,8 +736,8 @@ export function MapPage() {
   // map looks, over the same period, with the same lines
   const heardSelectionDevices = useMemo(() => {
     const ofEntities = heardIds.flatMap((id) => {
-      const device = currentFeatures?.find((f) => f.properties.entity_id === id)?.properties
-        .device_id;
+      const device = currentFeatures?.find((f) => f.properties.entity_id === id)
+        ?.properties.device_id;
       return device ? [device] : [];
     });
     return [...new Set([...ofEntities, ...heardDeviceIds])];
@@ -724,20 +746,31 @@ export function MapPage() {
     () => ({
       zoom: 14,
       hours: layers.coverage_hours,
-      ...(heardSelectionDevices.length ? { device_id: heardSelectionDevices } : {}),
+      ...(heardSelectionDevices.length
+        ? { device_id: heardSelectionDevices }
+        : {}),
       ...(heardGatewayIds.length ? { gateway_id: heardGatewayIds } : {}),
       ...(layers.coverage_lines ? { lines: true } : {}),
     }),
-    [layers.coverage_hours, layers.coverage_lines, heardSelectionDevices, heardGatewayIds],
+    [
+      layers.coverage_hours,
+      layers.coverage_lines,
+      heardSelectionDevices,
+      heardGatewayIds,
+    ],
   );
   const heardCoverage = useQuery({
-    queryKey: queryKeys.coverage(projectId, { ...heardParams, selection: true }),
+    queryKey: queryKeys.coverage(projectId, {
+      ...heardParams,
+      selection: true,
+    }),
     queryFn: ({ signal }) =>
       api.get<CoverageResponse>(`/api/v1/projects/${projectId}/coverage`, {
         query: heardParams,
         signal,
       }),
-    enabled: heardOn && heardSelectionDevices.length + heardGatewayIds.length > 0,
+    enabled:
+      heardOn && heardSelectionDevices.length + heardGatewayIds.length > 0,
     retry: false,
     placeholderData: (previous) => previous,
     refetchInterval: 120_000,
@@ -1570,7 +1603,12 @@ export function MapPage() {
             .map((v) => v.toFixed(5))
             .join(","),
           // the coverage read's box: padded and snapped, so a small pan asks nothing (D371)
-          coverageBbox: coverageBbox(b.getWest(), b.getSouth(), b.getEast(), b.getNorth()),
+          coverageBbox: coverageBbox(
+            b.getWest(),
+            b.getSouth(),
+            b.getEast(),
+            b.getNorth(),
+          ),
           zoom: Math.round(map.getZoom()),
         });
         if (!projectId) return;
@@ -1720,7 +1758,14 @@ export function MapPage() {
         selectedDeviceId,
       );
     });
-  }, [mapRef, ready, visibleFeatures, selectedId, visibleDevices, selectedDeviceId]);
+  }, [
+    mapRef,
+    ready,
+    visibleFeatures,
+    selectedId,
+    visibleDevices,
+    selectedDeviceId,
+  ]);
 
   // fit to the project once per visit, to everything its enabled layers show (phase 19, and
   // Tim, 2026-09-21): a park whose devices have no animal yet, or hardware in the workshop,

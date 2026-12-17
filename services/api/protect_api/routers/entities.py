@@ -7,6 +7,8 @@ from dataclasses import asdict
 from datetime import datetime
 from typing import Any
 
+import shapely
+import shapely.geometry
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, UploadFile, status
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import Range
@@ -63,6 +65,7 @@ from protect_api.schemas.domain import (
     FenceMonitorRead,
     FenceMonitorUpdate,
     FenceStatusRead,
+    ImportedRead,
     MoveResult,
     ProposeAreaRequest,
     ProposedArea,
@@ -260,11 +263,29 @@ async def with_tracking(session: AsyncSession, entities: Sequence[Entity]) -> li
 def feature_read(feature: Feature, fence: FenceStatus | None = None) -> FeatureRead:
     data = FeatureRead.model_validate(feature)
     data.geometry = geom_to_geojson(feature.geom)
+    if feature.imported is not None:
+        data.import_source = imported_read(feature, data.geometry)
     if feature.feature_type == FeatureType.FENCE:
         reading = _fence_now(feature, fence, utc_now())
         data.fence_level = reading["level"]
         data.fence_sections = reading["sections"]
     return data
+
+
+def imported_read(feature: Feature, geometry: dict[str, Any] | None) -> ImportedRead:
+    """What the file gave the feature (decision D488) and whether it differs now: another
+    name, or a shape that is not the file's to a nanodegree."""
+    imported = feature.imported or {}
+    same_shape = geometry is not None and shapely.equals_exact(
+        shapely.geometry.shape(imported["geometry"]), shapely.geometry.shape(geometry), 1e-9
+    )
+    return ImportedRead(
+        name=imported["name"],
+        properties=imported.get("properties") or {},
+        index=imported.get("index"),
+        part=imported.get("part"),
+        differs=imported["name"] != feature.name or not same_shape,
+    )
 
 
 def _fence_now(feature: Feature, status: FenceStatus | None, now: datetime) -> dict[str, Any]:

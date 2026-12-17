@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
   Combine,
+  MapPinned,
   Pencil,
   Plus,
   Route as RouteIcon,
@@ -241,10 +242,74 @@ export function FeaturesPage() {
   });
   const analysisModules = useAnalysisModules(projectId);
   const grazingOn = analysisModules.includes("grazing") && can("analysis:run");
+  // the icons of a row, the same in the table and in the cards of a phone
+  const actionsOf = (f: Feature) => (
+    <span className="flex items-center justify-end gap-1">
+      <Button
+        asChild
+        variant="ghost"
+        size="icon"
+        aria-label={t("Show on the live map")}
+        title={t("Show on the live map")}
+      >
+        <Link to={`/projects/${projectId}/map?feature=${f.id}`}>
+          <MapPinned className="size-4" />
+        </Link>
+      </Button>
+      {f.feature_type === "fence" && (
+        <Button
+          asChild
+          variant="ghost"
+          size="icon"
+          aria-label={t("Fence line")}
+          title={t("Fence line")}
+        >
+          <Link to={`/projects/${projectId}/features/${f.id}/fence`}>
+            <Zap className="size-4" />
+          </Link>
+        </Button>
+      )}
+      {grazingOn && ["zone", "geofence"].includes(f.feature_type) && (
+        <Button
+          asChild
+          variant="ghost"
+          size="icon"
+          aria-label={t("Grazing in this area")}
+          title={t("Grazing in this area")}
+        >
+          <Link to={`/projects/${projectId}/analyze/grazing?area=${f.id}`}>
+            <Wheat className="size-4" />
+          </Link>
+        </Button>
+      )}
+      {can("features:write") && (
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={t("Rename")}
+          title={t("Rename")}
+          onClick={() => {
+            setNewName(f.name);
+            setRenaming(f);
+          }}
+        >
+          <Pencil className="size-4" />
+        </Button>
+      )}
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={t("Delete feature")}
+        onClick={() => setRemoving(f)}
+      >
+        <Trash2 className="size-4" />
+      </Button>
+    </span>
+  );
   const columns: ColumnDef<Feature, unknown>[] = [
     {
       id: "color",
-      header: "",
+      header: t("Colour"),
       cell: ({ row }) => (
         <ColorChoice
           value={row.original.color ?? null}
@@ -257,69 +322,25 @@ export function FeaturesPage() {
         />
       ),
     },
-    { header: t("Name"), accessorKey: "name" },
+    {
+      header: t("Name"),
+      accessorKey: "name",
+      // the feature's own page (Tim, 2026-12-17): its map, details, shape and file
+      cell: ({ row }) => (
+        <Link
+          className="font-medium text-primary hover:underline"
+          to={`/projects/${projectId}/admin/features/${row.original.id}`}
+        >
+          {row.original.name}
+        </Link>
+      ),
+    },
     { header: t("Type"), accessorKey: "feature_type" },
     { header: t("Geometry"), accessorFn: (f) => f.geometry?.type ?? "" },
     {
       id: "actions",
       header: "",
-      cell: ({ row }) => (
-        <span className="flex items-center justify-end gap-1">
-          {row.original.feature_type === "fence" && (
-            <Button
-              asChild
-              variant="ghost"
-              size="icon"
-              aria-label={t("Fence line")}
-              title={t("Fence line")}
-            >
-              <Link
-                to={`/projects/${projectId}/features/${row.original.id}/fence`}
-              >
-                <Zap className="size-4" />
-              </Link>
-            </Button>
-          )}
-          {grazingOn &&
-            ["zone", "geofence"].includes(row.original.feature_type) && (
-              <Button
-                asChild
-                variant="ghost"
-                size="icon"
-                aria-label={t("Grazing in this area")}
-                title={t("Grazing in this area")}
-              >
-                <Link
-                  to={`/projects/${projectId}/analyze/grazing?area=${row.original.id}`}
-                >
-                  <Wheat className="size-4" />
-                </Link>
-              </Button>
-            )}
-          {can("features:write") && (
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={t("Rename")}
-              title={t("Rename")}
-              onClick={() => {
-                setNewName(row.original.name);
-                setRenaming(row.original);
-              }}
-            >
-              <Pencil className="size-4" />
-            </Button>
-          )}
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={t("Delete feature")}
-            onClick={() => setRemoving(row.original)}
-          >
-            <Trash2 className="size-4" />
-          </Button>
-        </span>
-      ),
+      cell: ({ row }) => actionsOf(row.original),
     },
   ];
   return (
@@ -363,6 +384,32 @@ export function FeaturesPage() {
         <DataTable
           columns={columns}
           data={features.data?.items}
+          // a phone gets one card per feature, so the icons stay in reach (Tim, 2026-12-17)
+          cardOf={(f: Feature) => (
+            <div className="flex items-center gap-2">
+              <ColorChoice
+                value={f.color ?? null}
+                disabled={recolor.isPending}
+                onChange={
+                  can("features:write")
+                    ? (color) => recolor.mutate({ id: f.id, color })
+                    : undefined
+                }
+              />
+              <div className="min-w-0 flex-1">
+                <Link
+                  className="block truncate font-medium text-primary hover:underline"
+                  to={`/projects/${projectId}/admin/features/${f.id}`}
+                >
+                  {f.name}
+                </Link>
+                <span className="text-xs text-muted-foreground">
+                  {f.feature_type} · {String(f.geometry?.type ?? "")}
+                </span>
+              </div>
+              {actionsOf(f)}
+            </div>
+          )}
           searchable
           isLoading={features.isPending}
           emptyMessage={t(

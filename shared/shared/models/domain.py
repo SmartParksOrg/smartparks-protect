@@ -6,6 +6,7 @@ from typing import Any
 
 from geoalchemy2 import Geometry
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     CheckConstraint,
     DateTime,
@@ -129,6 +130,31 @@ class Entity(UuidPrimaryKeyMixin, TimestampMixin, Base):
     )
 
 
+class FeatureFile(UuidPrimaryKeyMixin, Base):
+    """The file features were imported from, kept as it was uploaded (decision D488): in the
+    uploads bucket under `feature-files/`, for download and for restoring a feature to what the
+    file gave it. Stored only when at least one feature was saved from it."""
+
+    __tablename__ = "feature_files"
+
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    content_type: Mapped[str] = mapped_column(String(255), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    object_key: Mapped[str] = mapped_column(String(512), nullable=False)
+    #: The projection the server read it in, when it read it (decision D486).
+    crs: Mapped[str | None] = mapped_column(String(255))
+    created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )
+
+
 class Feature(UuidPrimaryKeyMixin, TimestampMixin, Base):
     """Sites, zones, geofences and routes with geometry."""
 
@@ -151,6 +177,13 @@ class Feature(UuidPrimaryKeyMixin, TimestampMixin, Base):
     #: Its colour on the map as `#rrggbb` in lower case (decision D487); None is the map's
     #: usual green. A fence line keeps its level's colour whatever this says.
     color: Mapped[str | None] = mapped_column(String(7))
+    #: The file it was imported from (decision D488), and what that file gave it: `name`,
+    #: `geometry` (GeoJSON in WGS 84), `properties` (the file's attributes), `index` and
+    #: `part`. "Restore from file" puts the name and the shape back from here.
+    import_file_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("feature_files.id", ondelete="SET NULL"), index=True
+    )
+    imported: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     attributes: Mapped[dict[str, Any]] = mapped_column(
         JSONB, nullable=False, server_default=text("'{}'::jsonb")
     )

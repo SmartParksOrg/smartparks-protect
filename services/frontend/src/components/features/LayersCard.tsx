@@ -50,9 +50,7 @@ export function LayersCard({
   });
   const [name, setName] = useState("");
   const [label, setLabel] = useState("");
-  const [kind, setKind] = useState<"continuous" | "categorical">(
-    "continuous",
-  );
+  const [kind, setKind] = useState<"continuous" | "categorical">("continuous");
   const [file, setFile] = useState<File | null>(null);
   const invalidate = [
     queryKeys.projectLayers(projectId),
@@ -63,10 +61,13 @@ export function LayersCard({
       if (!file) throw new Error(t("Choose a GeoTIFF first"));
       const body = new FormData();
       body.append("file", file, file.name);
-      return api.post<ProjectLayerRead>(`/api/v1/projects/${projectId}/layers`, {
-        body,
-        query: { name, label: label || name, kind },
-      });
+      return api.post<ProjectLayerRead>(
+        `/api/v1/projects/${projectId}/layers`,
+        {
+          body,
+          query: { name, label: label || name, kind },
+        },
+      );
     },
     invalidate,
     success: t("Layer uploaded"),
@@ -112,7 +113,9 @@ export function LayersCard({
                 className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2"
               >
                 <span className="font-medium">{row.label}</span>
-                <code className="text-xs text-muted-foreground">{row.name}</code>
+                <code className="text-xs text-muted-foreground">
+                  {row.name}
+                </code>
                 <span className="text-xs text-muted-foreground">
                   {t(
                     "{{kind}} · {{width}} × {{height}} cells of {{pixel}} m · EPSG:{{epsg}} · {{mb}} MB",
@@ -149,45 +152,43 @@ export function LayersCard({
         )}
         {canWrite && (
           <form
-            className="flex flex-wrap items-end gap-2"
+            className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 xl:grid-cols-[10rem_minmax(0,1fr)_10rem_minmax(0,1.3fr)_auto]"
             onSubmit={(ev) => {
               ev.preventDefault();
               upload.mutate(undefined);
             }}
           >
-            <div className="space-y-1">
-              <Label className="text-xs" htmlFor="layer-name">
-                {t("Band name")}
-              </Label>
+            {/* one height for every control, and a label above each, so the row lines up on
+                a desktop and stacks on a phone (Tim, 2026-12-17) */}
+            <div className="space-y-1.5">
+              <Label htmlFor="layer-name">{t("Band name")}</Label>
               <Input
                 id="layer-name"
-                className="h-8 w-36"
+                className="h-9"
                 value={name}
                 placeholder="soil_clay"
                 onChange={(ev) => setName(ev.target.value.trim())}
               />
             </div>
-            <div className="space-y-1">
-              <Label className="text-xs" htmlFor="layer-label">
-                {t("Label")}
-              </Label>
+            <div className="space-y-1.5">
+              <Label htmlFor="layer-label">{t("Label")}</Label>
               <Input
                 id="layer-label"
-                className="h-8 w-44"
+                className="h-9"
                 value={label}
                 placeholder={t("Clay content")}
                 onChange={(ev) => setLabel(ev.target.value)}
               />
             </div>
-            <div className="space-y-1">
-              <Label className="text-xs">{t("Kind")}</Label>
+            <div className="space-y-1.5">
+              <Label htmlFor="layer-kind">{t("Kind")}</Label>
               <Select
                 value={kind}
                 onValueChange={(val) =>
                   setKind(val === "categorical" ? "categorical" : "continuous")
                 }
               >
-                <SelectTrigger className="h-8 w-36" aria-label={t("Kind")}>
+                <SelectTrigger id="layer-kind" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -196,28 +197,25 @@ export function LayersCard({
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-1">
-              <Label className="text-xs" htmlFor="layer-file">
-                {t("GeoTIFF")}
-              </Label>
+            <div className="space-y-1.5">
+              <Label htmlFor="layer-file">{t("GeoTIFF")}</Label>
               <Input
                 id="layer-file"
                 type="file"
                 accept=".tif,.tiff,image/tiff"
-                className="h-8 w-56"
+                className="h-9 py-1.5 text-sm"
                 onChange={(ev) => setFile(ev.target.files?.[0] ?? null)}
               />
             </div>
             <Button
               type="submit"
-              size="sm"
-              className="h-8"
+              className="h-9"
               disabled={!nameOk || !file || upload.isPending}
             >
               <Upload className="size-4" /> {t("Upload")}
             </Button>
             {name && !nameOk && (
-              <p className="text-xs text-destructive">
+              <p className="text-xs text-destructive sm:col-span-2 xl:col-span-5">
                 {t(
                   "The band name is lower-case letters, digits and underscores, starting with a letter.",
                 )}

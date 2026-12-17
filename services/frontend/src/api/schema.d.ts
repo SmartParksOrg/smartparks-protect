@@ -5581,6 +5581,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/features/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Features
+         * @description Save the features kept from a file and the file itself, in one go (decision D488). Every
+         *     name is checked first, so a name in use refuses the whole import with the names that
+         *     clash rather than leaving half of it.
+         */
+        post: operations["import_features_api_v1_projects__project_id__features_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/feature-files/{file_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Feature File */
+        get: operations["get_feature_file_api_v1_projects__project_id__feature_files__file_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/feature-files/{file_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Feature File
+         * @description The file as it was uploaded, byte for byte, under its own name.
+         */
+        get: operations["download_feature_file_api_v1_projects__project_id__feature_files__file_id__download_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/features/{feature_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore Feature
+         * @description Put back the name and the shape the import file gave the feature (decision D488). The
+         *     type, the colour and the rest stay as they are.
+         */
+        post: operations["restore_feature_api_v1_projects__project_id__features__feature_id__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/integrations/connectors": {
         parameters: {
             query?: never;
@@ -7675,6 +7755,18 @@ export interface components {
         Body_import_devices_api_v1_devices_import_post: {
             /** File */
             file: string;
+        };
+        /** Body_import_features_api_v1_projects__project_id__features_import_post */
+        Body_import_features_api_v1_projects__project_id__features_import_post: {
+            /** File */
+            file: string;
+            /**
+             * Features
+             * @description The kept features, a JSON list of ImportedFeatureCreate
+             */
+            features: string;
+            /** Crs */
+            crs?: string | null;
         };
         /** Body_read_feature_file_api_v1_projects__project_id__features_read_file_post */
         Body_read_feature_file_api_v1_projects__project_id__features_read_file_post: {
@@ -11507,6 +11599,30 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /**
+         * FeatureFileRead
+         * @description A file features were imported from, kept as it was uploaded (decision D488).
+         */
+        FeatureFileRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Filename */
+            filename: string;
+            /** Content Type */
+            content_type: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Crs */
+            crs: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** FeatureRead */
         FeatureRead: {
             /**
@@ -11535,6 +11651,9 @@ export interface components {
             attributes: {
                 [key: string]: unknown;
             };
+            /** Import File Id */
+            import_file_id?: string | null;
+            import_source?: components["schemas"]["ImportedRead"] | null;
             /**
              * Created At
              * Format: date-time
@@ -12340,6 +12459,25 @@ export interface components {
             message?: string | null;
             /** Device Id */
             device_id?: string | null;
+        };
+        /**
+         * ImportedRead
+         * @description What the import file gave a feature (decision D488), without the shape: the name, the
+         *     file's attributes, its place in the file, and whether the feature differs from it now.
+         */
+        ImportedRead: {
+            /** Name */
+            name: string;
+            /** Properties */
+            properties: {
+                [key: string]: unknown;
+            };
+            /** Index */
+            index?: number | null;
+            /** Part */
+            part?: number | null;
+            /** Differs */
+            differs: boolean;
         };
         /** IngestResponse */
         IngestResponse: {
@@ -29137,6 +29275,137 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_features_api_v1_projects__project_id__features_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_features_api_v1_projects__project_id__features_import_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeatureRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_feature_file_api_v1_projects__project_id__feature_files__file_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeatureFileRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_feature_file_api_v1_projects__project_id__feature_files__file_id__download_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_feature_api_v1_projects__project_id__features__feature_id__restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                feature_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeatureRead"];
+                };
             };
             /** @description Validation Error */
             422: {

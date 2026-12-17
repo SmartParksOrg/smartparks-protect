@@ -129,6 +129,11 @@ const FeaturesPage = lazy(() =>
     default: m.FeaturesPage,
   })),
 );
+const FeaturePage = lazy(() =>
+  import("@/pages/project/FeaturePage").then((m) => ({
+    default: m.FeaturePage,
+  })),
+);
 const FenceLinePage = lazy(() =>
   import("@/pages/project/FenceLinePage").then((m) => ({
     default: m.FenceLinePage,
@@ -373,6 +378,10 @@ export default function App() {
                   }
                 >
                   <Route path="admin/features" element={<FeaturesPage />} />
+                  <Route
+                    path="admin/features/:featureId"
+                    element={<FeaturePage />}
+                  />
                   <Route
                     path="features/:featureId/fence"
                     element={<FenceLinePage />}

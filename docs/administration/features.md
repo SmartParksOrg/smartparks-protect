@@ -40,6 +40,22 @@ longitude and latitude, and a projection whose datum has no known transformation
 with the reason; save such a file in WGS 84 (EPSG:4326) and import it again. KML, KMZ, GPX and
 GeoJSON without `crs` are longitude and latitude by definition and are read in the browser.
 
+## A feature's page
+
+A feature's name on the Features page opens its own page: the shape on a small map in its
+colour, its area and perimeter or length, and its name, type and colour, changed in place.
+"Edit the shape" opens the drawing editor on it (drag a vertex, a midpoint adds one, Delete
+removes one); a shape in several parts or with a hole is shown but not redrawn. The map pin on
+a row, and on the page, opens the feature on the live map; the title of a feature's panel on
+the live map leads back to its page.
+
+A feature imported from a file shows what the file says of it: the file's name, size and
+projection, "Download" for the file exactly as it was uploaded, and every attribute the file
+gave the feature. "Restore from file" puts back the name and the shape the file gave it, after
+a rename or a redraw; the type and the colour stay. The file is kept on the server from the
+moment at least one feature is imported from it; a preview that is cancelled stores nothing.
+Features imported before 2026-12-17 have no stored file.
+
 ## Rename
 
 The pencil on a feature's row of the Features page renames it. Names are unique within a

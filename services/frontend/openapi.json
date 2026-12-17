@@ -22384,6 +22384,243 @@
     }
    }
   },
+  "/api/v1/projects/{project_id}/features/import": {
+   "post": {
+    "tags": [
+     "features"
+    ],
+    "summary": "Import Features",
+    "description": "Save the features kept from a file and the file itself, in one go (decision D488). Every\nname is checked first, so a name in use refuses the whole import with the names that\nclash rather than leaving half of it.",
+    "operationId": "import_features_api_v1_projects__project_id__features_import_post",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "project_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Project Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_import_features_api_v1_projects__project_id__features_import_post"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/FeatureRead"
+         },
+         "title": "Response Import Features Api V1 Projects  Project Id  Features Import Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/projects/{project_id}/feature-files/{file_id}": {
+   "get": {
+    "tags": [
+     "features"
+    ],
+    "summary": "Get Feature File",
+    "operationId": "get_feature_file_api_v1_projects__project_id__feature_files__file_id__get",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "file_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "File Id"
+      }
+     },
+     {
+      "name": "project_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Project Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FeatureFileRead"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/projects/{project_id}/feature-files/{file_id}/download": {
+   "get": {
+    "tags": [
+     "features"
+    ],
+    "summary": "Download Feature File",
+    "description": "The file as it was uploaded, byte for byte, under its own name.",
+    "operationId": "download_feature_file_api_v1_projects__project_id__feature_files__file_id__download_get",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "file_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "File Id"
+      }
+     },
+     {
+      "name": "project_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Project Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/projects/{project_id}/features/{feature_id}/restore": {
+   "post": {
+    "tags": [
+     "features"
+    ],
+    "summary": "Restore Feature",
+    "description": "Put back the name and the shape the import file gave the feature (decision D488). The\ntype, the colour and the rest stay as they are.",
+    "operationId": "restore_feature_api_v1_projects__project_id__features__feature_id__restore_post",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "feature_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Feature Id"
+      }
+     },
+     {
+      "name": "project_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Project Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FeatureRead"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/projects/{project_id}/integrations/connectors": {
    "get": {
     "tags": [
@@ -29416,6 +29653,38 @@
      "file"
     ],
     "title": "Body_import_devices_api_v1_devices_import_post"
+   },
+   "Body_import_features_api_v1_projects__project_id__features_import_post": {
+    "properties": {
+     "file": {
+      "type": "string",
+      "contentMediaType": "application/octet-stream",
+      "title": "File"
+     },
+     "features": {
+      "type": "string",
+      "title": "Features",
+      "description": "The kept features, a JSON list of ImportedFeatureCreate"
+     },
+     "crs": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 255
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Crs"
+     }
+    },
+    "type": "object",
+    "required": [
+     "file",
+     "features"
+    ],
+    "title": "Body_import_features_api_v1_projects__project_id__features_import_post"
    },
    "Body_read_feature_file_api_v1_projects__project_id__features_read_file_post": {
     "properties": {
@@ -39420,6 +39689,54 @@
     ],
     "title": "FeatureCreate"
    },
+   "FeatureFileRead": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "filename": {
+      "type": "string",
+      "title": "Filename"
+     },
+     "content_type": {
+      "type": "string",
+      "title": "Content Type"
+     },
+     "size_bytes": {
+      "type": "integer",
+      "title": "Size Bytes"
+     },
+     "crs": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Crs"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "filename",
+     "content_type",
+     "size_bytes",
+     "crs",
+     "created_at"
+    ],
+    "title": "FeatureFileRead",
+    "description": "A file features were imported from, kept as it was uploaded (decision D488)."
+   },
    "FeatureRead": {
     "properties": {
      "id": {
@@ -39478,6 +39795,28 @@
       "additionalProperties": true,
       "type": "object",
       "title": "Attributes"
+     },
+     "import_file_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Import File Id"
+     },
+     "import_source": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ImportedRead"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "created_at": {
       "type": "string",
@@ -41559,6 +41898,53 @@
      "status"
     ],
     "title": "ImportRowResult"
+   },
+   "ImportedRead": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "properties": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Properties"
+     },
+     "index": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Index"
+     },
+     "part": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Part"
+     },
+     "differs": {
+      "type": "boolean",
+      "title": "Differs"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "properties",
+     "differs"
+    ],
+    "title": "ImportedRead",
+    "description": "What the import file gave a feature (decision D488), without the shape: the name, the\nfile's attributes, its place in the file, and whether the feature differs from it now."
    },
    "IngestResponse": {
     "properties": {

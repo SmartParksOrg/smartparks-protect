@@ -254,6 +254,44 @@ class FeatureUpdate(BaseModel):
         return value.lower() if value else value
 
 
+class ImportedRead(BaseModel):
+    """What the import file gave a feature (decision D488), without the shape: the name, the
+    file's attributes, its place in the file, and whether the feature differs from it now."""
+
+    name: str
+    properties: dict[str, Any]
+    index: int | None = None
+    part: int | None = None
+    differs: bool
+
+
+class FeatureFileRead(ORMModel):
+    """A file features were imported from, kept as it was uploaded (decision D488)."""
+
+    id: uuid.UUID
+    filename: str
+    content_type: str
+    size_bytes: int
+    crs: str | None
+    created_at: datetime
+
+
+class ImportedSource(BaseModel):
+    """Where a feature sits in its file: the feature's place and, for one of several parts,
+    which part, with the file's attributes of it."""
+
+    index: int | None = Field(default=None, ge=0)
+    part: int | None = Field(default=None, ge=0)
+    properties: dict[str, Any] = Field(default_factory=dict)
+
+
+class ImportedFeatureCreate(FeatureCreate):
+    """A feature saved from an import (decision D488): the shape and the name as the file gave
+    them, so they can be restored later."""
+
+    source: ImportedSource = Field(default_factory=ImportedSource)
+
+
 class FeatureRead(ORMModel):
     id: uuid.UUID
     project_id: uuid.UUID
@@ -263,6 +301,8 @@ class FeatureRead(ORMModel):
     icon_key: str | None
     color: str | None = None
     attributes: dict[str, Any]
+    import_file_id: uuid.UUID | None = None
+    import_source: ImportedRead | None = None
     created_at: datetime
     updated_at: datetime
     fence_level: str | None = Field(

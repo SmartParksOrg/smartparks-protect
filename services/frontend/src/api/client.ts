@@ -24,8 +24,13 @@ export class ApiError extends Error {
     if (isUnavailableStatus(status))
       return reasonOf(status, detail) === "updating"
         ? i18n.t("Protect is being updated; this tries again in a moment.")
-        : i18n.t("The server does not answer at the moment; this tries again in a moment.");
-    if (status === 0) return i18n.t("No connection to the server; this tries again in a moment.");
+        : i18n.t(
+            "The server does not answer at the moment; this tries again in a moment.",
+          );
+    if (status === 0)
+      return i18n.t(
+        "No connection to the server; this tries again in a moment.",
+      );
     if (typeof detail === "string") return detail;
     if (detail && typeof detail === "object" && "message" in detail) {
       return String((detail as { message: unknown }).message);
@@ -85,7 +90,9 @@ async function noteAvailability(
     throw new ApiError(0, null);
   }
   if (isUnavailableStatus(response.status)) {
-    availability.markUnavailable(reasonOf(response.status, await peekDetail(response)));
+    availability.markUnavailable(
+      reasonOf(response.status, await peekDetail(response)),
+    );
   } else {
     availability.markAvailable();
   }
@@ -203,7 +210,11 @@ export async function downloadFile(
   if (!response.ok)
     throw new ApiError(response.status, await errorDetail(response));
   const disposition = response.headers.get("content-disposition") ?? "";
-  const name = /filename="([^"]+)"/.exec(disposition)?.[1] ?? fallbackName;
+  // the UTF-8 name first (RFC 6266), so "Kempen Broek é.zip" keeps its é
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1];
+  const name = encoded
+    ? decodeURIComponent(encoded)
+    : (/filename="([^"]+)"/.exec(disposition)?.[1] ?? fallbackName);
   const url = URL.createObjectURL(await response.blob());
   const anchor = document.createElement("a");
   anchor.href = url;

@@ -162,6 +162,10 @@ export function ImportFeaturesDialog({
   const [columns, setColumns] = useState<string[]>([]);
   const [nameColumn, setNameColumn] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
+  // the file as chosen, saved with the features (decision D488), and the projection the
+  // server read it in, when the server read it
+  const [original, setOriginal] = useState<File | null>(null);
+  const [crs, setCrs] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState<{ done: number; total: number } | null>(
     null,
@@ -175,6 +179,8 @@ export function ImportFeaturesDialog({
     setColumns([]);
     setNameColumn(null);
     setFileName(null);
+    setOriginal(null);
+    setCrs(null);
     setError(null);
     setSaving(null);
     setAsOne(false);
@@ -183,19 +189,24 @@ export function ImportFeaturesDialog({
   const read = async (file: File) => {
     setError(null);
     try {
+      let readIn: string | null = null;
       const shapes = await shapesOfFile(file, async (f) => {
         const body = new FormData();
         body.append("file", f);
-        return api.post<ServerShapes>(
+        const read = await api.post<ServerShapes>(
           `/api/v1/projects/${projectId}/features/read-file`,
           { body },
         );
+        readIn = read.crs;
+        return read;
       });
       if (shapes.length === 0) {
         setError(t("The file holds no shapes"));
         return;
       }
       setFileName(file.name);
+      setOriginal(file);
+      setCrs(readIn);
       setColumns(nameColumns(shapes));
       setNameColumn(guessNameColumn(shapes));
       setRows(
@@ -218,74 +229,62 @@ export function ImportFeaturesDialog({
         r.geometry.type === "LineString" ||
         r.geometry.type === "MultiLineString",
     );
+  // the kept features and the file itself in one request (decision D488): the file is stored
+  // only when something is saved from it, and every feature remembers what the file gave it
   const save = async () => {
-    if (asOne && allLines) {
-      setSaving({ done: 0, total: 1 });
-      try {
-        await api.post<Feature>(`/api/v1/projects/${projectId}/features`, {
-          body: {
-            name: oneName.trim() || fileName || t("Roads"),
-            feature_type: "route",
-            geometry: {
-              type: "MultiLineString",
-              coordinates: kept.flatMap((r) =>
-                r.geometry.type === "LineString"
-                  ? [r.geometry.coordinates]
-                  : (r.geometry as GeoJSON.MultiLineString).coordinates,
-              ),
+    if (!original) return;
+    const features =
+      asOne && allLines
+        ? [
+            {
+              name: oneName.trim() || fileName || t("Roads"),
+              feature_type: "route",
+              geometry: {
+                type: "MultiLineString",
+                coordinates: kept.flatMap((r) =>
+                  r.geometry.type === "LineString"
+                    ? [r.geometry.coordinates]
+                    : (r.geometry as GeoJSON.MultiLineString).coordinates,
+                ),
+              },
+              attributes: { parts: kept.length },
+              source: {},
             },
-            attributes: { imported_from: fileName, parts: kept.length },
-          },
-        });
-        await queryClient.invalidateQueries({
-          queryKey: queryKeys.features(projectId),
-        });
-        toast.success(
-          t("One route saved from {{count}} lines", { count: kept.length }),
-        );
-        reset();
-        onOpenChange(false);
-      } catch (e) {
-        setSaving(null);
-        setError(e instanceof Error ? e.message : String(e));
-      }
-      return;
-    }
-    setSaving({ done: 0, total: kept.length });
-    const failed: string[] = [];
-    for (const [index, row] of kept.entries()) {
-      try {
-        await api.post<Feature>(`/api/v1/projects/${projectId}/features`, {
-          body: {
+          ]
+        : kept.map((row, index) => ({
             name: row.name.trim() || `Shape ${index + 1}`,
             feature_type: row.type,
             geometry: row.geometry,
             color: row.color,
-            attributes: { imported_from: fileName },
-          },
-        });
-      } catch (e) {
-        failed.push(
-          `${row.name}: ${e instanceof Error ? e.message : String(e)}`,
-        );
-      }
-      setSaving({ done: index + 1, total: kept.length });
-    }
-    await queryClient.invalidateQueries({
-      queryKey: queryKeys.features(projectId),
-    });
-    const imported = kept.length - failed.length;
-    if (failed.length === 0) {
-      toast.success(t("{{count}} features imported", { count: imported }));
+            source: {
+              index: row.index,
+              part: row.parts > 1 ? row.part : null,
+              properties: row.properties,
+            },
+          }));
+    setSaving({ done: 0, total: features.length });
+    const body = new FormData();
+    body.append("file", original, original.name);
+    body.append("features", JSON.stringify(features));
+    if (crs) body.append("crs", crs);
+    try {
+      const made = await api.post<Feature[]>(
+        `/api/v1/projects/${projectId}/features/import`,
+        { body },
+      );
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.features(projectId),
+      });
+      toast.success(
+        asOne && allLines
+          ? t("One route saved from {{count}} lines", { count: kept.length })
+          : t("{{count}} features imported", { count: made.length }),
+      );
       reset();
       onOpenChange(false);
-    } else {
+    } catch (e) {
       setSaving(null);
-      setError(
-        t("{{count}} features imported; these failed:", { count: imported }) +
-          "\n" +
-          failed.join("\n"),
-      );
+      setError(e instanceof Error ? e.message : String(e));
     }
   };
   const update = (id: string, patch: Partial<Row>) =>
@@ -410,7 +409,9 @@ export function ImportFeaturesDialog({
                       </th>
                       <th className="px-2 py-1">{t("Name")}</th>
                       <th className="px-2 py-1">{t("Type")}</th>
-                      <th className="px-2 py-1">{t("Geometry")}</th>
+                      <th className="hidden px-2 py-1 sm:table-cell">
+                        {t("Geometry")}
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -435,7 +436,7 @@ export function ImportFeaturesDialog({
                         </td>
                         <td className="px-2 py-1">
                           <Input
-                            className="h-8"
+                            className="h-8 min-w-32"
                             value={row.name}
                             onChange={(e) =>
                               update(row.id, { name: e.target.value })
@@ -451,7 +452,7 @@ export function ImportFeaturesDialog({
                             }
                           >
                             <SelectTrigger
-                              className="h-8 w-32"
+                              className="h-8 w-24 sm:w-32"
                               aria-label={t("Type")}
                             >
                               <SelectValue />
@@ -467,7 +468,7 @@ export function ImportFeaturesDialog({
                             </SelectContent>
                           </Select>
                         </td>
-                        <td className="px-2 py-1 text-xs text-muted-foreground">
+                        <td className="hidden px-2 py-1 text-xs text-muted-foreground sm:table-cell">
                           {row.geometry.type}
                         </td>
                       </tr>

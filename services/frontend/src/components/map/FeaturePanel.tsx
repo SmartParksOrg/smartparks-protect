@@ -46,7 +46,7 @@ export function FeaturePanel({
   return (
     <MapPanel
       title={feature.name}
-      titleTo={`/projects/${projectId}/admin/features`}
+      titleTo={`/projects/${projectId}/admin/features/${feature.id}`}
       subtitle={
         radius != null
           ? t("{{type}}, circle of {{radius}}", {
