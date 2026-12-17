@@ -814,6 +814,27 @@ export interface paths {
         patch: operations["update_feature_api_v1_projects__project_id__features__feature_id__patch"];
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/features/{feature_id}/buffers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Feature Buffers
+         * @description The area within each distance of a feature (Tim, 2026-12-17): what a near or far rule on
+         *     a zone or a line covers, for the feature's page to draw while the distance is set.
+         */
+        get: operations["get_feature_buffers_api_v1_projects__project_id__features__feature_id__buffers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/features/{feature_id}/fence": {
         parameters: {
             query?: never;
@@ -19620,6 +19641,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FeatureRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_feature_buffers_api_v1_projects__project_id__features__feature_id__buffers_get: {
+        parameters: {
+            query: {
+                /** @description Distances in metres, one polygon each, in the order asked */
+                m: number[];
+            };
+            header?: never;
+            path: {
+                feature_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
                 };
             };
             /** @description Validation Error */

@@ -3392,6 +3392,84 @@
     }
    }
   },
+  "/api/v1/projects/{project_id}/features/{feature_id}/buffers": {
+   "get": {
+    "tags": [
+     "entities"
+    ],
+    "summary": "Get Feature Buffers",
+    "description": "The area within each distance of a feature (Tim, 2026-12-17): what a near or far rule on\na zone or a line covers, for the feature's page to draw while the distance is set.",
+    "operationId": "get_feature_buffers_api_v1_projects__project_id__features__feature_id__buffers_get",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "feature_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Feature Id"
+      }
+     },
+     {
+      "name": "project_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Project Id"
+      }
+     },
+     {
+      "name": "m",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "number"
+       },
+       "description": "Distances in metres, one polygon each, in the order asked",
+       "title": "M"
+      },
+      "description": "Distances in metres, one polygon each, in the order asked"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": true
+         },
+         "title": "Response Get Feature Buffers Api V1 Projects  Project Id  Features  Feature Id  Buffers Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/projects/{project_id}/features/{feature_id}/fence": {
    "get": {
     "tags": [

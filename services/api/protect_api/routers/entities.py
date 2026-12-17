@@ -10,12 +10,14 @@ from typing import Any
 import shapely
 import shapely.geometry
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, UploadFile, status
+from geoalchemy2.shape import to_shape
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from protect_api.attribution import job_read, queue_job
 from protect_api.audit import record_audit
+from protect_api.buffers import MAX_DISTANCES, MAX_METRES, buffers
 from protect_api.bus import get_bus
 from protect_api.crud import (
     apply_patch,
@@ -913,6 +915,27 @@ async def get_feature(
 ) -> FeatureRead:
     feature = await _project_feature(session, context, feature_id)
     return feature_read(feature, await session.get(FenceStatus, feature.id))
+
+
+@router.get("/features/{feature_id}/buffers", response_model=list[dict[str, Any]])
+async def get_feature_buffers(
+    feature_id: uuid.UUID,
+    m: list[float] = Query(
+        description="Distances in metres, one polygon each, in the order asked",
+    ),
+    context: ProjectContext = Depends(require_permission(Permission.PROJECT_READ)),
+    session: AsyncSession = Depends(get_session),
+) -> list[dict[str, Any]]:
+    """The area within each distance of a feature (Tim, 2026-12-17): what a near or far rule on
+    a zone or a line covers, for the feature's page to draw while the distance is set."""
+    if not m or len(m) > MAX_DISTANCES or any(not 0 < d <= MAX_METRES for d in m):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            f"Between 1 and {MAX_DISTANCES} distances, each above 0 and at most "
+            f"{int(MAX_METRES)} m",
+        )
+    feature = await _project_feature(session, context, feature_id)
+    return await asyncio.to_thread(buffers, to_shape(feature.geom), m)
 
 
 @router.get("/features/{feature_id}/fence", response_model=FenceStatusRead)

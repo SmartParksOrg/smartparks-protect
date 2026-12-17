@@ -76,7 +76,7 @@ export function FeatureRulesCard({
   projectId: string;
   feature: Feature;
   canWrite: boolean;
-  /** The distance being set around a point, for the map to draw; null when none. */
+  /** The distance being set, for the map to draw around the feature; null when none. */
   onDraft?: (meters: number | null) => void;
 }) {
   const { t } = useTranslation();
@@ -178,8 +178,7 @@ export function FeatureRulesCard({
                     aria-pressed={active}
                     onClick={() => {
                       setChoice(active ? null : c);
-                      if (isPoint(geometryType))
-                        onDraft?.(active ? null : c.meters);
+                      onDraft?.(active ? null : c.meters);
                     }}
                     className={`flex flex-col items-center gap-1 rounded-md border px-2 py-3 text-xs transition-colors hover:bg-muted ${
                       active ? "border-primary bg-muted text-primary" : ""
@@ -199,9 +198,7 @@ export function FeatureRulesCard({
                 choice={choice}
                 label={labels[choice.kind].label}
                 point={isPoint(geometryType)}
-                onDistance={(m) => {
-                  if (isPoint(geometryType)) onDraft?.(m);
-                }}
+                onDistance={(m) => onDraft?.(m)}
                 onDone={() => {
                   setChoice(null);
                   onDraft?.(null);
