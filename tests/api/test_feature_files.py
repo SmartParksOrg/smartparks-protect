@@ -30,7 +30,12 @@ def kept(name: str, index: int) -> dict:
         "feature_type": "zone",
         "geometry": SQUARE,
         "color": "#2832BD",
-        "source": {"index": index, "part": 0, "properties": {"Naam": name, "Ras": "Tauros"}},
+        # not in alphabetical order, as the Kempen-Broek file is not
+        "source": {
+            "index": index,
+            "part": 0,
+            "properties": {"Naam": name, "ID": 9 + index, "Ras": "Tauros"},
+        },
     }
 
 
@@ -54,11 +59,13 @@ async def test_an_import_keeps_the_file_and_restores_a_feature(client, db):
     assert first["attributes"]["imported_from"] == "Kempen Broek é.zip"
     assert first["import_source"] == {
         "name": "Kettingdijk",
-        "properties": {"Naam": "Kettingdijk", "Ras": "Tauros"},
+        "properties": {"Naam": "Kettingdijk", "ID": 9, "Ras": "Tauros"},
         "index": 0,
         "part": 0,
         "differs": False,
     }
+    # the file's column order, not the database's
+    assert list(first["import_source"]["properties"]) == ["Naam", "ID", "Ras"]
     file_id = first["import_file_id"]
     assert file_id and second["import_file_id"] == file_id
 
@@ -115,3 +122,41 @@ async def test_a_name_in_use_refuses_the_whole_import_and_a_drawn_feature_has_no
         f"{base}/features/{drawn.json()['id']}/restore", headers=admin.headers
     )
     assert nothing.status_code == 409
+
+
+async def test_a_stored_file_is_listed_and_deleted_and_its_features_stay_restorable(client, db):
+    project = await create_project(db)
+    admin = await project_actor(client, db, project, Role.PROJECT_ADMIN)
+    viewer = await project_actor(client, db, project, Role.PROJECT_VIEWER)
+    base = f"/api/v1/projects/{project.id}"
+    made = await client.post(
+        f"{base}/features/import",
+        files={"file": ("areas.zip", FILE)},
+        data={"features": json.dumps([kept("Kettingdijk", 0), kept("Wijfelterbroek", 1)])},
+        headers=admin.headers,
+    )
+    first = made.json()[0]
+    file_id = first["import_file_id"]
+
+    listed = await client.get(f"{base}/feature-files", headers=viewer.headers)
+    assert listed.status_code == 200
+    assert [(f["id"], f["filename"], f["features"]) for f in listed.json()] == [
+        (file_id, "areas.zip", 2)
+    ]
+
+    refused = await client.delete(f"{base}/feature-files/{file_id}", headers=viewer.headers)
+    assert refused.status_code == 403
+    gone = await client.delete(f"{base}/feature-files/{file_id}", headers=admin.headers)
+    assert gone.status_code == 204
+    assert (await client.get(f"{base}/feature-files", headers=admin.headers)).json() == []
+    missing = await client.get(f"{base}/feature-files/{file_id}/download", headers=admin.headers)
+    assert missing.status_code == 404
+
+    # the feature stays, without its file, and still knows what the file gave it
+    await client.patch(
+        f"{base}/features/{first['id']}", json={"name": "Elders"}, headers=admin.headers
+    )
+    restored = await client.post(f"{base}/features/{first['id']}/restore", headers=admin.headers)
+    assert restored.status_code == 200, restored.text
+    assert restored.json()["name"] == "Kettingdijk"
+    assert restored.json()["import_file_id"] is None

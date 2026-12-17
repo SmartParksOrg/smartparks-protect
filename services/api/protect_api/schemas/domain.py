@@ -276,6 +276,12 @@ class FeatureFileRead(ORMModel):
     created_at: datetime
 
 
+class FeatureFileListed(FeatureFileRead):
+    """A stored import file in the project's list, with how many features still come from it."""
+
+    features: int
+
+
 class ImportedSource(BaseModel):
     """Where a feature sits in its file: the feature's place and, for one of several parts,
     which part, with the file's attributes of it."""

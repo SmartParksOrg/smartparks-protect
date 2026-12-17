@@ -32,6 +32,7 @@ export type CoverageGateway = Schemas["CoverageGateway"];
 export type SearchHit = Schemas["SearchHit"];
 export type Feature = Schemas["FeatureRead"];
 export type FeatureFile = Schemas["FeatureFileRead"];
+export type FeatureFileListed = Schemas["FeatureFileListed"];
 export type DeviceType = Schemas["DeviceTypeRead"];
 export type Device = Schemas["DeviceRead"];
 export type DeviceDetail = Schemas["DeviceWithAssignments"];

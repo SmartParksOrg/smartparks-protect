@@ -29,6 +29,7 @@ import { Field } from "@/components/common/FormField";
 import { Page, PageHeader } from "@/components/common/PageHeader";
 import { DataTable } from "@/components/data/DataTable";
 import { CombineFeaturesDialog } from "@/components/features/CombineFeaturesDialog";
+import { FeatureFilesCard } from "@/components/features/FeatureFilesCard";
 import { ImportFeaturesDialog } from "@/components/features/ImportFeaturesDialog";
 import { LayersCard } from "@/components/features/LayersCard";
 import { CombineRoutesDialog } from "@/components/features/CombineRoutesDialog";
@@ -424,6 +425,10 @@ export function FeaturesPage() {
                 }
               : undefined
           }
+        />
+        <FeatureFilesCard
+          projectId={projectId}
+          canWrite={can("features:write")}
         />
         <LayersCard projectId={projectId} canWrite={can("features:write")} />
       </Page>

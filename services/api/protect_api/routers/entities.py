@@ -279,9 +279,13 @@ def imported_read(feature: Feature, geometry: dict[str, Any] | None) -> Imported
     same_shape = geometry is not None and shapely.equals_exact(
         shapely.geometry.shape(imported["geometry"]), shapely.geometry.shape(geometry), 1e-9
     )
+    stored = imported.get("properties") or {}
+    # the file's column order, kept as a list since JSONB orders an object's keys its own way
+    order = [c for c in imported.get("columns") or [] if c in stored]
+    properties = {c: stored[c] for c in order} | stored
     return ImportedRead(
         name=imported["name"],
-        properties=imported.get("properties") or {},
+        properties=properties,
         index=imported.get("index"),
         part=imported.get("part"),
         differs=imported["name"] != feature.name or not same_shape,

@@ -12,14 +12,19 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile, status
 from fastapi.responses import StreamingResponse
 from pydantic import TypeAdapter, ValidationError
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from protect_api.audit import record_audit
 from protect_api.crud import flush_or_409, geojson_to_geom
 from protect_api.deps import ProjectContext, require_permission
 from protect_api.routers.entities import _project_feature, feature_read
-from protect_api.schemas.domain import FeatureFileRead, FeatureRead, ImportedFeatureCreate
+from protect_api.schemas.domain import (
+    FeatureFileListed,
+    FeatureFileRead,
+    FeatureRead,
+    ImportedFeatureCreate,
+)
 from protect_api.shape_files import MAX_FILE_BYTES, MAX_SHAPES
 from shared.config import get_settings
 from shared.database import get_session
@@ -27,7 +32,7 @@ from shared.domain.fence import recompute_fence
 from shared.enums import FeatureType
 from shared.models import Feature, FeatureFile
 from shared.permissions import Permission
-from shared.storage import put_object, sha256, stream_object
+from shared.storage import put_object, remove_object, sha256, stream_object
 from shared.timeutil import utc_now
 
 router = APIRouter(prefix="/projects/{project_id}", tags=["features"])
@@ -125,6 +130,8 @@ async def import_features(
                 "name": name,
                 "geometry": geometry,
                 "properties": row.source.properties,
+                # JSONB keeps an object's keys in its own order, a list in the file's
+                "columns": list(row.source.properties),
                 "index": row.source.index,
                 "part": row.source.part,
             },
@@ -159,6 +166,36 @@ async def _project_file(
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such file")
     return row
+
+
+#: The most files one list returns; a project imports a handful, not hundreds.
+MAX_LISTED = 200
+
+
+@router.get("/feature-files", response_model=list[FeatureFileListed])
+async def list_feature_files(
+    context: ProjectContext = Depends(require_permission(Permission.PROJECT_READ)),
+    session: AsyncSession = Depends(get_session),
+) -> list[FeatureFileListed]:
+    """The project's stored import files, newest first, with how many features still come
+    from each (decision D488)."""
+    counts = (
+        select(Feature.import_file_id, func.count().label("n"))
+        .where(Feature.project_id == context.project.id, Feature.import_file_id.is_not(None))
+        .group_by(Feature.import_file_id)
+        .subquery()
+    )
+    rows = await session.execute(
+        select(FeatureFile, func.coalesce(counts.c.n, 0))
+        .outerjoin(counts, counts.c.import_file_id == FeatureFile.id)
+        .where(FeatureFile.project_id == context.project.id)
+        .order_by(FeatureFile.created_at.desc())
+        .limit(MAX_LISTED)
+    )
+    return [
+        FeatureFileListed(**FeatureFileRead.model_validate(f).model_dump(), features=int(n))
+        for f, n in rows.all()
+    ]
 
 
 @router.get("/feature-files/{file_id}", response_model=FeatureFileRead)
@@ -221,3 +258,28 @@ async def restore_feature(
     await session.commit()
     await session.refresh(feature)
     return feature_read(feature)
+
+
+@router.delete("/feature-files/{file_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_feature_file(
+    file_id: uuid.UUID,
+    context: ProjectContext = Depends(require_permission(Permission.FEATURES_WRITE)),
+    session: AsyncSession = Depends(get_session),
+) -> None:
+    """Delete a stored import file (decision D488). Only the file goes: the features made from
+    it stay, and each keeps what the file gave it, so it can still be restored; the download
+    is what is lost."""
+    row = await _project_file(session, context, file_id)
+    key = row.object_key
+    await record_audit(
+        session,
+        user=context.user,
+        action="feature_file.deleted",
+        object_type="feature_file",
+        object_id=str(row.id),
+        project_id=context.project.id,
+        details={"filename": row.filename, "bytes": row.size_bytes},
+    )
+    await session.delete(row)
+    await session.commit()
+    await remove_object(get_settings().minio_bucket_uploads, key)

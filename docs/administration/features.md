@@ -54,7 +54,13 @@ projection, "Download" for the file exactly as it was uploaded, and every attrib
 gave the feature. "Restore from file" puts back the name and the shape the file gave it, after
 a rename or a redraw; the type and the colour stay. The file is kept on the server from the
 moment at least one feature is imported from it; a preview that is cancelled stores nothing.
-Features imported before 2026-12-17 have no stored file.
+Features imported before 2026-12-17 have no stored file. The attributes show in the file's own
+column order.
+
+"Import files" on the Features page lists the stored files, newest first, with how many
+features come from each, to download or delete. Deleting a file removes only the file: the
+features made from it stay, and each still knows what the file gave it, so "Restore from file"
+keeps working; only the download is gone.
 
 ## Rename
 

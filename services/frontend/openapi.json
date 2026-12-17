@@ -22447,6 +22447,59 @@
     }
    }
   },
+  "/api/v1/projects/{project_id}/feature-files": {
+   "get": {
+    "tags": [
+     "features"
+    ],
+    "summary": "List Feature Files",
+    "description": "The project's stored import files, newest first, with how many features still come\nfrom each (decision D488).",
+    "operationId": "list_feature_files_api_v1_projects__project_id__feature_files_get",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "project_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Project Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/FeatureFileListed"
+         },
+         "title": "Response List Feature Files Api V1 Projects  Project Id  Feature Files Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/projects/{project_id}/feature-files/{file_id}": {
    "get": {
     "tags": [
@@ -22491,6 +22544,56 @@
         }
        }
       }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "features"
+    ],
+    "summary": "Delete Feature File",
+    "description": "Delete a stored import file (decision D488). Only the file goes: the features made from\nit stay, and each keeps what the file gave it, so it can still be restored; the download\nis what is lost.",
+    "operationId": "delete_feature_file_api_v1_projects__project_id__feature_files__file_id__delete",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "file_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "File Id"
+      }
+     },
+     {
+      "name": "project_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Project Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
      },
      "422": {
       "description": "Validation Error",
@@ -39688,6 +39791,59 @@
      "geometry"
     ],
     "title": "FeatureCreate"
+   },
+   "FeatureFileListed": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "filename": {
+      "type": "string",
+      "title": "Filename"
+     },
+     "content_type": {
+      "type": "string",
+      "title": "Content Type"
+     },
+     "size_bytes": {
+      "type": "integer",
+      "title": "Size Bytes"
+     },
+     "crs": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Crs"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "features": {
+      "type": "integer",
+      "title": "Features"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "filename",
+     "content_type",
+     "size_bytes",
+     "crs",
+     "created_at",
+     "features"
+    ],
+    "title": "FeatureFileListed",
+    "description": "A stored import file in the project's list, with how many features still come from it."
    },
    "FeatureFileRead": {
     "properties": {

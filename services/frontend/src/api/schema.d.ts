@@ -5603,6 +5603,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/feature-files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Feature Files
+         * @description The project's stored import files, newest first, with how many features still come
+         *     from each (decision D488).
+         */
+        get: operations["list_feature_files_api_v1_projects__project_id__feature_files_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/feature-files/{file_id}": {
         parameters: {
             query?: never;
@@ -5614,7 +5635,13 @@ export interface paths {
         get: operations["get_feature_file_api_v1_projects__project_id__feature_files__file_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Feature File
+         * @description Delete a stored import file (decision D488). Only the file goes: the features made from
+         *     it stay, and each keeps what the file gave it, so it can still be restored; the download
+         *     is what is lost.
+         */
+        delete: operations["delete_feature_file_api_v1_projects__project_id__feature_files__file_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -11598,6 +11625,32 @@ export interface components {
             attributes?: {
                 [key: string]: unknown;
             };
+        };
+        /**
+         * FeatureFileListed
+         * @description A stored import file in the project's list, with how many features still come from it.
+         */
+        FeatureFileListed: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Filename */
+            filename: string;
+            /** Content Type */
+            content_type: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Crs */
+            crs: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Features */
+            features: number;
         };
         /**
          * FeatureFileRead
@@ -29322,6 +29375,37 @@ export interface operations {
             };
         };
     };
+    list_feature_files_api_v1_projects__project_id__feature_files_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeatureFileListed"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_feature_file_api_v1_projects__project_id__feature_files__file_id__get: {
         parameters: {
             query?: never;
@@ -29342,6 +29426,36 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["FeatureFileRead"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_feature_file_api_v1_projects__project_id__feature_files__file_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
