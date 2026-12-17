@@ -23,13 +23,35 @@ const CHOICES: Record<RuleKind, RuleChoice> = {
 };
 
 /** What a shape lends itself to: an area is left, entered or approached; a line is left or
- * approached; a point is approached. */
+ * approached; a point is approached or gone away from, a circle around it either way (Tim,
+ * 2026-12-17). */
 export function choicesFor(geometryType: string): RuleChoice[] {
   if (geometryType === "Polygon" || geometryType === "MultiPolygon")
     return [CHOICES.exit, CHOICES.enter, CHOICES.near];
   if (geometryType === "LineString" || geometryType === "MultiLineString")
     return [CHOICES.far, CHOICES.near];
-  return [CHOICES.near];
+  return [CHOICES.near, { ...CHOICES.far, meters: 500 }];
+}
+
+/** Whether the rules of a shape are a circle around it, drawn on the map while set. */
+export function isPoint(geometryType: string): boolean {
+  return geometryType === "Point";
+}
+
+/** The distances the slider steps through: fine near a point, coarse far from it. */
+export const DISTANCE_STEPS = [
+  10, 20, 30, 50, 75, 100, 150, 200, 250, 300, 400, 500, 750, 1000, 1500, 2000,
+  3000, 5000, 7500, 10000,
+];
+
+/** The slider's step for a distance: the nearest one. */
+export function stepOf(meters: number): number {
+  let best = 0;
+  DISTANCE_STEPS.forEach((step, i) => {
+    if (Math.abs(step - meters) < Math.abs(DISTANCE_STEPS[best] - meters))
+      best = i;
+  });
+  return best;
 }
 
 export interface RuleSettings {
@@ -39,6 +61,8 @@ export interface RuleSettings {
   alert: boolean;
   /** Only entities of this type, or everyone when null. */
   entityTypeId: string | null;
+  /** A point's "far" is going away from it, not leaving a road. */
+  point?: boolean;
 }
 
 /** The rule document for a choice on one feature. */
@@ -82,6 +106,23 @@ export function ruleDocument(s: RuleSettings): Record<string, unknown> {
         },
       };
     case "far":
+      if (s.point)
+        return {
+          ...base,
+          conditions: {
+            type: "far",
+            meters: s.meters ?? 500,
+            feature_ids: ids,
+            feature_type: null,
+          },
+          cooldown_seconds: 3600,
+          event: {
+            event_type: "AWAY_FROM_SITE",
+            severity: "warning",
+            title: "{entity} {value} m from {feature}",
+            create_alert: s.alert,
+          },
+        };
       return {
         ...base,
         conditions: {
@@ -135,4 +176,23 @@ export function coversType(
       c.feature_type === featureType &&
       (!Array.isArray(c.feature_ids) || c.feature_ids.length === 0),
   );
+}
+
+/** The circles a feature's rules draw around it: the distance of every near or far condition
+ * naming it, and whether the rule is on. */
+export function circlesOf(
+  rules: { enabled: boolean; document?: Record<string, unknown> }[],
+  featureId: string,
+): { meters: number; enabled: boolean }[] {
+  const out: { meters: number; enabled: boolean }[] = [];
+  for (const rule of rules)
+    for (const c of conditionsOf(rule.document?.conditions))
+      if (
+        (c.type === "near" || c.type === "far") &&
+        typeof c.meters === "number" &&
+        Array.isArray(c.feature_ids) &&
+        c.feature_ids.includes(featureId)
+      )
+        out.push({ meters: c.meters, enabled: rule.enabled });
+  return out;
 }

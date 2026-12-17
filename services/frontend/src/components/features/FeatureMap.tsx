@@ -7,11 +7,21 @@ import {
   loadBasemap,
 } from "@/components/map/basemap";
 import { geometryBounds } from "@/components/map/fit";
+import { circlePolygon } from "@/components/map/networkLocations";
 import { useMap } from "@/components/map/useMap";
 import { useTheme } from "@/hooks/useTheme";
 import { FEATURE_FILL, FEATURE_LINE } from "@/lib/featureColors";
 
 const SOURCE = "feature";
+const RINGS = "feature-rings";
+
+/** A circle around a point feature (Tim, 2026-12-17): a rule's distance, or the one being
+ * set, which is drawn stronger. */
+export interface Ring {
+  meters: number;
+  draft: boolean;
+  enabled: boolean;
+}
 
 /**
  * One feature on a small map (Tim, 2026-12-17): its shape in its own colour (decision D487),
@@ -20,9 +30,12 @@ const SOURCE = "feature";
 export function FeatureMap({
   geometry,
   color,
+  rings = [],
 }: {
   geometry: GeoJSON.Geometry;
   color: string | null;
+  /** Circles around a point; ignored for any other shape. */
+  rings?: Ring[];
 }) {
   const container = useRef<HTMLDivElement | null>(null);
   const { resolved } = useTheme();
@@ -85,6 +98,69 @@ export function FeatureMap({
     if (bounds)
       map.fitBounds(bounds, { padding: 40, duration: 0, maxZoom: 16 });
   }, [mapRef, ready, geometry, color]);
+
+  // the circles of a point: drawn under the point, the view opened to the largest
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready || geometry.type !== "Point") return;
+    const [lon, lat] = geometry.coordinates;
+    const data: GeoJSON.FeatureCollection = {
+      type: "FeatureCollection",
+      features: rings.map((ring) => ({
+        type: "Feature",
+        geometry: circlePolygon(lat, lon, ring.meters),
+        properties: { draft: ring.draft, enabled: ring.enabled, color },
+      })),
+    };
+    const source = map.getSource(RINGS) as GeoJSONSource | undefined;
+    if (source) source.setData(data);
+    else {
+      map.addSource(RINGS, { type: "geojson", data });
+      const before = map.getLayer(`${SOURCE}-point`)
+        ? `${SOURCE}-point`
+        : undefined;
+      map.addLayer(
+        {
+          id: `${RINGS}-fill`,
+          type: "fill",
+          source: RINGS,
+          filter: ["==", ["get", "draft"], true],
+          paint: {
+            "fill-color": ["coalesce", ["get", "color"], FEATURE_FILL],
+            "fill-opacity": 0.18,
+          },
+        },
+        before,
+      );
+      map.addLayer(
+        {
+          id: `${RINGS}-line`,
+          type: "line",
+          source: RINGS,
+          paint: {
+            "line-color": ["coalesce", ["get", "color"], FEATURE_LINE],
+            "line-width": ["case", ["get", "draft"], 2.5, 1.5],
+            "line-opacity": ["case", ["get", "enabled"], 1, 0.4],
+            "line-dasharray": [3, 2],
+          },
+        },
+        before,
+      );
+    }
+    const largest = Math.max(0, ...rings.map((r) => r.meters));
+    if (largest > 0) {
+      const circle = circlePolygon(lat, lon, largest).coordinates[0];
+      const lons = circle.map((c) => c[0]);
+      const lats = circle.map((c) => c[1]);
+      map.fitBounds(
+        [
+          [Math.min(...lons), Math.min(...lats)],
+          [Math.max(...lons), Math.max(...lats)],
+        ],
+        { padding: 30, duration: 300, maxZoom: 16 },
+      );
+    }
+  }, [mapRef, ready, geometry, color, rings]);
   return (
     <div
       ref={container}

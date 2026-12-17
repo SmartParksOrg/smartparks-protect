@@ -32,6 +32,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { useMutationToast } from "@/hooks/useMutationToast";
 import { useNow } from "@/hooks/useNow";
@@ -39,6 +40,9 @@ import { formatAgo } from "@/lib/format";
 import {
   choicesFor,
   coversType,
+  DISTANCE_STEPS,
+  isPoint,
+  stepOf,
   namesFeature,
   ruleDocument,
   type RuleChoice,
@@ -67,10 +71,13 @@ export function FeatureRulesCard({
   projectId,
   feature,
   canWrite,
+  onDraft,
 }: {
   projectId: string;
   feature: Feature;
   canWrite: boolean;
+  /** The distance being set around a point, for the map to draw; null when none. */
+  onDraft?: (meters: number | null) => void;
 }) {
   const { t } = useTranslation();
   const now = useNow();
@@ -102,7 +109,9 @@ export function FeatureRulesCard({
     exit: { label: t("Leaves"), icon: LogOut },
     enter: { label: t("Enters"), icon: LogIn },
     near: { label: t("Comes near"), icon: Radar },
-    far: { label: t("Leaves the line"), icon: RouteIcon },
+    far: isPoint(geometryType)
+      ? { label: t("Goes away"), icon: LogOut }
+      : { label: t("Leaves the line"), icon: RouteIcon },
   };
   return (
     <Card>
@@ -167,7 +176,11 @@ export function FeatureRulesCard({
                     key={c.kind}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => setChoice(active ? null : c)}
+                    onClick={() => {
+                      setChoice(active ? null : c);
+                      if (isPoint(geometryType))
+                        onDraft?.(active ? null : c.meters);
+                    }}
                     className={`flex flex-col items-center gap-1 rounded-md border px-2 py-3 text-xs transition-colors hover:bg-muted ${
                       active ? "border-primary bg-muted text-primary" : ""
                     }`}
@@ -185,7 +198,14 @@ export function FeatureRulesCard({
                 feature={feature}
                 choice={choice}
                 label={labels[choice.kind].label}
-                onDone={() => setChoice(null)}
+                point={isPoint(geometryType)}
+                onDistance={(m) => {
+                  if (isPoint(geometryType)) onDraft?.(m);
+                }}
+                onDone={() => {
+                  setChoice(null);
+                  onDraft?.(null);
+                }}
               />
             )}
           </>
@@ -200,17 +220,25 @@ function NewRuleForm({
   feature,
   choice,
   label,
+  point,
+  onDistance,
   onDone,
 }: {
   projectId: string;
   feature: Feature;
   choice: RuleChoice;
   label: string;
+  point: boolean;
+  onDistance: (meters: number | null) => void;
   onDone: () => void;
 }) {
   const { t } = useTranslation();
   const [who, setWho] = useState(EVERYONE);
-  const [meters, setMeters] = useState(choice.meters);
+  const [meters, setMetersState] = useState(choice.meters);
+  const setMeters = (next: number | null) => {
+    setMetersState(next);
+    onDistance(next);
+  };
   const [alert, setAlert] = useState(choice.alert);
   // the types the project's entities have, so "who" offers what is there to choose
   const entities = useQuery({
@@ -242,6 +270,7 @@ function NewRuleForm({
     meters: choice.meters === null ? null : (meters ?? choice.meters),
     alert,
     entityTypeId: typeId,
+    point,
   });
   const valid = choice.meters === null || (meters !== null && meters > 0);
   // what the rule would have done over the last week, read again as the choices change
@@ -309,6 +338,18 @@ function NewRuleForm({
             />
             <span className="text-muted-foreground">{METRES}</span>
           </label>
+        )}
+        {choice.meters !== null && (
+          // the distance by hand, fine near the feature and coarse far from it
+          <Slider
+            className="basis-full py-2"
+            min={0}
+            max={DISTANCE_STEPS.length - 1}
+            step={1}
+            value={[stepOf(meters ?? choice.meters)]}
+            aria-label={t("Distance in metres")}
+            onValueChange={([i]) => setMeters(DISTANCE_STEPS[i])}
+          />
         )}
         <Button
           type="button"

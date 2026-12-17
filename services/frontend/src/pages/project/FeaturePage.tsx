@@ -9,13 +9,13 @@ import {
   Trash2,
   Zap,
 } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 
 import { api, downloadFile } from "@/api/client";
 import { queryKeys } from "@/api/queryKeys";
-import type { Feature, FeatureFile } from "@/api/types";
+import type { Feature, FeatureFile, Page as PageType, Rule } from "@/api/types";
 import { ColorChoice } from "@/components/common/ColorChoice";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Page, PageHeader } from "@/components/common/PageHeader";
@@ -52,6 +52,7 @@ import {
 import { useMutationToast } from "@/hooks/useMutationToast";
 import { usePermissions } from "@/hooks/useProjects";
 import { formatArea, formatLength, measure } from "@/lib/geodesy";
+import { circlesOf } from "@/lib/featureRules";
 import { formatTime } from "@/lib/format";
 
 /** The types a shape can be: an area a zone or a geofence, a line a route or a fence line. */
@@ -122,6 +123,25 @@ export function FeaturePage() {
   const [drawing, setDrawing] = useState(false);
   const [drawn, setDrawn] = useState<GeoJSON.Geometry | null>(null);
   const [restoring, setRestoring] = useState(false);
+  // the circles of a point (Tim, 2026-12-17): its rules' distances, and the one being set
+  const [draft, setDraft] = useState<number | null>(null);
+  const rules = useQuery({
+    queryKey: queryKeys.rules(projectId),
+    queryFn: () =>
+      api.get<PageType<Rule>>(`/api/v1/projects/${projectId}/rules`, {
+        query: { limit: 500 },
+      }),
+  });
+  const rings = useMemo(
+    () => [
+      ...circlesOf(rules.data?.items ?? [], featureId).map((c) => ({
+        ...c,
+        draft: false,
+      })),
+      ...(draft ? [{ meters: draft, draft: true, enabled: true }] : []),
+    ],
+    [rules.data, featureId, draft],
+  );
   const [removing, setRemoving] = useState(false);
 
   const f = feature.data;
@@ -170,11 +190,15 @@ export function FeaturePage() {
           <p className="text-sm text-destructive">{feature.error.message}</p>
         )}
         {f && geometry && (
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
             <div className="space-y-4">
               <Card>
                 <CardContent className="space-y-3">
-                  <FeatureMap geometry={geometry} color={f.color ?? null} />
+                  <FeatureMap
+                    geometry={geometry}
+                    color={f.color ?? null}
+                    rings={rings}
+                  />
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
                     {m.area_m2 != null && (
                       <span>
@@ -216,6 +240,7 @@ export function FeaturePage() {
                 projectId={projectId}
                 feature={f}
                 canWrite={can("rules:write")}
+                onDraft={setDraft}
               />
             </div>
             <div className="space-y-4">

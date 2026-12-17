@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   choicesFor,
+  circlesOf,
+  DISTANCE_STEPS,
+  stepOf,
   coversType,
   namesFeature,
   ruleDocument,
@@ -20,7 +23,7 @@ describe("rules from a feature's page", () => {
       "far",
       "near",
     ]);
-    expect(choicesFor("Point").map((c) => c.kind)).toEqual(["near"]);
+    expect(choicesFor("Point").map((c) => c.kind)).toEqual(["near", "far"]);
   });
 
   it("writes a document on this one feature, scoped when a type is chosen", () => {
@@ -84,5 +87,65 @@ describe("rules from a feature's page", () => {
     expect(namesFeature(other, ID)).toBe(false);
     expect(coversType(allZones, "zone")).toBe(true);
     expect(coversType(mine, "zone")).toBe(false);
+  });
+});
+
+describe("a point and its circles", () => {
+  it("is approached or gone away from, with a circle each", () => {
+    expect(choicesFor("Point").map((c) => [c.kind, c.meters])).toEqual([
+      ["near", 200],
+      ["far", 500],
+    ]);
+    const away = ruleDocument({
+      kind: "far",
+      featureId: ID,
+      meters: 750,
+      alert: true,
+      entityTypeId: null,
+      point: true,
+    });
+    expect(away.conditions).toEqual({
+      type: "far",
+      meters: 750,
+      feature_ids: [ID],
+      feature_type: null,
+    });
+    expect((away.event as { event_type: string }).event_type).toBe(
+      "AWAY_FROM_SITE",
+    );
+    expect(away.for_seconds).toBeUndefined();
+  });
+
+  it("steps the slider through the nearest distance", () => {
+    expect(DISTANCE_STEPS[stepOf(200)]).toBe(200);
+    expect(DISTANCE_STEPS[stepOf(220)]).toBe(200);
+    expect(DISTANCE_STEPS[stepOf(99999)]).toBe(10000);
+  });
+
+  it("draws a circle for every near or far rule naming the point", () => {
+    const rules = [
+      {
+        enabled: true,
+        document: {
+          conditions: { type: "near", meters: 200, feature_ids: [ID] },
+        },
+      },
+      {
+        enabled: false,
+        document: {
+          conditions: { type: "far", meters: 500, feature_ids: [ID] },
+        },
+      },
+      {
+        enabled: true,
+        document: {
+          conditions: { type: "near", meters: 50, feature_type: "site" },
+        },
+      },
+    ];
+    expect(circlesOf(rules, ID)).toEqual([
+      { meters: 200, enabled: true },
+      { meters: 500, enabled: false },
+    ]);
   });
 });
