@@ -73,3 +73,27 @@ describe("the position check (D489)", () => {
     expect(judgesPositions([{ type: "threshold" }])).toBe(false);
   });
 });
+
+describe("near from outside only", () => {
+  it("round-trips, and is written only when on", () => {
+    const doc = {
+      trigger: { kind: "position" },
+      conditions: {
+        type: "near",
+        meters: 500,
+        feature_ids: ["f"],
+        outside_only: true,
+      },
+      event: { event_type: "PROXIMITY", title: "{entity} near {feature}" },
+    };
+    const form = documentToForm(doc);
+    expect(form?.conditions[0].outside_only).toBe(true);
+    expect(formToDocument(form!).conditions).toEqual(doc.conditions);
+    form!.conditions[0].outside_only = false;
+    expect(formToDocument(form!).conditions).toEqual({
+      type: "near",
+      meters: 500,
+      feature_ids: ["f"],
+    });
+  });
+});

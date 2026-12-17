@@ -77,6 +77,7 @@ const conditionSchema = z.object({
   seconds: z.number().int().min(60),
   meters: z.number().min(1).max(100000),
   entity_ids: z.array(z.string()),
+  outside_only: z.boolean(),
 });
 const schema = z.object({
   name: z.string().min(1).max(200),
@@ -811,6 +812,21 @@ export function RuleEditor({
                           )}
                           {type === "near" && (
                             <>
+                              <label className="flex items-center gap-1 text-xs text-muted-foreground">
+                                <Switch
+                                  checked={form.watch(
+                                    `conditions.${index}.outside_only`,
+                                  )}
+                                  onCheckedChange={(v) =>
+                                    form.setValue(
+                                      `conditions.${index}.outside_only`,
+                                      v,
+                                    )
+                                  }
+                                  aria-label={t("From outside only")}
+                                />
+                                {t("From outside only")}
+                              </label>
                               <span className="text-xs text-muted-foreground">
                                 {t("within")}
                               </span>

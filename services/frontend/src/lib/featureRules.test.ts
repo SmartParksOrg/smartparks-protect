@@ -149,3 +149,23 @@ describe("a point and its circles", () => {
     ]);
   });
 });
+
+describe("near an area", () => {
+  it("is the approach from outside, once, without reminders", () => {
+    const near = ruleDocument({
+      kind: "near",
+      featureId: ID,
+      meters: 500,
+      alert: true,
+      entityTypeId: null,
+      area: true,
+    });
+    expect(near.conditions).toEqual({
+      type: "near",
+      meters: 500,
+      feature_ids: [ID],
+      outside_only: true,
+    });
+    expect(near.cooldown_seconds).toBeUndefined();
+  });
+});

@@ -66,7 +66,7 @@ keeps working; only the download is gone.
 
 A feature's page has a Rules card. Its tiles are what the shape lends itself to: an area
 **Leaves**, **Enters** and **Comes near**, a line **Leaves the line** and **Comes near**, a site
-**Comes near** and **Goes away**. The distance is set with a slider or a number, and the small map
+**Comes near** and **Goes away**. An area's **Comes near** fires when an animal comes within the distance from outside, once; animals living in the area, or walking out of it, do not set it off. The distance is set with a slider or a number, and the small map
 draws it while it is set: a circle around a site, a band of that width around a zone or along a
 line, measured on the ground. The distances of the feature's rules are already there, dashed
 (fainter when the rule is off). A tile asks three things: who (everyone, or one entity type of the project), the

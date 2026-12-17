@@ -393,3 +393,35 @@ def test_the_check_is_on_by_default_and_can_be_switched_off():
     assert rule.position_check.confirm_fixes == 2
     exact = doc(position_check=EXACT)
     assert (exact.position_check.margin_m, exact.position_check.confirm_fixes) == (0, 1)
+
+
+async def test_coming_near_an_area_from_outside_is_the_approach_only():
+    """Tim, 2026-12-17: a herd living in its zone was always 'near' it (321 reminders a week).
+    With `outside_only` a fix inside counts as within the distance and the rule fires on the
+    approach from surely beyond it, once; living inside, or walking out into the band, is
+    not coming near."""
+    rule = doc(
+        trigger={"kind": "position"},
+        conditions={
+            "type": "near",
+            "meters": 200,
+            "feature_type": "geofence",
+            "outside_only": True,
+        },
+        event={"event_type": "PROXIMITY", "title": "{entity} near {feature}"},
+    )
+    state, data = SubjectState(), Memory()
+    steps = [
+        ((0.5, 0.5), False),  # living inside: no history, no approach
+        ((0.6, 0.5), False),
+        ((0.5, 1.001), False),  # out into the band (111 m): still not coming near
+        ((0.5, 1.001), False),
+        ((0.5, 1.01), False),  # away, about 1.1 km, twice
+        ((0.5, 1.01), False),
+        ((0.5, 1.001), False),  # back within 200 m: the first sure fix
+        ((0.5, 1.001), True),  # and the second: the approach
+        ((0.5, 1.0005), False),  # staying near: no reminder
+    ]
+    for minutes, ((x, y), fires) in enumerate(steps):
+        verdict = await evaluate(rule, SUBJECT, fix(x, y, minutes, 30), state, data)
+        assert verdict.fire is fires, (minutes, verdict.reason)

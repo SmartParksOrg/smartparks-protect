@@ -331,10 +331,29 @@ async def _leaf(cond: Any, e: _Eval) -> bool:
             e.missing.append("position")
             return False
         nearest: tuple[float, str] | None = None
+        # with `outside_only` (Tim, 2026-12-17) a fix inside an area counts as within the
+        # distance for the state, and the condition is the approach: from surely beyond the
+        # distance to within it. A herd living in its zone, or walking out of it into the band,
+        # is not "coming near"; a fix within the margin of the area's edge is unsure.
+        inside: bool | None = False
+        margin = _margin(e)
+        area_name: str | None = None
         if cond.feature_ids or cond.feature_type is not None:
             for f in await e.data.features(
                 e.subject.project_id, cond.feature_ids, cond.feature_type
             ):
+                if (
+                    cond.outside_only
+                    and f.geometry.geom_type in ("Polygon", "MultiPolygon")
+                    and f.geometry.covers(Point(point[0], point[1]))
+                ):
+                    area_name = f.name
+                    depth = metres_to_geometry(point, f.geometry.boundary)
+                    if depth >= margin:
+                        inside = True
+                    elif inside is False:
+                        inside = None
+                    continue
                 d = metres_to_geometry(point, f.geometry)
                 if nearest is None or d < nearest[0]:
                     nearest = (d, f.name)
@@ -347,15 +366,27 @@ async def _leaf(cond: Any, e: _Eval) -> bool:
                 d = metres_between(point, other.point)
                 if nearest is None or d < nearest[0]:
                     nearest = (d, other.name)
-        if nearest is None:
+        if nearest is None and inside is False:
             e.missing.append("targets")
             return False
-        distance = round(nearest[0], 1)
-        e.values["distance_m"] = distance
-        if e.metric is None:
-            e.metric, e.value = "distance_m", distance
-        _, near = _judge(e, _distance_key(cond), _sure(nearest[0], cond.meters, _margin(e)))
-        if near is True:
+        if nearest is not None:
+            distance = round(nearest[0], 1)
+            e.values["distance_m"] = distance
+            if e.metric is None:
+                e.metric, e.value = "distance_m", distance
+        if inside is True:
+            sure_near: bool | None = True
+        elif inside is None or nearest is None:
+            sure_near = None
+        else:
+            sure_near = _sure(nearest[0], cond.meters, margin)
+        before, near = _judge(e, _distance_key(cond), sure_near)
+        if cond.outside_only:
+            approached = before is False and near is True
+            if approached:
+                e.feature = nearest[1] if nearest is not None else area_name
+            return approached
+        if near is True and nearest is not None:
             e.feature = nearest[1]
             return True
         return False

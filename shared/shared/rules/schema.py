@@ -101,6 +101,14 @@ class NearCondition(BaseModel):
     feature_ids: list[uuid.UUID] = Field(default_factory=list)
     feature_type: Literal["site", "zone", "geofence", "route", "fence"] | None = None
     entity_ids: list[uuid.UUID] = Field(default_factory=list)
+    outside_only: bool = Field(
+        default=False,
+        description=(
+            "Only from outside: a subject inside an area it is near of does not count (Tim, "
+            "2026-12-17: a herd living in its zone was always 'near' it); entering is what "
+            "an enter condition is for"
+        ),
+    )
 
     @model_validator(mode="after")
     def _some_target(self) -> "NearCondition":

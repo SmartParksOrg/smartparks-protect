@@ -67,6 +67,8 @@ export interface FormCondition {
   /** The proximity condition (decision D140): within this many metres of the features or the entities. */
   meters: number;
   entity_ids: string[];
+  /** Near an area from outside only: the approach, not living in it (Tim, 2026-12-17). */
+  outside_only: boolean;
 }
 
 export interface RuleFormValues {
@@ -116,6 +118,7 @@ export const emptyCondition = (type = "threshold"): FormCondition => ({
   seconds: 21600,
   meters: 200,
   entity_ids: [],
+  outside_only: false,
 });
 
 export const defaultForm = (): RuleFormValues => ({
@@ -161,6 +164,7 @@ function leafToForm(leaf: Doc): FormCondition | null {
         feature_type: String(leaf.feature_type ?? ""),
         feature_ids: (leaf.feature_ids as string[] | undefined) ?? [],
         entity_ids: (leaf.entity_ids as string[] | undefined) ?? [],
+        outside_only: Boolean(leaf.outside_only),
       };
     case "far":
       return {
@@ -248,6 +252,7 @@ function formLeaf(c: FormCondition): Doc {
       if (c.feature_ids.length > 0) leaf.feature_ids = c.feature_ids;
       else if (c.feature_type) leaf.feature_type = c.feature_type;
       if (c.entity_ids.length > 0) leaf.entity_ids = c.entity_ids;
+      if (c.outside_only) leaf.outside_only = true;
       return leaf;
     }
     case "far": {

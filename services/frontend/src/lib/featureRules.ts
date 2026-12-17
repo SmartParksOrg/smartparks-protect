@@ -63,6 +63,8 @@ export interface RuleSettings {
   entityTypeId: string | null;
   /** A point's "far" is going away from it, not leaving a road. */
   point?: boolean;
+  /** An area's "near" is the approach from outside, once (Tim, 2026-12-17). */
+  area?: boolean;
 }
 
 /** The rule document for a choice on one feature. */
@@ -94,6 +96,22 @@ export function ruleDocument(s: RuleSettings): Record<string, unknown> {
         },
       };
     case "near":
+      if (s.area)
+        return {
+          ...base,
+          conditions: {
+            type: "near",
+            meters: s.meters ?? 200,
+            feature_ids: ids,
+            outside_only: true,
+          },
+          event: {
+            event_type: "PROXIMITY",
+            severity: "warning",
+            title: "{entity} within {value} m of {feature}",
+            create_alert: s.alert,
+          },
+        };
       return {
         ...base,
         conditions: { type: "near", meters: s.meters ?? 200, feature_ids: ids },

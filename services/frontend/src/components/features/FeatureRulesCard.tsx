@@ -199,6 +199,9 @@ export function FeatureRulesCard({
                 choice={choice}
                 label={labels[choice.kind].label}
                 point={isPoint(geometryType)}
+                polygonal={
+                  geometryType === "Polygon" || geometryType === "MultiPolygon"
+                }
                 onDistance={(m) => onDraft?.(m)}
                 onDone={() => {
                   setChoice(null);
@@ -219,6 +222,7 @@ function NewRuleForm({
   choice,
   label,
   point,
+  polygonal,
   onDistance,
   onDone,
 }: {
@@ -227,6 +231,8 @@ function NewRuleForm({
   choice: RuleChoice;
   label: string;
   point: boolean;
+  /** An area: its "near" is the approach from outside. */
+  polygonal: boolean;
   onDistance: (meters: number | null) => void;
   onDone: () => void;
 }) {
@@ -269,6 +275,7 @@ function NewRuleForm({
     alert,
     entityTypeId: typeId,
     point,
+    area: !point && choice.kind === "near" && polygonal,
   });
   const valid = choice.meters === null || (meters !== null && meters > 0);
   // what the rule would have done over the last week, read again as the choices change
