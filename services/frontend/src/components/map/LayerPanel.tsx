@@ -254,6 +254,7 @@ export function LayerPanel({
   coverageError,
   onRetryCoverage,
   coverageLoading = false,
+  followedTaxa = 0,
   choices,
   focusName,
   onEndFocus,
@@ -297,6 +298,8 @@ export function LayerPanel({
   onRetryCoverage?: () => void;
   /** The coverage read is under way: the bar shows, over the figures of the last answer. */
   coverageLoading?: boolean;
+  /** How many species the project follows (phase 55): the observations row shows when any. */
+  followedTaxa?: number;
   choices: LayerChoices;
   /** The object the map is focused on, empty without a focus: the ticks here say what shows
    * again when it ends, and any change in the panel ends it. */
@@ -639,71 +642,77 @@ export function LayerPanel({
         >
           {formatAgo(m.last_seen_at, now)}
         </span>
-        <RowActions pinned={trackedIds.includes(m.entity_id) || heatIds.includes(m.entity_id) || heardIds.includes(m.entity_id)}>
-<Button
-          variant={trackedIds.includes(m.entity_id) ? "default" : "ghost"}
-          size="icon"
-          className={`size-7 shrink-0 ${trackedIds.includes(m.entity_id) ? "" : "text-muted-foreground"}`}
-          aria-pressed={trackedIds.includes(m.entity_id)}
-          aria-label={
-            trackedIds.includes(m.entity_id)
-              ? t("Hide the track")
-              : t("Show the track")
+        <RowActions
+          pinned={
+            trackedIds.includes(m.entity_id) ||
+            heatIds.includes(m.entity_id) ||
+            heardIds.includes(m.entity_id)
           }
-          title={
-            trackedIds.includes(m.entity_id)
-              ? t("Hide the track")
-              : t("Show the track, {{length}}", { length: trackLabel })
-          }
-          onClick={() => onToggleTrack(m.entity_id)}
         >
-          <Route className="size-4" />
-        </Button>
-        <Button
-          variant={heatIds.includes(m.entity_id) ? "default" : "ghost"}
-          size="icon"
-          className={`size-7 shrink-0 ${heatIds.includes(m.entity_id) ? "" : "text-muted-foreground"}`}
-          aria-pressed={heatIds.includes(m.entity_id)}
-          aria-label={
-            heatIds.includes(m.entity_id)
-              ? t("Hide the heatmap")
-              : t("Show the heatmap")
-          }
-          title={
-            heatIds.includes(m.entity_id)
-              ? t("Hide the heatmap")
-              : t("Show the heatmap")
-          }
-          onClick={() => onToggleHeat(m.entity_id)}
-        >
-          <Flame className="size-4" />
-        </Button>
-        {m.device_id && (
           <Button
-            variant={heardIds.includes(m.entity_id) ? "default" : "ghost"}
+            variant={trackedIds.includes(m.entity_id) ? "default" : "ghost"}
             size="icon"
-            className={`size-7 shrink-0 ${heardIds.includes(m.entity_id) ? "" : "text-muted-foreground"}`}
-            aria-pressed={heardIds.includes(m.entity_id)}
+            className={`size-7 shrink-0 ${trackedIds.includes(m.entity_id) ? "" : "text-muted-foreground"}`}
+            aria-pressed={trackedIds.includes(m.entity_id)}
             aria-label={
-              heardIds.includes(m.entity_id)
-                ? t("Hide the heard positions")
-                : t("Show the heard positions")
+              trackedIds.includes(m.entity_id)
+                ? t("Hide the track")
+                : t("Show the track")
             }
             title={
-              heardIds.includes(m.entity_id)
-                ? t("Hide the heard positions")
-                : t("Show the heard positions")
+              trackedIds.includes(m.entity_id)
+                ? t("Hide the track")
+                : t("Show the track, {{length}}", { length: trackLabel })
             }
-            onClick={() => onToggleHeard(m.entity_id)}
+            onClick={() => onToggleTrack(m.entity_id)}
           >
-            <Signal className="size-4" />
+            <Route className="size-4" />
           </Button>
-        )}
-        <Locate
-          label={t("Show on map")}
-          onClick={() => onPickEntity(m.entity_id)}
-        />
-      </RowActions>
+          <Button
+            variant={heatIds.includes(m.entity_id) ? "default" : "ghost"}
+            size="icon"
+            className={`size-7 shrink-0 ${heatIds.includes(m.entity_id) ? "" : "text-muted-foreground"}`}
+            aria-pressed={heatIds.includes(m.entity_id)}
+            aria-label={
+              heatIds.includes(m.entity_id)
+                ? t("Hide the heatmap")
+                : t("Show the heatmap")
+            }
+            title={
+              heatIds.includes(m.entity_id)
+                ? t("Hide the heatmap")
+                : t("Show the heatmap")
+            }
+            onClick={() => onToggleHeat(m.entity_id)}
+          >
+            <Flame className="size-4" />
+          </Button>
+          {m.device_id && (
+            <Button
+              variant={heardIds.includes(m.entity_id) ? "default" : "ghost"}
+              size="icon"
+              className={`size-7 shrink-0 ${heardIds.includes(m.entity_id) ? "" : "text-muted-foreground"}`}
+              aria-pressed={heardIds.includes(m.entity_id)}
+              aria-label={
+                heardIds.includes(m.entity_id)
+                  ? t("Hide the heard positions")
+                  : t("Show the heard positions")
+              }
+              title={
+                heardIds.includes(m.entity_id)
+                  ? t("Hide the heard positions")
+                  : t("Show the heard positions")
+              }
+              onClick={() => onToggleHeard(m.entity_id)}
+            >
+              <Signal className="size-4" />
+            </Button>
+          )}
+          <Locate
+            label={t("Show on map")}
+            onClick={() => onPickEntity(m.entity_id)}
+          />
+        </RowActions>
       </Row>
     );
   };
@@ -975,6 +984,37 @@ export function LayerPanel({
   const featuresTab = (
     <>
       <div className="flex-1 overflow-y-auto">
+        {followedTaxa > 0 && (
+          // GBIF's records of the species the project follows (phase 55)
+          <Row depth={0} header>
+            <Check
+              checked={Boolean(choices.observations)}
+              label={t("Observations (GBIF)")}
+              onChange={(v) => onChange({ ...choices, observations: v })}
+            />
+            <span className={`${nameClass} font-semibold`}>
+              {t("Observations (GBIF)")}
+            </span>
+            {choices.observations && (
+              <select
+                className="h-7 rounded-md border bg-transparent px-1 text-xs"
+                aria-label={t("Period")}
+                value={choices.observations_period ?? "year"}
+                onChange={(e) =>
+                  onChange({
+                    ...choices,
+                    observations_period: e.target.value as
+                      "month" | "year" | "five",
+                  })
+                }
+              >
+                <option value="month">{t("Last month")}</option>
+                <option value="year">{t("Last year")}</option>
+                <option value="five">{t("Last 5 years")}</option>
+              </select>
+            )}
+          </Row>
+        )}
         <Row depth={0} header>
           <Check
             checked={choices.features}
@@ -1357,73 +1397,81 @@ export function LayerPanel({
         >
           {formatAgo(d.last_seen_at, now)}
         </span>
-        <RowActions pinned={trackedDeviceIds.includes(d.device_id) || heatDeviceIds.includes(d.device_id) || heardDeviceIds.includes(d.device_id)}>
-<Button
-          variant={trackedDeviceIds.includes(d.device_id) ? "default" : "ghost"}
-          size="icon"
-          className={`size-7 shrink-0 ${trackedDeviceIds.includes(d.device_id) ? "" : "text-muted-foreground"}`}
-          aria-pressed={trackedDeviceIds.includes(d.device_id)}
-          aria-label={
-            trackedDeviceIds.includes(d.device_id)
-              ? t("Hide the track")
-              : t("Show the track")
-          }
-          title={
-            trackedDeviceIds.includes(d.device_id)
-              ? t("Hide the track")
-              : t("Show the track, {{length}}", { length: trackLabel })
-          }
-          onClick={() => onToggleDeviceTrack(d.device_id)}
-        >
-          <Route className="size-4" />
-        </Button>
-        <Button
-          variant={heatDeviceIds.includes(d.device_id) ? "default" : "ghost"}
-          size="icon"
-          className={`size-7 shrink-0 ${heatDeviceIds.includes(d.device_id) ? "" : "text-muted-foreground"}`}
-          aria-pressed={heatDeviceIds.includes(d.device_id)}
-          aria-label={
-            heatDeviceIds.includes(d.device_id)
-              ? t("Hide the heatmap")
-              : t("Show the heatmap")
-          }
-          title={
-            heatDeviceIds.includes(d.device_id)
-              ? t("Hide the heatmap")
-              : t("Show the heatmap")
-          }
-          onClick={() => onToggleDeviceHeat(d.device_id)}
-        >
-          <Flame className="size-4" />
-        </Button>
-        <Button
-          variant={heardDeviceIds.includes(d.device_id) ? "default" : "ghost"}
-          size="icon"
-          className={`size-7 shrink-0 ${heardDeviceIds.includes(d.device_id) ? "" : "text-muted-foreground"}`}
-          aria-pressed={heardDeviceIds.includes(d.device_id)}
-          aria-label={
+        <RowActions
+          pinned={
+            trackedDeviceIds.includes(d.device_id) ||
+            heatDeviceIds.includes(d.device_id) ||
             heardDeviceIds.includes(d.device_id)
-              ? t("Hide the heard positions")
-              : t("Show the heard positions")
           }
-          title={
-            heardDeviceIds.includes(d.device_id)
-              ? t("Hide the heard positions")
-              : t("Show the heard positions")
-          }
-          onClick={() => onToggleDeviceHeard(d.device_id)}
         >
-          <Signal className="size-4" />
-        </Button>
-        {d.position_time ? (
-          <Locate
-            label={t("Show on map")}
-            onClick={() => onPickDevice(d.device_id)}
-          />
-        ) : (
-          <span className="size-7 shrink-0" title={t("No position yet")} />
-        )}
-      </RowActions>
+          <Button
+            variant={
+              trackedDeviceIds.includes(d.device_id) ? "default" : "ghost"
+            }
+            size="icon"
+            className={`size-7 shrink-0 ${trackedDeviceIds.includes(d.device_id) ? "" : "text-muted-foreground"}`}
+            aria-pressed={trackedDeviceIds.includes(d.device_id)}
+            aria-label={
+              trackedDeviceIds.includes(d.device_id)
+                ? t("Hide the track")
+                : t("Show the track")
+            }
+            title={
+              trackedDeviceIds.includes(d.device_id)
+                ? t("Hide the track")
+                : t("Show the track, {{length}}", { length: trackLabel })
+            }
+            onClick={() => onToggleDeviceTrack(d.device_id)}
+          >
+            <Route className="size-4" />
+          </Button>
+          <Button
+            variant={heatDeviceIds.includes(d.device_id) ? "default" : "ghost"}
+            size="icon"
+            className={`size-7 shrink-0 ${heatDeviceIds.includes(d.device_id) ? "" : "text-muted-foreground"}`}
+            aria-pressed={heatDeviceIds.includes(d.device_id)}
+            aria-label={
+              heatDeviceIds.includes(d.device_id)
+                ? t("Hide the heatmap")
+                : t("Show the heatmap")
+            }
+            title={
+              heatDeviceIds.includes(d.device_id)
+                ? t("Hide the heatmap")
+                : t("Show the heatmap")
+            }
+            onClick={() => onToggleDeviceHeat(d.device_id)}
+          >
+            <Flame className="size-4" />
+          </Button>
+          <Button
+            variant={heardDeviceIds.includes(d.device_id) ? "default" : "ghost"}
+            size="icon"
+            className={`size-7 shrink-0 ${heardDeviceIds.includes(d.device_id) ? "" : "text-muted-foreground"}`}
+            aria-pressed={heardDeviceIds.includes(d.device_id)}
+            aria-label={
+              heardDeviceIds.includes(d.device_id)
+                ? t("Hide the heard positions")
+                : t("Show the heard positions")
+            }
+            title={
+              heardDeviceIds.includes(d.device_id)
+                ? t("Hide the heard positions")
+                : t("Show the heard positions")
+            }
+            onClick={() => onToggleDeviceHeard(d.device_id)}
+          >
+            <Signal className="size-4" />
+          </Button>
+          {d.position_time ? (
+            <Locate
+              label={t("Show on map")}
+              onClick={() => onPickDevice(d.device_id)}
+            />
+          ) : (
+            <span className="size-7 shrink-0" title={t("No position yet")} />
+          )}
+        </RowActions>
       </Row>
     );
   };
@@ -1780,7 +1828,9 @@ export function LayerPanel({
                         {g.display_name}
                       </button>
                       <Button
-                        variant={heardGatewayIds.includes(g.id) ? "default" : "ghost"}
+                        variant={
+                          heardGatewayIds.includes(g.id) ? "default" : "ghost"
+                        }
                         size="icon"
                         className={`size-7 shrink-0 ${heardGatewayIds.includes(g.id) ? "" : "text-muted-foreground"}`}
                         aria-pressed={heardGatewayIds.includes(g.id)}

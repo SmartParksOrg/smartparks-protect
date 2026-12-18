@@ -14,6 +14,7 @@ from protect_api.routers.attention import router as attention_router
 from protect_api.routers.automations import admin_router as admin_automations_router
 from protect_api.routers.automations import router as automations_router
 from protect_api.routers.backups import router as backups_router
+from protect_api.routers.biodiversity import router as biodiversity_router
 from protect_api.routers.catalog import router as catalog_router
 from protect_api.routers.control import router as control_router
 from protect_api.routers.coverage import router as coverage_router
@@ -92,6 +93,7 @@ for router in (
     field_bundle_router,
     layers_router,
     feature_files_router,
+    biodiversity_router,
     integrations_router,
     gateways_router,
     admin_gateways_router,

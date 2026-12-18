@@ -10,6 +10,7 @@ import {
   bindEventClicks,
   bindFeatureClicks,
   bindGatewayClicks,
+  bindObservationClicks,
   markerAgeOpacity,
   trackSegments,
   bindTrackPointClicks,
@@ -268,6 +269,7 @@ describe("who a click belongs to", () => {
     bindGatewayClicks(map, () => undefined);
     bindTrackPointClicks(map, () => undefined);
     bindFeatureClicks(map, () => undefined);
+    bindObservationClicks(map, () => undefined);
     // a handler per ranked layer: a layer that is clicked and not ranked would win by accident
     expect(count()).toBe(ranked.length);
     for (const id of ranked) expect(map.getLayer(id), id).toBeTruthy();

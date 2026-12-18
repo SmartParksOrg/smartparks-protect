@@ -19,6 +19,7 @@ import type { Feature, FeatureFile, Page as PageType, Rule } from "@/api/types";
 import { ColorChoice } from "@/components/common/ColorChoice";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Page, PageHeader } from "@/components/common/PageHeader";
+import { ObservedSpeciesCard } from "@/components/biodiversity/ObservedSpeciesCard";
 import { FeatureMap } from "@/components/features/FeatureMap";
 import { FeatureRulesCard } from "@/components/features/FeatureRulesCard";
 import { DrawMap } from "@/components/map/DrawMap";
@@ -51,8 +52,9 @@ import {
 } from "@/components/ui/select";
 import { useFeatureRings } from "@/hooks/useFeatureRings";
 import { useMutationToast } from "@/hooks/useMutationToast";
-import { usePermissions } from "@/hooks/useProjects";
+import { usePermissions, useProject } from "@/hooks/useProjects";
 import { formatArea, formatLength, measure } from "@/lib/geodesy";
+import { taxaOf } from "@/lib/biodiversity";
 import { circlesOf } from "@/lib/featureRules";
 import { formatTime } from "@/lib/format";
 
@@ -82,6 +84,9 @@ export function FeaturePage() {
   const { t } = useTranslation();
   const { projectId = "", featureId = "" } = useParams();
   const { can } = usePermissions(projectId);
+  // public observations (phase 55): an area's card shows when the project follows something
+  const { project } = useProject(projectId);
+  const followsSpecies = taxaOf(project?.settings).length > 0;
   const canWrite = can("features:write");
   const navigate = useNavigate();
   const feature = useQuery({
@@ -339,6 +344,11 @@ export function FeaturePage() {
                   )}
                 </CardContent>
               </Card>
+              {followsSpecies &&
+                (geometry.type === "Polygon" ||
+                  geometry.type === "MultiPolygon") && (
+                  <ObservedSpeciesCard projectId={projectId} featureId={f.id} />
+                )}
               {source && (
                 <Card>
                   <CardHeader>

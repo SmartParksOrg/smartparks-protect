@@ -1,0 +1,1344 @@
+{
+ "offset": 0,
+ "limit": 5,
+ "endOfRecords": false,
+ "count": 51,
+ "results": [
+  {
+   "key": 6163519557,
+   "datasetKey": "ddd51fa5-97ce-48ff-9a58-a09d7e76b103",
+   "publishingOrgKey": "ec5f9a9c-09b0-4da3-ae8e-22627620fff6",
+   "installationKey": "9f25fd85-85dc-4dcd-a1b4-b31165442e2b",
+   "hostingOrganizationKey": "1cd669d0-80ea-11de-a9d0-f1765f95f18b",
+   "publishingCountry": "BE",
+   "protocol": "EML",
+   "lastCrawled": "2026-12-17T14:01:17.771+00:00",
+   "lastParsed": "2026-12-17T14:13:36.803+00:00",
+   "crawlId": 312,
+   "projectId": "LIFE RIPARIAS",
+   "extensions": {},
+   "basisOfRecord": "HUMAN_OBSERVATION",
+   "occurrenceStatus": "DETECTED",
+   "classifications": {
+    "7ddf754f-d193-4cc9-b351-99906754a03b": {
+     "usage": {
+      "key": "RQPW",
+      "name": "Castor fiber Linnaeus, 1758",
+      "rank": "SPECIES",
+      "code": "ZOOLOGICAL",
+      "authorship": "Linnaeus, 1758",
+      "genericName": "Castor",
+      "specificEpithet": "fiber",
+      "formattedName": "<i>Castor</i> <i>fiber</i> Linnaeus, 1758"
+     },
+     "acceptedUsage": {
+      "key": "RQPW",
+      "name": "Castor fiber Linnaeus, 1758",
+      "rank": "SPECIES",
+      "code": "ZOOLOGICAL",
+      "authorship": "Linnaeus, 1758",
+      "genericName": "Castor",
+      "specificEpithet": "fiber",
+      "formattedName": "<i>Castor</i> <i>fiber</i> Linnaeus, 1758"
+     },
+     "taxonomicStatus": "ACCEPTED",
+     "classification": [
+      {
+       "key": "CS5HF",
+       "name": "Eukaryota",
+       "rank": "DOMAIN"
+      },
+      {
+       "key": "N",
+       "name": "Animalia",
+       "rank": "KINGDOM"
+      },
+      {
+       "key": "CH2",
+       "name": "Chordata",
+       "rank": "PHYLUM"
+      },
+      {
+       "key": "8V4V3",
+       "name": "Vertebrata",
+       "rank": "SUBPHYLUM"
+      },
+      {
+       "key": "8V4V5",
+       "name": "Gnathostomata",
+       "rank": "INFRAPHYLUM"
+      },
+      {
+       "key": "8VVWB",
+       "name": "Osteichthyes",
+       "rank": "PARVPHYLUM"
+      },
+      {
+       "key": "9CK8W",
+       "name": "Tetrapoda",
+       "rank": "MEGACLASS"
+      },
+      {
+       "key": "6224G",
+       "name": "Mammalia",
+       "rank": "CLASS"
+      },
+      {
+       "key": "6226C",
+       "name": "Theria",
+       "rank": "SUBCLASS"
+      },
+      {
+       "key": "LG",
+       "name": "Eutheria",
+       "rank": "INFRACLASS"
+      },
+      {
+       "key": "3Z5",
+       "name": "Rodentia",
+       "rank": "ORDER"
+      },
+      {
+       "key": "4CW",
+       "name": "Castorimorpha",
+       "rank": "SUBORDER"
+      },
+      {
+       "key": "7SK",
+       "name": "Castoridae",
+       "rank": "FAMILY"
+      },
+      {
+       "key": "62KLV",
+       "name": "Castor",
+       "rank": "GENUS"
+      },
+      {
+       "key": "RQPW",
+       "name": "Castor fiber",
+       "rank": "SPECIES"
+      }
+     ],
+     "iucnRedListCategoryCode": "LC",
+     "environments": [],
+     "issues": []
+    },
+    "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c": {
+     "usage": {
+      "key": "4409131",
+      "name": "Castor fiber Linnaeus, 1758",
+      "rank": "SPECIES",
+      "code": "ZOOLOGICAL",
+      "authorship": "Linnaeus, 1758",
+      "genericName": "Castor",
+      "specificEpithet": "fiber",
+      "formattedName": "<i>Castor</i> <i>fiber</i> Linnaeus, 1758"
+     },
+     "acceptedUsage": {
+      "key": "4409131",
+      "name": "Castor fiber Linnaeus, 1758",
+      "rank": "SPECIES",
+      "code": "ZOOLOGICAL",
+      "authorship": "Linnaeus, 1758",
+      "genericName": "Castor",
+      "specificEpithet": "fiber",
+      "formattedName": "<i>Castor</i> <i>fiber</i> Linnaeus, 1758"
+     },
+     "taxonomicStatus": "ACCEPTED",
+     "classification": [
+      {
+       "key": "1",
+       "name": "Animalia",
+       "rank": "KINGDOM"
+      },
+      {
+       "key": "44",
+       "name": "Chordata",
+       "rank": "PHYLUM"
+      },
+      {
+       "key": "359",
+       "name": "Mammalia",
+       "rank": "CLASS"
+      },
+      {
+       "key": "1459",
+       "name": "Rodentia",
+       "rank": "ORDER"
+      },
+      {
+       "key": "5493",
+       "name": "Castoridae",
+       "rank": "FAMILY"
+      },
+      {
+       "key": "3240758",
+       "name": "Castor",
+       "rank": "GENUS"
+      },
+      {
+       "key": "4409131",
+       "name": "Castor fiber",
+       "rank": "SPECIES"
+      }
+     ],
+     "iucnRedListCategoryCode": "LC",
+     "environments": [],
+     "issues": []
+    }
+   },
+   "taxonKey": 4409131,
+   "kingdomKey": 1,
+   "phylumKey": 44,
+   "classKey": 359,
+   "orderKey": 1459,
+   "familyKey": 5493,
+   "genusKey": 3240758,
+   "speciesKey": 4409131,
+   "acceptedTaxonKey": 4409131,
+   "scientificName": "Castor fiber Linnaeus, 1758",
+   "scientificNameAuthorship": "Linnaeus, 1758",
+   "acceptedScientificName": "Castor fiber Linnaeus, 1758",
+   "kingdom": "Animalia",
+   "phylum": "Chordata",
+   "order": "Rodentia",
+   "family": "Castoridae",
+   "genus": "Castor",
+   "species": "Castor fiber",
+   "genericName": "Castor",
+   "specificEpithet": "fiber",
+   "taxonRank": "SPECIES",
+   "taxonomicStatus": "ACCEPTED",
+   "iucnRedListCategory": "LC",
+   "decimalLatitude": 51.20474,
+   "decimalLongitude": 5.62844,
+   "coordinateUncertaintyInMeters": 30.0,
+   "continent": "EUROPE",
+   "stateProvince": "Limburg",
+   "gadm": {
+    "level0": {
+     "gid": "BEL",
+     "name": "Belgium"
+    },
+    "level1": {
+     "gid": "BEL.2_1",
+     "name": "Vlaanderen"
+    },
+    "level2": {
+     "gid": "BEL.2.2_1",
+     "name": "Limburg"
+    },
+    "level3": {
+     "gid": "BEL.2.2.2_1",
+     "name": "Maaseik"
+    }
+   },
+   "waterBody": "Lozerbroekbeek",
+   "year": 2026,
+   "month": 2,
+   "day": 24,
+   "eventDate": "2026-02-24",
+   "startDayOfYear": 55,
+   "endDayOfYear": 55,
+   "issues": [],
+   "lastInterpreted": "2026-12-17T14:13:36.803+00:00",
+   "license": "http://creativecommons.org/publicdomain/zero/1.0/legalcode",
+   "isSequenced": false,
+   "identifiers": [
+    {
+     "identifier": "823780:6a4fc653980091b524d1feb01041056a"
+    }
+   ],
+   "media": [],
+   "facts": [],
+   "relations": [],
+   "isInCluster": false,
+   "datasetID": "https://doi.org/10.15468/wquzva",
+   "datasetName": "VMM - Rat control occurrences in Flanders, Belgium",
+   "samplingProtocol": "casual observation",
+   "dnaSequenceID": [],
+   "nucleotideSequence": [],
+   "geodeticDatum": "WGS84",
+   "class": "Mammalia",
+   "countryCode": "BE",
+   "gbifRegion": "EUROPE",
+   "country": "Belgium",
+   "publishedByGbifRegion": "EUROPE",
+   "identifier": "823780:6a4fc653980091b524d1feb01041056a",
+   "eventID": "823780",
+   "municipality": "Bocholt",
+   "identificationVerificationStatus": "verified",
+   "gbifID": "6163519557",
+   "language": "en",
+   "occurrenceID": "823780:6a4fc653980091b524d1feb01041056a",
+   "type": "Event",
+   "locationRemarks": "CAT2 - waterway not navigable cat. 2",
+   "institutionCode": "VMM",
+   "locationID": "263508",
+   "accessRights": "http://www.inbo.be/en/norms-for-data-use"
+  },
+  {
+   "key": 6228212580,
+   "datasetKey": "8a863029-f435-446a-821e-275f4f641165",
+   "publishingOrgKey": "c8d737e0-2ff8-42e8-b8fc-6b805d26fc5f",
+   "installationKey": "a0e05292-3d09-4eae-9f83-02ae3516283c",
+   "hostingOrganizationKey": "c8d737e0-2ff8-42e8-b8fc-6b805d26fc5f",
+   "publishingCountry": "NL",
+   "protocol": "DWC_ARCHIVE",
+   "lastCrawled": "2026-12-15T12:03:51.903+00:00",
+   "lastParsed": "2026-12-15T16:01:41.612+00:00",
+   "crawlId": 247,
+   "extensions": {},
+   "basisOfRecord": "HUMAN_OBSERVATION",
+   "individualCount": 1,
+   "occurrenceStatus": "DETECTED",
+   "lifeStage": "Unknown",
+   "classifications": {
+    "7ddf754f-d193-4cc9-b351-99906754a03b": {
+     "usage": {
+      "key": "6PPYF",
+      "name": "Lepus europaeus Pallas, 1778",
+      "rank": "SPECIES",
+      "code": "ZOOLOGICAL",
+      "authorship": "Pallas, 1778",
+      "genericName": "Lepus",
+      "specificEpithet": "europaeus",
+      "formattedName": "<i>Lepus</i> <i>europaeus</i> Pallas, 1778"
+     },
+     "acceptedUsage": {
+      "key": "6PPYF",
+      "name": "Lepus europaeus Pallas, 1778",
+      "rank": "SPECIES",
+      "code": "ZOOLOGICAL",
+      "authorship": "Pallas, 1778",
+      "genericName": "Lepus",
+      "specificEpithet": "europaeus",
+      "formattedName": "<i>Lepus</i> <i>europaeus</i> Pallas, 1778"
+     },
+     "taxonomicStatus": "ACCEPTED",
+     "classification": [
+      {
+       "key": "CS5HF",
+       "name": "Eukaryota",
+       "rank": "DOMAIN"
+      },
+      {
+       "key": "N",
+       "name": "Animalia",
+       "rank": "KINGDOM"
+      },
+      {
+       "key": "CH2",
+       "name": "Chordata",
+       "rank": "PHYLUM"
+      },
+      {
+       "key": "8V4V3",
+       "name": "Vertebrata",
+       "rank": "SUBPHYLUM"
+      },
+      {
+       "key": "8V4V5",
+       "name": "Gnathostomata",
+       "rank": "INFRAPHYLUM"
+      },
+      {
+       "key": "8VVWB",
+       "name": "Osteichthyes",
+       "rank": "PARVPHYLUM"
+      },
+      {
+       "key": "9CK8W",
+       "name": "Tetrapoda",
+       "rank": "MEGACLASS"
+      },
+      {
+       "key": "6224G",
+       "name": "Mammalia",
+       "rank": "CLASS"
+      },
+      {
+       "key": "6226C",
+       "name": "Theria",
+       "rank": "SUBCLASS"
+      },
+      {
+       "key": "LG",
+       "name": "Eutheria",
+       "rank": "INFRACLASS"
+      },
+      {
+       "key": "3F2",
+       "name": "Lagomorpha",
+       "rank": "ORDER"
+      },
+      {
+       "key": "BX2",
+       "name": "Leporidae",
+       "rank": "FAMILY"
+      },
+      {
+       "key": "5DJG",
+       "name": "Lepus",
+       "rank": "GENUS"
+      },
+      {
+       "key": "6PPYF",
+       "name": "Lepus europaeus",
+       "rank": "SPECIES"
+      }
+     ],
+     "iucnRedListCategoryCode": "LC",
+     "environments": [],
+     "issues": []
+    },
+    "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c": {
+     "usage": {
+      "key": "7952072",
+      "name": "Lepus europaeus Pallas, 1778",
+      "rank": "SPECIES",
+      "code": "ZOOLOGICAL",
+      "authorship": "Pallas, 1778",
+      "genericName": "Lepus",
+      "specificEpithet": "europaeus",
+      "formattedName": "<i>Lepus</i> <i>europaeus</i> Pallas, 1778"
+     },
+     "acceptedUsage": {
+      "key": "7952072",
+      "name": "Lepus europaeus Pallas, 1778",
+      "rank": "SPECIES",
+      "code": "ZOOLOGICAL",
+      "authorship": "Pallas, 1778",
+      "genericName": "Lepus",
+      "specificEpithet": "europaeus",
+      "formattedName": "<i>Lepus</i> <i>europaeus</i> Pallas, 1778"
+     },
+     "taxonomicStatus": "ACCEPTED",
+     "classification": [
+      {
+       "key": "1",
+       "name": "Animalia",
+       "rank": "KINGDOM"
+      },
+      {
+       "key": "44",
+       "name": "Chordata",
+       "rank": "PHYLUM"
+      },
+      {
+       "key": "359",
+       "name": "Mammalia",
+       "rank": "CLASS"
+      },
+      {
+       "key": "785",
+       "name": "Lagomorpha",
+       "rank": "ORDER"
+      },
+      {
+       "key": "9379",
+       "name": "Leporidae",
+       "rank": "FAMILY"
+      },
+      {
+       "key": "2436691",
+       "name": "Lepus",
+       "rank": "GENUS"
+      },
+      {
+       "key": "7952072",
+       "name": "Lepus europaeus",
+       "rank": "SPECIES"
+      }
+     ],
+     "iucnRedListCategoryCode": "LC",
+     "environments": [],
+     "issues": []
+    }
+   },
+   "taxonKey": 7952072,
+   "kingdomKey": 1,
+   "phylumKey": 44,
+   "classKey": 359,
+   "orderKey": 785,
+   "familyKey": 9379,
+   "genusKey": 2436691,
+   "speciesKey": 7952072,
+   "acceptedTaxonKey": 7952072,
+   "scientificName": "Lepus europaeus Pallas, 1778",
+   "scientificNameAuthorship": "Pallas, 1778",
+   "acceptedScientificName": "Lepus europaeus Pallas, 1778",
+   "kingdom": "Animalia",
+   "phylum": "Chordata",
+   "order": "Lagomorpha",
+   "family": "Leporidae",
+   "genus": "Lepus",
+   "species": "Lepus europaeus",
+   "genericName": "Lepus",
+   "specificEpithet": "europaeus",
+   "taxonRank": "SPECIES",
+   "taxonomicStatus": "ACCEPTED",
+   "iucnRedListCategory": "LC",
+   "decimalLatitude": 51.2,
+   "decimalLongitude": 5.63,
+   "coordinateUncertaintyInMeters": 1000.0,
+   "continent": "EUROPE",
+   "stateProvince": "Limburg",
+   "gadm": {
+    "level0": {
+     "gid": "BEL",
+     "name": "Belgium"
+    },
+    "level1": {
+     "gid": "BEL.2_1",
+     "name": "Vlaanderen"
+    },
+    "level2": {
+     "gid": "BEL.2.2_1",
+     "name": "Limburg"
+    },
+    "level3": {
+     "gid": "BEL.2.2.2_1",
+     "name": "Maaseik"
+    }
+   },
+   "year": 2026,
+   "month": 3,
+   "day": 2,
+   "eventDate": "2026-03-02",
+   "startDayOfYear": 61,
+   "endDayOfYear": 61,
+   "issues": [],
+   "modified": "2026-04-20T05:14:00.000+00:00",
+   "lastInterpreted": "2026-12-15T16:01:41.612+00:00",
+   "license": "http://creativecommons.org/licenses/by-nc/4.0/legalcode",
+   "isSequenced": false,
+   "identifiers": [
+    {
+     "identifier": "393444169"
+    }
+   ],
+   "media": [],
+   "facts": [],
+   "relations": [],
+   "isInCluster": false,
+   "samplingProtocol": "unknown",
+   "dnaSequenceID": [],
+   "nucleotideSequence": [],
+   "geodeticDatum": "WGS84",
+   "class": "Mammalia",
+   "countryCode": "NL",
+   "gbifRegion": "EUROPE",
+   "country": "Netherlands",
+   "publishedByGbifRegion": "EUROPE",
+   "identifier": "393444169",
+   "vernacularName": "European Hare",
+   "habitat": "unknown",
+   "dataGeneralizations": "WGS84 coordinates generalized with formula: `coord = floor(coord * 100) / 100`",
+   "locality": "Weert - Wijffelterbroek",
+   "eventTime": "23:54",
+   "identificationVerificationStatus": "Approved | Automated",
+   "gbifID": "6228212580",
+   "occurrenceID": "https://observation.org/observation/393444169"
+  },
+  {
+   "key": 6213082474,
+   "datasetKey": "8a863029-f435-446a-821e-275f4f641165",
+   "publishingOrgKey": "c8d737e0-2ff8-42e8-b8fc-6b805d26fc5f",
+   "installationKey": "a0e05292-3d09-4eae-9f83-02ae3516283c",
+   "hostingOrganizationKey": "c8d737e0-2ff8-42e8-b8fc-6b805d26fc5f",
+   "publishingCountry": "NL",
+   "protocol": "DWC_ARCHIVE",
+   "lastCrawled": "2026-12-15T12:03:51.903+00:00",
+   "lastParsed": "2026-12-15T16:18:43.989+00:00",
+   "crawlId": 247,
+   "extensions": {},
+   "basisOfRecord": "HUMAN_OBSERVATION",
+   "individualCount": 2,
+   "occurrenceStatus": "DETECTED",
+   "lifeStage": "Adult",
+   "classifications": {
+    "7ddf754f-d193-4cc9-b351-99906754a03b": {
+     "usage": {
+      "key": "53HGR",
+      "name": "Sus scrofa Linnaeus, 1758",
+      "rank": "SPECIES",
+      "code": "ZOOLOGICAL",
+      "authorship": "Linnaeus, 1758",
+      "genericName": "Sus",
+      "specificEpithet": "scrofa",
+      "formattedName": "<i>Sus</i> <i>scrofa</i> Linnaeus, 1758"
+     },
+     "acceptedUsage": {
+      "key": "53HGR",
+      "name": "Sus scrofa Linnaeus, 1758",
+      "rank": "SPECIES",
+      "code": "ZOOLOGICAL",
+      "authorship": "Linnaeus, 1758",
+      "genericName": "Sus",
+      "specificEpithet": "scrofa",
+      "formattedName": "<i>Sus</i> <i>scrofa</i> Linnaeus, 1758"
+     },
+     "taxonomicStatus": "ACCEPTED",
+     "classification": [
+      {
+       "key": "CS5HF",
+       "name": "Eukaryota",
+       "rank": "DOMAIN"
+      },
+      {
+       "key": "N",
+       "name": "Animalia",
+       "rank": "KINGDOM"
+      },
+      {
+       "key": "CH2",
+       "name": "Chordata",
+       "rank": "PHYLUM"
+      },
+      {
+       "key": "8V4V3",
+       "name": "Vertebrata",
+       "rank": "SUBPHYLUM"
+      },
+      {
+       "key": "8V4V5",
+       "name": "Gnathostomata",
+       "rank": "INFRAPHYLUM"
+      },
+      {
+       "key": "8VVWB",
+       "name": "Osteichthyes",
+       "rank": "PARVPHYLUM"
+      },
+      {
+       "key": "9CK8W",
+       "name": "Tetrapoda",
+       "rank": "MEGACLASS"
+      },
+      {
+       "key": "6224G",
+       "name": "Mammalia",
+       "rank": "CLASS"
+      },
+      {
+       "key": "6226C",
+       "name": "Theria",
+       "rank": "SUBCLASS"
+      },
+      {
+       "key": "LG",
+       "name": "Eutheria",
+       "rank": "INFRACLASS"
+      },
+      {
+       "key": "6227M",
+       "name": "Artiodactyla",
+       "rank": "ORDER"
+      },
+      {
+       "key": "GT4",
+       "name": "Suidae",
+       "rank": "FAMILY"
+      },
+      {
+       "key": "7QGB",
+       "name": "Sus",
+       "rank": "GENUS"
+      },
+      {
+       "key": "53HGR",
+       "name": "Sus scrofa",
+       "rank": "SPECIES"
+      }
+     ],
+     "iucnRedListCategoryCode": "LC",
+     "environments": [],
+     "issues": []
+    },
+    "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c": {
+     "usage": {
+      "key": "7705930",
+      "name": "Sus scrofa Linnaeus, 1758",
+      "rank": "SPECIES",
+      "code": "ZOOLOGICAL",
+      "authorship": "Linnaeus, 1758",
+      "genericName": "Sus",
+      "specificEpithet": "scrofa",
+      "formattedName": "<i>Sus</i> <i>scrofa</i> Linnaeus, 1758"
+     },
+     "acceptedUsage": {
+      "key": "7705930",
+      "name": "Sus scrofa Linnaeus, 1758",
+      "rank": "SPECIES",
+      "code": "ZOOLOGICAL",
+      "authorship": "Linnaeus, 1758",
+      "genericName": "Sus",
+      "specificEpithet": "scrofa",
+      "formattedName": "<i>Sus</i> <i>scrofa</i> Linnaeus, 1758"
+     },
+     "taxonomicStatus": "ACCEPTED",
+     "classification": [
+      {
+       "key": "1",
+       "name": "Animalia",
+       "rank": "KINGDOM"
+      },
+      {
+       "key": "44",
+       "name": "Chordata",
+       "rank": "PHYLUM"
+      },
+      {
+       "key": "359",
+       "name": "Mammalia",
+       "rank": "CLASS"
+      },
+      {
+       "key": "731",
+       "name": "Artiodactyla",
+       "rank": "ORDER"
+      },
+      {
+       "key": "5302",
+       "name": "Suidae",
+       "rank": "FAMILY"
+      },
+      {
+       "key": "2441213",
+       "name": "Sus",
+       "rank": "GENUS"
+      },
+      {
+       "key": "7705930",
+       "name": "Sus scrofa",
+       "rank": "SPECIES"
+      }
+     ],
+     "iucnRedListCategoryCode": "LC",
+     "environments": [],
+     "issues": []
+    }
+   },
+   "taxonKey": 7705930,
+   "kingdomKey": 1,
+   "phylumKey": 44,
+   "classKey": 359,
+   "orderKey": 731,
+   "familyKey": 5302,
+   "genusKey": 2441213,
+   "speciesKey": 7705930,
+   "acceptedTaxonKey": 7705930,
+   "scientificName": "Sus scrofa Linnaeus, 1758",
+   "scientificNameAuthorship": "Linnaeus, 1758",
+   "acceptedScientificName": "Sus scrofa Linnaeus, 1758",
+   "kingdom": "Animalia",
+   "phylum": "Chordata",
+   "order": "Artiodactyla",
+   "family": "Suidae",
+   "genus": "Sus",
+   "species": "Sus scrofa",
+   "genericName": "Sus",
+   "specificEpithet": "scrofa",
+   "taxonRank": "SPECIES",
+   "taxonomicStatus": "ACCEPTED",
+   "iucnRedListCategory": "LC",
+   "decimalLatitude": 51.210128,
+   "decimalLongitude": 5.623901,
+   "coordinateUncertaintyInMeters": 5.0,
+   "continent": "EUROPE",
+   "stateProvince": "Limburg",
+   "gadm": {
+    "level0": {
+     "gid": "NLD",
+     "name": "Netherlands"
+    },
+    "level1": {
+     "gid": "NLD.7_1",
+     "name": "Limburg"
+    },
+    "level2": {
+     "gid": "NLD.7.47_1",
+     "name": "Weert"
+    }
+   },
+   "year": 2026,
+   "month": 4,
+   "day": 17,
+   "eventDate": "2026-04-17",
+   "startDayOfYear": 107,
+   "endDayOfYear": 107,
+   "issues": [],
+   "modified": "2026-04-17T21:11:00.000+00:00",
+   "lastInterpreted": "2026-12-15T16:18:43.989+00:00",
+   "license": "http://creativecommons.org/licenses/by-nc/4.0/legalcode",
+   "isSequenced": false,
+   "identifiers": [
+    {
+     "identifier": "392998253"
+    }
+   ],
+   "media": [],
+   "facts": [],
+   "relations": [],
+   "isInCluster": false,
+   "samplingProtocol": "thermal imaging scope",
+   "dnaSequenceID": [],
+   "nucleotideSequence": [],
+   "geodeticDatum": "WGS84",
+   "class": "Mammalia",
+   "countryCode": "NL",
+   "gbifRegion": "EUROPE",
+   "country": "Netherlands",
+   "publishedByGbifRegion": "EUROPE",
+   "identifier": "392998253",
+   "vernacularName": "Wild Boar",
+   "habitat": "unknown",
+   "locality": "Weert - Kettingdijk e.o.",
+   "eventTime": "22:28",
+   "identificationVerificationStatus": "Approved | Automated",
+   "gbifID": "6213082474",
+   "occurrenceID": "https://observation.org/observation/392998253"
+  },
+  {
+   "key": 6213083110,
+   "datasetKey": "8a863029-f435-446a-821e-275f4f641165",
+   "publishingOrgKey": "c8d737e0-2ff8-42e8-b8fc-6b805d26fc5f",
+   "installationKey": "a0e05292-3d09-4eae-9f83-02ae3516283c",
+   "hostingOrganizationKey": "c8d737e0-2ff8-42e8-b8fc-6b805d26fc5f",
+   "publishingCountry": "NL",
+   "protocol": "DWC_ARCHIVE",
+   "lastCrawled": "2026-12-15T12:03:51.903+00:00",
+   "lastParsed": "2026-12-15T16:01:39.312+00:00",
+   "crawlId": 247,
+   "extensions": {},
+   "basisOfRecord": "HUMAN_OBSERVATION",
+   "individualCount": 2,
+   "occurrenceStatus": "DETECTED",
+   "lifeStage": "Unknown",
+   "classifications": {
+    "7ddf754f-d193-4cc9-b351-99906754a03b": {
+     "usage": {
+      "key": "QSF3",
+      "name": "Capreolus capreolus (Linnaeus, 1758)",
+      "rank": "SPECIES",
+      "code": "ZOOLOGICAL",
+      "authorship": "(Linnaeus, 1758)",
+      "genericName": "Capreolus",
+      "specificEpithet": "capreolus",
+      "formattedName": "<i>Capreolus</i> <i>capreolus</i> (Linnaeus, 1758)"
+     },
+     "acceptedUsage": {
+      "key": "QSF3",
+      "name": "Capreolus capreolus (Linnaeus, 1758)",
+      "rank": "SPECIES",
+      "code": "ZOOLOGICAL",
+      "authorship": "(Linnaeus, 1758)",
+      "genericName": "Capreolus",
+      "specificEpithet": "capreolus",
+      "formattedName": "<i>Capreolus</i> <i>capreolus</i> (Linnaeus, 1758)"
+     },
+     "taxonomicStatus": "ACCEPTED",
+     "classification": [
+      {
+       "key": "CS5HF",
+       "name": "Eukaryota",
+       "rank": "DOMAIN"
+      },
+      {
+       "key": "N",
+       "name": "Animalia",
+       "rank": "KINGDOM"
+      },
+      {
+       "key": "CH2",
+       "name": "Chordata",
+       "rank": "PHYLUM"
+      },
+      {
+       "key": "8V4V3",
+       "name": "Vertebrata",
+       "rank": "SUBPHYLUM"
+      },
+      {
+       "key": "8V4V5",
+       "name": "Gnathostomata",
+       "rank": "INFRAPHYLUM"
+      },
+      {
+       "key": "8VVWB",
+       "name": "Osteichthyes",
+       "rank": "PARVPHYLUM"
+      },
+      {
+       "key": "9CK8W",
+       "name": "Tetrapoda",
+       "rank": "MEGACLASS"
+      },
+      {
+       "key": "6224G",
+       "name": "Mammalia",
+       "rank": "CLASS"
+      },
+      {
+       "key": "6226C",
+       "name": "Theria",
+       "rank": "SUBCLASS"
+      },
+      {
+       "key": "LG",
+       "name": "Eutheria",
+       "rank": "INFRACLASS"
+      },
+      {
+       "key": "6227M",
+       "name": "Artiodactyla",
+       "rank": "ORDER"
+      },
+      {
+       "key": "7XR",
+       "name": "Cervidae",
+       "rank": "FAMILY"
+      },
+      {
+       "key": "626SC",
+       "name": "Capreolinae",
+       "rank": "SUBFAMILY"
+      },
+      {
+       "key": "VBPK8",
+       "name": "Capreolini",
+       "rank": "TRIBE"
+      },
+      {
+       "key": "3H5R",
+       "name": "Capreolus",
+       "rank": "GENUS"
+      },
+      {
+       "key": "QSF3",
+       "name": "Capreolus capreolus",
+       "rank": "SPECIES"
+      }
+     ],
+     "iucnRedListCategoryCode": "LC",
+     "environments": [],
+     "issues": []
+    },
+    "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c": {
+     "usage": {
+      "key": "5220126",
+      "name": "Capreolus capreolus (Linnaeus, 1758)",
+      "rank": "SPECIES",
+      "code": "ZOOLOGICAL",
+      "authorship": "(Linnaeus, 1758)",
+      "genericName": "Capreolus",
+      "specificEpithet": "capreolus",
+      "formattedName": "<i>Capreolus</i> <i>capreolus</i> (Linnaeus, 1758)"
+     },
+     "acceptedUsage": {
+      "key": "5220126",
+      "name": "Capreolus capreolus (Linnaeus, 1758)",
+      "rank": "SPECIES",
+      "code": "ZOOLOGICAL",
+      "authorship": "(Linnaeus, 1758)",
+      "genericName": "Capreolus",
+      "specificEpithet": "capreolus",
+      "formattedName": "<i>Capreolus</i> <i>capreolus</i> (Linnaeus, 1758)"
+     },
+     "taxonomicStatus": "ACCEPTED",
+     "classification": [
+      {
+       "key": "1",
+       "name": "Animalia",
+       "rank": "KINGDOM"
+      },
+      {
+       "key": "44",
+       "name": "Chordata",
+       "rank": "PHYLUM"
+      },
+      {
+       "key": "359",
+       "name": "Mammalia",
+       "rank": "CLASS"
+      },
+      {
+       "key": "731",
+       "name": "Artiodactyla",
+       "rank": "ORDER"
+      },
+      {
+       "key": "5298",
+       "name": "Cervidae",
+       "rank": "FAMILY"
+      },
+      {
+       "key": "2440927",
+       "name": "Capreolus",
+       "rank": "GENUS"
+      },
+      {
+       "key": "5220126",
+       "name": "Capreolus capreolus",
+       "rank": "SPECIES"
+      }
+     ],
+     "iucnRedListCategoryCode": "LC",
+     "environments": [],
+     "issues": []
+    }
+   },
+   "taxonKey": 5220126,
+   "kingdomKey": 1,
+   "phylumKey": 44,
+   "classKey": 359,
+   "orderKey": 731,
+   "familyKey": 5298,
+   "genusKey": 2440927,
+   "speciesKey": 5220126,
+   "acceptedTaxonKey": 5220126,
+   "scientificName": "Capreolus capreolus (Linnaeus, 1758)",
+   "scientificNameAuthorship": "(Linnaeus, 1758)",
+   "acceptedScientificName": "Capreolus capreolus (Linnaeus, 1758)",
+   "kingdom": "Animalia",
+   "phylum": "Chordata",
+   "order": "Artiodactyla",
+   "family": "Cervidae",
+   "genus": "Capreolus",
+   "species": "Capreolus capreolus",
+   "genericName": "Capreolus",
+   "specificEpithet": "capreolus",
+   "taxonRank": "SPECIES",
+   "taxonomicStatus": "ACCEPTED",
+   "iucnRedListCategory": "LC",
+   "decimalLatitude": 51.216339,
+   "decimalLongitude": 5.609818,
+   "coordinateUncertaintyInMeters": 3.0,
+   "continent": "EUROPE",
+   "stateProvince": "Limburg",
+   "gadm": {
+    "level0": {
+     "gid": "NLD",
+     "name": "Netherlands"
+    },
+    "level1": {
+     "gid": "NLD.7_1",
+     "name": "Limburg"
+    },
+    "level2": {
+     "gid": "NLD.7.47_1",
+     "name": "Weert"
+    }
+   },
+   "year": 2026,
+   "month": 4,
+   "day": 12,
+   "eventDate": "2026-04-12",
+   "startDayOfYear": 102,
+   "endDayOfYear": 102,
+   "issues": [],
+   "modified": "2026-04-13T13:56:00.000+00:00",
+   "lastInterpreted": "2026-12-15T16:01:39.312+00:00",
+   "license": "http://creativecommons.org/licenses/by-nc/4.0/legalcode",
+   "isSequenced": false,
+   "identifiers": [
+    {
+     "identifier": "392217339"
+    }
+   ],
+   "media": [],
+   "facts": [],
+   "relations": [],
+   "isInCluster": false,
+   "samplingProtocol": "unknown",
+   "dnaSequenceID": [],
+   "nucleotideSequence": [],
+   "geodeticDatum": "WGS84",
+   "class": "Mammalia",
+   "countryCode": "NL",
+   "gbifRegion": "EUROPE",
+   "country": "Netherlands",
+   "publishedByGbifRegion": "EUROPE",
+   "identifier": "392217339",
+   "vernacularName": "European Roe Deer",
+   "habitat": "unknown",
+   "locality": "Weert - Laurabossen",
+   "eventTime": "20:26",
+   "identificationVerificationStatus": "Approved | Automated",
+   "gbifID": "6213083110",
+   "occurrenceID": "https://observation.org/observation/392217339"
+  },
+  {
+   "key": 6213091828,
+   "datasetKey": "8a863029-f435-446a-821e-275f4f641165",
+   "publishingOrgKey": "c8d737e0-2ff8-42e8-b8fc-6b805d26fc5f",
+   "installationKey": "a0e05292-3d09-4eae-9f83-02ae3516283c",
+   "hostingOrganizationKey": "c8d737e0-2ff8-42e8-b8fc-6b805d26fc5f",
+   "publishingCountry": "NL",
+   "protocol": "DWC_ARCHIVE",
+   "lastCrawled": "2026-12-15T12:03:51.903+00:00",
+   "lastParsed": "2026-12-15T16:24:18.981+00:00",
+   "crawlId": 247,
+   "extensions": {},
+   "basisOfRecord": "HUMAN_OBSERVATION",
+   "individualCount": 1,
+   "occurrenceStatus": "DETECTED",
+   "sex": "Female",
+   "lifeStage": "Adult",
+   "classifications": {
+    "7ddf754f-d193-4cc9-b351-99906754a03b": {
+     "usage": {
+      "key": "QSF3",
+      "name": "Capreolus capreolus (Linnaeus, 1758)",
+      "rank": "SPECIES",
+      "code": "ZOOLOGICAL",
+      "authorship": "(Linnaeus, 1758)",
+      "genericName": "Capreolus",
+      "specificEpithet": "capreolus",
+      "formattedName": "<i>Capreolus</i> <i>capreolus</i> (Linnaeus, 1758)"
+     },
+     "acceptedUsage": {
+      "key": "QSF3",
+      "name": "Capreolus capreolus (Linnaeus, 1758)",
+      "rank": "SPECIES",
+      "code": "ZOOLOGICAL",
+      "authorship": "(Linnaeus, 1758)",
+      "genericName": "Capreolus",
+      "specificEpithet": "capreolus",
+      "formattedName": "<i>Capreolus</i> <i>capreolus</i> (Linnaeus, 1758)"
+     },
+     "taxonomicStatus": "ACCEPTED",
+     "classification": [
+      {
+       "key": "CS5HF",
+       "name": "Eukaryota",
+       "rank": "DOMAIN"
+      },
+      {
+       "key": "N",
+       "name": "Animalia",
+       "rank": "KINGDOM"
+      },
+      {
+       "key": "CH2",
+       "name": "Chordata",
+       "rank": "PHYLUM"
+      },
+      {
+       "key": "8V4V3",
+       "name": "Vertebrata",
+       "rank": "SUBPHYLUM"
+      },
+      {
+       "key": "8V4V5",
+       "name": "Gnathostomata",
+       "rank": "INFRAPHYLUM"
+      },
+      {
+       "key": "8VVWB",
+       "name": "Osteichthyes",
+       "rank": "PARVPHYLUM"
+      },
+      {
+       "key": "9CK8W",
+       "name": "Tetrapoda",
+       "rank": "MEGACLASS"
+      },
+      {
+       "key": "6224G",
+       "name": "Mammalia",
+       "rank": "CLASS"
+      },
+      {
+       "key": "6226C",
+       "name": "Theria",
+       "rank": "SUBCLASS"
+      },
+      {
+       "key": "LG",
+       "name": "Eutheria",
+       "rank": "INFRACLASS"
+      },
+      {
+       "key": "6227M",
+       "name": "Artiodactyla",
+       "rank": "ORDER"
+      },
+      {
+       "key": "7XR",
+       "name": "Cervidae",
+       "rank": "FAMILY"
+      },
+      {
+       "key": "626SC",
+       "name": "Capreolinae",
+       "rank": "SUBFAMILY"
+      },
+      {
+       "key": "VBPK8",
+       "name": "Capreolini",
+       "rank": "TRIBE"
+      },
+      {
+       "key": "3H5R",
+       "name": "Capreolus",
+       "rank": "GENUS"
+      },
+      {
+       "key": "QSF3",
+       "name": "Capreolus capreolus",
+       "rank": "SPECIES"
+      }
+     ],
+     "iucnRedListCategoryCode": "LC",
+     "environments": [],
+     "issues": []
+    },
+    "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c": {
+     "usage": {
+      "key": "5220126",
+      "name": "Capreolus capreolus (Linnaeus, 1758)",
+      "rank": "SPECIES",
+      "code": "ZOOLOGICAL",
+      "authorship": "(Linnaeus, 1758)",
+      "genericName": "Capreolus",
+      "specificEpithet": "capreolus",
+      "formattedName": "<i>Capreolus</i> <i>capreolus</i> (Linnaeus, 1758)"
+     },
+     "acceptedUsage": {
+      "key": "5220126",
+      "name": "Capreolus capreolus (Linnaeus, 1758)",
+      "rank": "SPECIES",
+      "code": "ZOOLOGICAL",
+      "authorship": "(Linnaeus, 1758)",
+      "genericName": "Capreolus",
+      "specificEpithet": "capreolus",
+      "formattedName": "<i>Capreolus</i> <i>capreolus</i> (Linnaeus, 1758)"
+     },
+     "taxonomicStatus": "ACCEPTED",
+     "classification": [
+      {
+       "key": "1",
+       "name": "Animalia",
+       "rank": "KINGDOM"
+      },
+      {
+       "key": "44",
+       "name": "Chordata",
+       "rank": "PHYLUM"
+      },
+      {
+       "key": "359",
+       "name": "Mammalia",
+       "rank": "CLASS"
+      },
+      {
+       "key": "731",
+       "name": "Artiodactyla",
+       "rank": "ORDER"
+      },
+      {
+       "key": "5298",
+       "name": "Cervidae",
+       "rank": "FAMILY"
+      },
+      {
+       "key": "2440927",
+       "name": "Capreolus",
+       "rank": "GENUS"
+      },
+      {
+       "key": "5220126",
+       "name": "Capreolus capreolus",
+       "rank": "SPECIES"
+      }
+     ],
+     "iucnRedListCategoryCode": "LC",
+     "environments": [],
+     "issues": []
+    }
+   },
+   "taxonKey": 5220126,
+   "kingdomKey": 1,
+   "phylumKey": 44,
+   "classKey": 359,
+   "orderKey": 731,
+   "familyKey": 5298,
+   "genusKey": 2440927,
+   "speciesKey": 5220126,
+   "acceptedTaxonKey": 5220126,
+   "scientificName": "Capreolus capreolus (Linnaeus, 1758)",
+   "scientificNameAuthorship": "(Linnaeus, 1758)",
+   "acceptedScientificName": "Capreolus capreolus (Linnaeus, 1758)",
+   "kingdom": "Animalia",
+   "phylum": "Chordata",
+   "order": "Artiodactyla",
+   "family": "Cervidae",
+   "genus": "Capreolus",
+   "species": "Capreolus capreolus",
+   "genericName": "Capreolus",
+   "specificEpithet": "capreolus",
+   "taxonRank": "SPECIES",
+   "taxonomicStatus": "ACCEPTED",
+   "iucnRedListCategory": "LC",
+   "decimalLatitude": 51.213329,
+   "decimalLongitude": 5.625289,
+   "coordinateUncertaintyInMeters": 13.0,
+   "continent": "EUROPE",
+   "stateProvince": "Limburg",
+   "gadm": {
+    "level0": {
+     "gid": "NLD",
+     "name": "Netherlands"
+    },
+    "level1": {
+     "gid": "NLD.7_1",
+     "name": "Limburg"
+    },
+    "level2": {
+     "gid": "NLD.7.47_1",
+     "name": "Weert"
+    }
+   },
+   "year": 2026,
+   "month": 4,
+   "day": 14,
+   "eventDate": "2026-04-14",
+   "startDayOfYear": 104,
+   "endDayOfYear": 104,
+   "issues": [],
+   "modified": "2026-04-14T20:10:00.000+00:00",
+   "lastInterpreted": "2026-12-15T16:24:18.981+00:00",
+   "license": "http://creativecommons.org/licenses/by-nc/4.0/legalcode",
+   "isSequenced": false,
+   "identifiers": [
+    {
+     "identifier": "392425068"
+    }
+   ],
+   "media": [],
+   "facts": [],
+   "relations": [],
+   "isInCluster": false,
+   "samplingProtocol": "unknown",
+   "dnaSequenceID": [],
+   "nucleotideSequence": [],
+   "geodeticDatum": "WGS84",
+   "class": "Mammalia",
+   "countryCode": "NL",
+   "gbifRegion": "EUROPE",
+   "country": "Netherlands",
+   "publishedByGbifRegion": "EUROPE",
+   "identifier": "392425068",
+   "vernacularName": "European Roe Deer",
+   "habitat": "unknown",
+   "locality": "Weert - Laurabossen",
+   "eventTime": "20:22",
+   "identificationVerificationStatus": "Approved | Automated",
+   "gbifID": "6213091828",
+   "occurrenceID": "https://observation.org/observation/392425068"
+  }
+ ],
+ "facets": []
+}

@@ -1,0 +1,13 @@
+{
+ "key": "8a863029-f435-446a-821e-275f4f641165",
+ "title": "Observation.org, Nature data from around the World",
+ "license": "http://creativecommons.org/licenses/by-nc/4.0/legalcode",
+ "doi": "10.15468/5nilie",
+ "publishingOrganizationKey": "c8d737e0-2ff8-42e8-b8fc-6b805d26fc5f",
+ "type": "OCCURRENCE",
+ "citation": {
+  "text": "Observation.org (2026). Observation.org, Nature data from around the World. Occurrence dataset https://doi.org/10.15468/5nilie accessed via GBIF.org on 2026-12-18.",
+  "citationProvidedBySource": false
+ },
+ "modified": "2026-12-15T12:18:42.292+00:00"
+}

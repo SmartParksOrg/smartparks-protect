@@ -38,6 +38,10 @@ export interface LayerChoices {
    * lines and the toggled gateways mean little without the gateways on the map, so opening the
    * feature shows them and closing it hides them again, unless the person had them on. */
   gateways_for_heard?: boolean;
+  /** Public observations of the species the project follows (phase 55, decision D491): off
+   * until switched on, over the last year unless another period is chosen. */
+  observations?: boolean;
+  observations_period?: "month" | "year" | "five";
 }
 
 export const UNGROUPED_LAYER = "ungrouped";

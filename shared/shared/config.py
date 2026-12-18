@@ -69,6 +69,12 @@ class Settings(BaseSettings):
     public_url: str = Field(
         default="http://localhost:3000", description="Where links in emails point to"
     )
+    gbif_api_url: str = Field(
+        default="https://api.gbif.org",
+        description="GBIF's public API, read for the public observations of the species a "
+        "project follows (phase 55, decision D491). No account is needed. Empty switches the "
+        "observations off on this server.",
+    )
     overpass_url: str = Field(
         default=(
             "https://overpass-api.de/api/interpreter,"

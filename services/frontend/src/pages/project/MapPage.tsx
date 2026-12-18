@@ -57,6 +57,7 @@ import {
   bindEventClicks,
   bindFeatureClicks,
   bindGatewayClicks,
+  bindObservationClicks,
   bindTrackPointClicks,
   type DeviceFeatureProperties,
   ensureCoverageLayers,
@@ -68,6 +69,7 @@ import {
   ensureHeatLayer,
   ensureNetworkLocationLayers,
   ensureTrackLayers,
+  setObservationLayer,
   type EntityFeatureProperties,
   type EventFeatureProperties,
   raiseMarkers,
@@ -143,6 +145,7 @@ import {
 } from "@/components/map/proposeBox";
 import { useUnionAreas } from "@/hooks/useCombineAreas";
 import { useProposeArea } from "@/hooks/useProposeArea";
+import { ObservationsPanel } from "@/components/biodiversity/ObservationsPanel";
 import { FeaturePanel } from "@/components/map/FeaturePanel";
 import { geometryBounds } from "@/components/map/fit";
 import { isProjectSwitch, rememberProject } from "@/components/map/mapSession";
@@ -194,6 +197,12 @@ import { imprecise } from "@/lib/accuracy";
 import { circleRing } from "@/lib/geodesy";
 import { isAllProjects } from "@/lib/scope";
 import { coverageBbox } from "@/lib/bbox";
+import {
+  clickRadius,
+  observationTiles,
+  periodRange,
+  taxaOf,
+} from "@/lib/biodiversity";
 import { listParam, mergeCoverage, toggleId } from "@/lib/heard";
 import {
   useAnalysisModules,
@@ -1268,6 +1277,40 @@ export function MapPage() {
       });
     }
   });
+
+  // public observations of the species the project follows (phase 55, decision D491): this
+  // server's tiles of GBIF's records, on when the layer is and the project follows something
+  const followedTaxa = allProjects
+    ? []
+    : taxaOf(projectList.data?.items.find((p) => p.id === projectId)?.settings);
+  const observationsOn =
+    Boolean(layers.observations) && followedTaxa.length > 0;
+  const observationsPeriod = layers.observations_period ?? "year";
+  const [observed, setObserved] = useState<{
+    lon: number;
+    lat: number;
+    radius: number;
+  } | null>(null);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    setObservationLayer(
+      map,
+      observationsOn
+        ? observationTiles(
+            window.location.origin,
+            projectId,
+            observationsPeriod,
+          )
+        : null,
+    );
+    if (!observationsOn) return;
+    return bindObservationClicks(map, (lon, lat) =>
+      setObserved({ lon, lat, radius: clickRadius(map.getZoom()) }),
+    );
+    // the list of taxa is part of the tile's question on the server; a change of the list
+    // shows after a reload of the page
+  }, [mapRef, ready, observationsOn, observationsPeriod, projectId]);
 
   // layers, once per map style
   useEffect(() => {
@@ -2436,6 +2479,7 @@ export function MapPage() {
             }
             onRetryCoverage={() => void coverage.refetch()}
             coverageLoading={layers.coverage && coverage.isFetching}
+            followedTaxa={followedTaxa.length}
             choices={layers}
             focusName={focusName}
             onEndFocus={() => setFocus(null)}
@@ -2728,6 +2772,16 @@ export function MapPage() {
               onClose={() => selectFeature(null)}
             />
           )}
+        {observed && observationsOn && (
+          <ObservationsPanel
+            projectId={projectId}
+            lon={observed.lon}
+            lat={observed.lat}
+            radius={observed.radius}
+            {...periodRange(observationsPeriod)}
+            onClose={() => setObserved(null)}
+          />
+        )}
       </div>
       <SaveFeatureDialog
         open={saveOpen}

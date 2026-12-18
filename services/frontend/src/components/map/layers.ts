@@ -32,6 +32,7 @@ export const SOURCES = {
   network_locations: "network-locations",
   entity_accuracy: "entity-accuracy",
   device_accuracy: "device-accuracy",
+  observations: "observations",
 } as const;
 
 /** Source ids a base map style brings along; ours must never collide with them, or an ensure
@@ -316,6 +317,8 @@ export const CLICK_RANKS: readonly (readonly string[])[] = [
   ["event-markers"],
   ["track-point-selected", "track-points"],
   ["gateway-markers"],
+  // a public observation inside an area is what was meant, not the area around it
+  ["observations"],
   ["features-fill", "features-line", "features-point"],
 ];
 
@@ -1514,4 +1517,80 @@ export function raiseMarkers(map: MapLibreMap): void {
   for (const id of MARKER_LAYERS) {
     if (map.getLayer(id)) map.moveLayer(id);
   }
+}
+
+/** Public observations of the species a project follows (phase 55, decision D491): GBIF's
+ * records as this server's vector tiles, a circle per cell sized by how many records it holds.
+ * `tiles` is the tile address, or null to take the layer off the map. The source names GBIF in
+ * the map's attribution while it is there. */
+export function setObservationLayer(
+  map: MapLibreMap,
+  tiles: string | null,
+): void {
+  const existing = map.getSource(SOURCES.observations) as
+    | (GeoJSONSource & {
+        setTiles?: (tiles: string[]) => void;
+        tiles?: string[];
+      })
+    | undefined;
+  if (tiles === null) {
+    if (map.getLayer("observations")) map.removeLayer("observations");
+    if (existing) map.removeSource(SOURCES.observations);
+    return;
+  }
+  if (existing) {
+    if (existing.tiles?.[0] !== tiles) existing.setTiles?.([tiles]);
+    return;
+  }
+  map.addSource(SOURCES.observations, {
+    type: "vector",
+    tiles: [tiles],
+    minzoom: 0,
+    maxzoom: 14,
+    attribution:
+      '<a href="https://www.gbif.org" target="_blank" rel="noreferrer">GBIF.org</a>',
+  });
+  map.addLayer(
+    {
+      id: "observations",
+      type: "circle",
+      source: SOURCES.observations,
+      "source-layer": "occurrence",
+      paint: {
+        "circle-radius": [
+          "interpolate",
+          ["linear"],
+          ["sqrt", ["coalesce", ["get", "total"], 1]],
+          1,
+          4,
+          10,
+          9,
+          40,
+          16,
+        ],
+        "circle-color": "#b45309",
+        "circle-opacity": 0.55,
+        "circle-stroke-color": "#ffffff",
+        "circle-stroke-width": 1,
+      },
+    },
+    map.getLayer("entity-clusters") ? "entity-clusters" : undefined,
+  );
+}
+
+/** Bind the click on an observation cell; the returned function unbinds it. A click that
+ * something of the project's own answers (an entity, a device) is left to that. */
+export function bindObservationClicks(
+  map: MapLibreMap,
+  onClick: (lon: number, lat: number, total: number) => void,
+): () => void {
+  const handler = (e: MapLayerMouseEvent) => {
+    if (yieldsClick(map, e.point, "observations")) return;
+    const total = Number(e.features?.[0]?.properties?.total ?? 0);
+    onClick(e.lngLat.lng, e.lngLat.lat, total);
+  };
+  map.on("click", "observations", handler);
+  return () => {
+    map.off("click", "observations", handler);
+  };
 }

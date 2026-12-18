@@ -100,6 +100,7 @@ nav:
       - EarthRanger via Gundi: integrations/earthranger-gundi/index.md
       - EarthRanger direct API: integrations/earthranger/index.md
       - WildlifeNL: integrations/wildlifenl/index.md
+      - GBIF (public observations): integrations/gbif/index.md
       - FerusTracker: integrations/ferustracker/index.md
   - Analytics:
       - analytics/index.md

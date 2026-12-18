@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { SpeciesListCard } from "@/components/biodiversity/SpeciesListCard";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
@@ -227,6 +228,7 @@ export function ProjectSettingsPage() {
           </CardContent>
         </Card>
         <EntityTypesCard projectId={projectId} />
+        <SpeciesListCard projectId={projectId} />
         <IconsCard projectId={projectId} />
         <Card>
           <CardHeader>

@@ -1,0 +1,44 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  clickRadius,
+  observationTiles,
+  periodRange,
+  taxaOf,
+  TAXA_KEY,
+} from "@/lib/biodiversity";
+
+describe("public observations (phase 55)", () => {
+  it("reads the followed taxa from a project's settings", () => {
+    const wolf = {
+      key: 5219173,
+      name: "Wolf",
+      scientific_name: "Canis lupus",
+      rank: "SPECIES",
+    };
+    expect(taxaOf({ [TAXA_KEY]: [wolf] })).toEqual([wolf]);
+    expect(taxaOf({})).toEqual([]);
+    expect(taxaOf(null)).toEqual([]);
+  });
+
+  it("asks whole days, so a day's questions are the same", () => {
+    const now = new Date("2026-12-18T15:42:00Z");
+    expect(periodRange("month", now)).toEqual({
+      from: "2026-11-18",
+      to: "2026-12-18",
+    });
+    expect(periodRange("year", now)).toEqual({
+      from: "2025-12-18",
+      to: "2026-12-18",
+    });
+    expect(observationTiles("https://x", "p1", "year", now)).toBe(
+      "https://x/api/v1/projects/p1/biodiversity/tiles/{z}/{x}/{y}.mvt?from=2025-12-18&to=2026-12-18",
+    );
+  });
+
+  it("lists records around a click, wider when zoomed out", () => {
+    expect(clickRadius(15)).toBe(100);
+    expect(clickRadius(11)).toBe(1000);
+    expect(clickRadius(6)).toBe(3000);
+  });
+});

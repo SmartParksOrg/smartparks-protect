@@ -1,0 +1,62 @@
+/**
+ * Public species observations from GBIF (phase 55, decision D491): the taxa a project follows,
+ * kept in its settings by a project admin, and the periods the map layer and an area's card
+ * look back over.
+ */
+
+export const TAXA_KEY = "gbif_taxa";
+/** The most taxa a project follows, as the server enforces. */
+export const MAX_TAXA = 50;
+
+export interface Taxon {
+  key: number;
+  name: string;
+  scientific_name: string;
+  rank: string;
+}
+
+/** The taxa a project follows, in its order; none when the setting is absent. */
+export function taxaOf(settings: unknown): Taxon[] {
+  const raw = (settings as Record<string, unknown> | null | undefined)?.[
+    TAXA_KEY
+  ];
+  return Array.isArray(raw) ? (raw as Taxon[]) : [];
+}
+
+export type Period = "month" | "year" | "five";
+
+export const PERIODS: Period[] = ["month", "year", "five"];
+
+const DAYS: Record<Period, number> = { month: 30, year: 365, five: 1825 };
+
+/** A period as the two dates the server takes, ending today. Whole days, so every tile and
+ * read of a day asks the same question and the server's cache answers. */
+export function periodRange(
+  period: Period,
+  now: Date = new Date(),
+): { from: string; to: string } {
+  const to = now.toISOString().slice(0, 10);
+  const from = new Date(now.getTime() - DAYS[period] * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+  return { from, to };
+}
+
+/** The tile address of a project's observations over a period, for a MapLibre source. */
+export function observationTiles(
+  origin: string,
+  projectId: string,
+  period: Period,
+  now: Date = new Date(),
+): string {
+  const { from, to } = periodRange(period, now);
+  return `${origin}/api/v1/projects/${projectId}/biodiversity/tiles/{z}/{x}/{y}.mvt?from=${from}&to=${to}`;
+}
+
+/** How far around a click records are listed: wider when the map shows more ground. */
+export function clickRadius(zoom: number): number {
+  if (zoom >= 14) return 100;
+  if (zoom >= 12) return 300;
+  if (zoom >= 10) return 1000;
+  return 3000;
+}

@@ -39,6 +39,7 @@ from protect_api.schemas.access import (
 )
 from protect_api.visibility import scope_is_empty
 from shared.analysis import project_modules
+from shared.biodiversity import check_taxa
 from shared.config import get_settings
 from shared.database import get_session
 from shared.enums import Role
@@ -213,6 +214,11 @@ async def update_project(
     archiving = "archived_at" in body.model_fields_set
     if archiving and not context.is_server_admin:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only a server admin archives a project")
+    if body.settings is not None and (problem := check_taxa(body.settings)) is not None:
+        # the species a project follows (phase 55): a list GBIF's reads can take
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, f"The followed species: {problem}"
+        )
     was_archived = context.project.archived_at is not None
     changed = apply_patch(context.project, body)
     await flush_or_409(session, "Project")

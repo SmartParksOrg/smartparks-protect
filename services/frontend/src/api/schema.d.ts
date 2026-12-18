@@ -5709,6 +5709,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/biodiversity/species-search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Species
+         * @description Species and groups by a name, for the project's list: Dutch, English or scientific.
+         */
+        get: operations["search_species_api_v1_projects__project_id__biodiversity_species_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/biodiversity/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suggest Species
+         * @description The species seen most around the project's features in the last two years, for the list:
+         *     what is there to choose, in the reader's language. Empty when the project has no features.
+         */
+        get: operations["suggest_species_api_v1_projects__project_id__biodiversity_suggestions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/biodiversity/tiles/{z}/{x}/{y}.mvt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Observations Tile
+         * @description GBIF's records of the project's taxa as a vector tile (layer `occurrence`, a point per
+         *     cell with its `total`), fetched by this server so GBIF does not see who looks where, and
+         *     kept a day. Empty when the project follows nothing or GBIF does not answer.
+         */
+        get: operations["observations_tile_api_v1_projects__project_id__biodiversity_tiles__z___x___y__mvt_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/biodiversity/near": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Observations Near
+         * @description The records of the project's taxa near a point: what a click on the layer lists.
+         */
+        get: operations["observations_near_api_v1_projects__project_id__biodiversity_near_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/features/{feature_id}/species": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Feature Species
+         * @description The followed species seen in an area over a period: a count per species with its
+         *     red-list code, and the datasets with their licences for the attribution.
+         */
+        get: operations["feature_species_api_v1_projects__project_id__features__feature_id__species_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/integrations/connectors": {
         parameters: {
             query?: never;
@@ -7309,6 +7413,32 @@ export interface components {
             status: string;
             /** Link */
             link?: string | null;
+        };
+        /**
+         * AreaSpeciesRead
+         * @description The followed species seen in an area over a period, with where the records come from.
+         */
+        AreaSpeciesRead: {
+            /**
+             * Date From
+             * Format: date
+             */
+            date_from: string;
+            /**
+             * Date To
+             * Format: date
+             */
+            date_to: string;
+            /** Total */
+            total: number;
+            /** Species */
+            species: components["schemas"]["SpeciesCountRead"][];
+            /** Datasets */
+            datasets: components["schemas"]["DatasetRead"][];
+            /** Attribution */
+            attribution: string;
+            /** Gbif Url */
+            gbif_url: string;
         };
         /**
          * AssignmentChange
@@ -9268,6 +9398,19 @@ export interface components {
             channels?: {
                 [key: string]: boolean;
             } | null;
+        };
+        /** DatasetRead */
+        DatasetRead: {
+            /** Key */
+            key: string;
+            /** Title */
+            title: string;
+            /** Licence */
+            licence: string;
+            /** Doi */
+            doi: string | null;
+            /** Count */
+            count: number;
         };
         /** DeadLetter */
         DeadLetter: {
@@ -15856,6 +15999,31 @@ export interface components {
             /** Trace Id */
             trace_id: string | null;
         };
+        /** RecordRead */
+        RecordRead: {
+            /** Key */
+            key: number;
+            /** Name */
+            name: string;
+            /** Scientific Name */
+            scientific_name: string;
+            /** Event Date */
+            event_date: string | null;
+            /** Lon */
+            lon: number;
+            /** Lat */
+            lat: number;
+            /** Uncertainty M */
+            uncertainty_m: number | null;
+            /** Dataset */
+            dataset: string;
+            /** Licence */
+            licence: string;
+            /** Red List */
+            red_list: string | null;
+            /** Url */
+            url: string;
+        };
         /**
          * RecordRow
          * @description One moment of one device: the effective time, the position if the moment has one, the
@@ -16906,6 +17074,34 @@ export interface components {
             events_last_hour: number;
             /** Last Event At */
             last_event_at: string | null;
+        };
+        /** SpeciesCountRead */
+        SpeciesCountRead: {
+            /** Key */
+            key: number;
+            /** Name */
+            name: string;
+            /** Scientific Name */
+            scientific_name: string;
+            /** Count */
+            count: number;
+            /** Red List */
+            red_list: string | null;
+        };
+        /** SpeciesHitRead */
+        SpeciesHitRead: {
+            /** Key */
+            key: number;
+            /** Name */
+            name: string;
+            /** Scientific Name */
+            scientific_name: string;
+            /** Rank */
+            rank: string;
+            /** Group */
+            group?: string | null;
+            /** Count */
+            count?: number | null;
         };
         /** StepRead */
         StepRead: {
@@ -29577,6 +29773,185 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FeatureRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_species_api_v1_projects__project_id__biodiversity_species_search_get: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: {
+                "Accept-Language"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeciesHitRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suggest_species_api_v1_projects__project_id__biodiversity_suggestions_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Accept-Language"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeciesHitRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    observations_tile_api_v1_projects__project_id__biodiversity_tiles__z___x___y__mvt_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: never;
+            path: {
+                z: number;
+                x: number;
+                y: number;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    observations_near_api_v1_projects__project_id__biodiversity_near_get: {
+        parameters: {
+            query: {
+                lon: number;
+                lat: number;
+                radius_m?: number;
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: {
+                "Accept-Language"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    feature_species_api_v1_projects__project_id__features__feature_id__species_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: {
+                "Accept-Language"?: string | null;
+            };
+            path: {
+                feature_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AreaSpeciesRead"];
                 };
             };
             /** @description Validation Error */
