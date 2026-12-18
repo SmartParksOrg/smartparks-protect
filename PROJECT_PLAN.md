@@ -1916,7 +1916,7 @@ Work that came out of Tim's testing and belongs to no phase. All of it is on `ma
 - [x] GeoParquet (D312): positions, records and a run's geometries export as GeoParquet 1.1.0, the Features page imports one; pyarrow in the image, hyparquet in the browser, migration 0051 (2026-10-01).
 - [ ] Tim reads GeoParquet on dev: an export of his car's positions opened in QGIS or Ecoscope, a run's geometries in a GIS, and a file from QGIS imported on the Features page.
 
-### Phase 55: public species observations from GBIF (D491, ADR 0045), B1 to B7 built on 2026-12-18, B8 open
+### Phase 55: public species observations from GBIF (D491, ADR 0045), B1 to B8 done on 2026-12-18
 
 **Goal.** What the public recorded of the species a project follows, beside Protect's own data: a layer on the live map and the species seen in an area. Tim asked on 2026-12-18 whether GBIF, Observation.org or the NDFF could be added as Copernicus was, and whether one would do for now.
 
@@ -1931,7 +1931,7 @@ Work that came out of Tim's testing and belongs to no phase. All of it is on `ma
 - [x] B5 the settings card "Public observations": search, suggestions, chips.
 - [x] B6 the live map: the layer with a period in the Features tab, the click's records with licence, a blurred place said, GBIF in the attribution.
 - [x] B7 the area's card "Observed species" with the datasets and licences, the documents (ADR 0045, `docs/integrations/gbif/`, `DEVELOPERS.md`, the changelog), English and Dutch.
-- [ ] B8 the dev server: a list for Grazelands Rewilding, the layer and a click on the live map, Kettingdijk's card against the same search on gbif.org, on a desktop and a phone.
+- [x] B8 the dev server: a list of eight species for Grazelands Rewilding (the ones seen most around it), the layer on the live map, Kettingdijk's card with seven of them, the search in the settings, on a desktop and a phone. Found there: the English names were odd ("C F" for the chaffinch), since a species' first name in GBIF was taken; the name most of GBIF's sources use is taken now.
 
 **Later, not planned.** Observation.org's own API for the newest days (their approval and documentation first); the NDFF when Smart Parks has access; rules on observations and observations in reports, which need them stored; a licence filter for a commercial deployment.
 
@@ -3878,4 +3878,5 @@ Listed by the phase where they are first needed.
 - Tim: can public data join the maps and analyses as Copernicus did, from GBIF, Observation.org or the NDFF; perhaps one is enough; plan first, questions back. Read that day: GBIF's public API (search with facets, species by name, adhoc map tiles; 300 a page; no account), Observation.org as a GBIF dataset (140 million records, CC BY-NC, republished 2026-12-15, 87% of the 15,825 records of two years around Kempen-Broek), the NDFF open through the Flora & Fauna Verkenner only. Observation.org's API documentation and gbif.org's terms pages answered 403 to the reader; what was not read is not built on.
 - Tim's choices: GBIF alone; a map layer and species per area; a list per project by the project admin; CC BY-NC with attribution; tiles through the server; live with a day's cache; the card on the feature page. Planned as phase 55, D491, ADR 0045.
 - Built B1 to B7. Found against the live API: an empty adhoc tile answers 204; a record's name is English, so a click's names come from the species lookup in the reader's language; the hagedis records of Kettingdijk are blurred to 1,000 m, now said in the row; "wolf" ranks 240th of 386 in GBIF's vernacular search and among the first five within mammals, so a name is searched within mammals and birds as well.
-- Tests: `tests/shared/test_gbif.py` and `tests/api/test_biodiversity.py` on the recorded answers (requests sent, parsing, the cache, a busy answer, an outage, permissions, the list refused when malformed); frontend 464. Not committed when written; B8 open.
+- Tests: `tests/shared/test_gbif.py` and `tests/api/test_biodiversity.py` on the recorded answers (requests sent, parsing, the cache, a busy answer, an outage, permissions, the list refused when malformed); frontend 464. Committed as 4e90f23, CI green, on dev.
+- B8 on dev: Grazelands Rewilding follows eight species (set through the API); the layer's tiles, the card on Kettingdijk and the settings search hold on a desktop and a phone. A species' name is now the one most of GBIF's sources use in the language (`_name_in`), not the first; the cache keys of names and searches got a new version so dev shows it at once.

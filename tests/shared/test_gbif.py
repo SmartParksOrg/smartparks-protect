@@ -177,3 +177,20 @@ def test_licences_in_words_and_the_projects_list() -> None:
     assert project_taxa({}) == [] and check_taxa(None) is None
     assert check_taxa({TAXA_KEY: [{"key": "wolf"}]}) is not None
     assert check_taxa({TAXA_KEY: [dict(wolf, key=i + 1) for i in range(51)]}) is not None
+
+
+def test_the_name_most_sources_use_is_the_name() -> None:
+    names = [
+        {"vernacularName": "C F", "language": "eng"},
+        {"vernacularName": "Common Chaffinch", "language": "eng"},
+        {"vernacularName": "common chaffinch", "language": "eng"},
+        {"vernacularName": "Chaffinch", "language": "eng"},
+        {"vernacularName": "vink", "language": "nld"},
+        {"vernacularName": "Vink", "language": "nld"},
+    ]
+    assert gbif._name_in(names, "en") == "Common Chaffinch"
+    assert gbif._name_in(names, "nl") == "Vink"
+    assert (
+        gbif._name_in(names, "de") == "Common Chaffinch"
+    )  # English where the language is not kept
+    assert gbif._name_in([], "nl") is None

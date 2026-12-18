@@ -139,7 +139,7 @@ async def _species_card(key: int, lang: str) -> dict[str, Any]:
             "red_list": code,
         }
 
-    card: dict[str, Any] = await cached_json(cache_key("species", key, lang), read)
+    card: dict[str, Any] = await cached_json(cache_key("species-v2", key, lang), read)
     return card
 
 
@@ -179,7 +179,7 @@ async def search_species(
     _enabled()
     try:
         hits = await cached_json(
-            cache_key("search", q.strip().lower(), lang),
+            cache_key("search-v2", q.strip().lower(), lang),
             lambda: _search(q, lang),
         )
     except ApplicationError as error:

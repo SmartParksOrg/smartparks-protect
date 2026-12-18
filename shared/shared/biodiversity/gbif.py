@@ -142,11 +142,24 @@ class SpeciesHit:
 
 
 def _name_in(names: Sequence[dict[str, Any]], language: str) -> str | None:
+    """A taxon's name in the language: the one most of GBIF's sources use. A species carries
+    tens of names from as many checklists, and the first is as likely an oddity ("C F" for the
+    chaffinch, "Domesticated Geese" for the greylag goose, seen 2026-12-18) as the usual name."""
     wanted = LANGUAGES.get(language, "eng")
+    counts: dict[str, int] = {}
+    spelling: dict[str, str] = {}
     for entry in names:
-        if entry.get("language") == wanted and entry.get("vernacularName"):
-            return str(entry["vernacularName"])
-    return None
+        name = str(entry.get("vernacularName") or "").strip()
+        if entry.get("language") != wanted or not name:
+            continue
+        key = name.lower()
+        counts[key] = counts.get(key, 0) + 1
+        spelling.setdefault(key, name)
+    if not counts:
+        return None
+    usual = max(counts, key=lambda key: counts[key])  # the first seen wins a tie
+    chosen = spelling[usual]
+    return chosen[:1].upper() + chosen[1:]
 
 
 #: GBIF's keys of the classes people most often follow, mammals and birds: a vernacular name is
