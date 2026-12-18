@@ -194,3 +194,25 @@ def test_the_name_most_sources_use_is_the_name() -> None:
         gbif._name_in(names, "de") == "Common Chaffinch"
     )  # English where the language is not kept
     assert gbif._name_in([], "nl") is None
+
+
+@pytest.mark.asyncio
+async def test_a_tile_and_a_click_inside_an_area_alone(server: Gbif) -> None:
+    from shapely.geometry import box
+
+    zone = box(5.60, 51.205, 5.62, 51.215)
+    west, south, east, north = gbif.tile_bounds(12, 2111, 1367)
+    assert west < 5.61 < east and south < 51.21 < north
+    await gbif.adhoc_tile(12, 2111, 1367, [359], FROM, TO, gbif.area_wkt(zone))
+    assert server.asked[-1].params["geometry"].startswith("POLYGON")
+    # a click at the zone's edge asks for the part of its circle that lies inside
+    await gbif.occurrences_near(5.62, 51.21, 500, [359], FROM, TO, within=zone)
+    asked = server.asked[-1].params
+    assert "decimalLatitude" not in asked
+    from shapely import wkt
+
+    assert wkt.loads(asked["geometry"]).bounds[2] == pytest.approx(5.62)
+    # a click outside it asks nothing
+    before = len(server.asked)
+    assert await gbif.occurrences_near(5.9, 51.21, 500, [359], FROM, TO, within=zone) == []
+    assert len(server.asked) == before

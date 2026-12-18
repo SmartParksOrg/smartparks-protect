@@ -39,7 +39,7 @@ from protect_api.schemas.access import (
 )
 from protect_api.visibility import scope_is_empty
 from shared.analysis import project_modules
-from shared.biodiversity import check_taxa
+from shared.biodiversity import check_taxa, project_areas
 from shared.config import get_settings
 from shared.database import get_session
 from shared.enums import Role
@@ -48,6 +48,7 @@ from shared.models import (
     Device,
     DeviceProjectAssignment,
     Entity,
+    Feature,
     Group,
     Invitation,
     Project,
@@ -219,6 +220,22 @@ async def update_project(
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT, f"The followed species: {problem}"
         )
+    if body.settings is not None and (areas := project_areas(body.settings)):
+        # the areas its map shows them in: zones and geofences of this project
+        known = (
+            await session.scalars(
+                select(Feature.id).where(
+                    Feature.project_id == context.project.id,
+                    Feature.id.in_(areas),
+                    func.ST_Dimension(Feature.geom) == 2,
+                )
+            )
+        ).all()
+        if len(set(known)) != len(set(areas)):
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "The areas of the observations are zones or geofences of this project",
+            )
     was_archived = context.project.archived_at is not None
     changed = apply_patch(context.project, body)
     await flush_or_409(session, "Project")

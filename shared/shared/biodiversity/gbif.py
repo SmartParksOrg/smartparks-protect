@@ -25,6 +25,7 @@ import httpx
 from shapely.geometry import MultiPolygon, Polygon, box
 from shapely.geometry.base import BaseGeometry
 from shapely.geometry.polygon import orient
+from shapely.ops import unary_union
 
 from shared.config import get_settings
 from shared.enums import ErrorCode
@@ -338,14 +339,26 @@ async def occurrences_near(
     date_from: date,
     date_to: date,
     limit: int = 50,
+    within: BaseGeometry | None = None,
 ) -> list[Record]:
     """The records of the taxa within about `radius_m` of a point over the period, newest
-    first as GBIF orders them, at most `limit`."""
-    dlat = radius_m / 110_574.0
-    dlon = radius_m / (111_320.0 * max(math.cos(math.radians(lat)), 0.01))
+    first as GBIF orders them, at most `limit`; inside `within` alone when given."""
+    west, south, east, north = around(lon, lat, radius_m)
+    if within is None:
+        place = [
+            ("decimalLatitude", f"{south:.6f},{north:.6f}"),
+            ("decimalLongitude", f"{west:.6f},{east:.6f}"),
+        ]
+    else:
+        ground = within.intersection(box(west, south, east, north))
+        ground = unary_union(
+            [g for g in getattr(ground, "geoms", [ground]) if g.geom_type.endswith("Polygon")]
+        )
+        if ground.is_empty:
+            return []
+        place = [("geometry", area_wkt(ground))]
     params = [
-        ("decimalLatitude", f"{lat - dlat:.6f},{lat + dlat:.6f}"),
-        ("decimalLongitude", f"{lon - dlon:.6f},{lon + dlon:.6f}"),
+        *place,
         ("eventDate", period(date_from, date_to)),
         ("hasCoordinate", "true"),
         ("limit", str(limit)),
@@ -359,15 +372,39 @@ async def occurrences_near(
     ]
 
 
+def around(lon: float, lat: float, radius_m: float) -> tuple[float, float, float, float]:
+    """The box about `radius_m` around a point: west, south, east, north."""
+    dlat = radius_m / 110_574.0
+    dlon = radius_m / (111_320.0 * max(math.cos(math.radians(lat)), 0.01))
+    return lon - dlon, lat - dlat, lon + dlon, lat + dlat
+
+
+def tile_bounds(z: int, x: int, y: int) -> tuple[float, float, float, float]:
+    """A web map tile's ground: west, south, east, north in degrees."""
+
+    def lat(row: int) -> float:
+        return math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * row / 2**z))))
+
+    return x / 2**z * 360 - 180, lat(y + 1), (x + 1) / 2**z * 360 - 180, lat(y)
+
+
 async def adhoc_tile(
-    z: int, x: int, y: int, taxon_keys: Sequence[int], date_from: date, date_to: date
+    z: int,
+    x: int,
+    y: int,
+    taxon_keys: Sequence[int],
+    date_from: date,
+    date_to: date,
+    wkt: str | None = None,
 ) -> bytes:
     """The map tile of the taxa's records over the period: Mapbox vector tile, layer
-    `occurrence`, a point per cell with its `total`."""
+    `occurrence`, a point per cell with its `total`. With `wkt` the records inside that area
+    alone (GBIF's tiles take the search's `geometry`, checked 2026-12-18)."""
     params = [
         ("srs", "EPSG:3857"),
         ("mode", "GEO_CENTROID"),
         ("eventDate", period(date_from, date_to)),
+        *([("geometry", wkt)] if wkt else []),
         *[("taxonKey", str(k)) for k in taxon_keys],
     ]
     response = await _get(f"/v2/map/occurrence/adhoc/{z}/{x}/{y}.mvt", params)

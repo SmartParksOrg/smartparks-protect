@@ -16,6 +16,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from geoalchemy2.shape import to_shape
 from pydantic import BaseModel
 from shapely.geometry import box
+from shapely.geometry.base import BaseGeometry
 from shapely.ops import unary_union
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -23,7 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from protect_api.deps import ProjectContext, language, require_permission
 from protect_api.routers.entities import _project_feature
 from protect_api.upstream import UPSTREAM_FAILED
-from shared.biodiversity import Taxon, gbif, project_taxa
+from shared.biodiversity import Taxon, gbif, project_areas, project_taxa
 from shared.biodiversity.cache import cache_key, cached_bytes, cached_json
 from shared.config import get_settings
 from shared.database import get_session
@@ -122,6 +123,23 @@ def _period(date_from: date | None, date_to: date | None) -> tuple[date, date]:
 
 def _taxa(context: ProjectContext) -> list[Taxon]:
     return project_taxa(context.project.settings)
+
+
+async def _areas(session: AsyncSession, context: ProjectContext) -> BaseGeometry | None:
+    """The ground the project's map shows observations on: its named zones and geofences as one
+    shape, or None when it names none (a deleted feature simply no longer counts)."""
+    ids = project_areas(context.project.settings)
+    if not ids:
+        return None
+    geoms = (
+        await session.scalars(
+            select(Feature.geom).where(
+                Feature.project_id == context.project.id, Feature.id.in_(ids)
+            )
+        )
+    ).all()
+    shapes = [s for s in map(to_shape, geoms) if s.geom_type in ("Polygon", "MultiPolygon")]
+    return unary_union(shapes) if shapes else None
 
 
 async def _species_card(key: int, lang: str) -> dict[str, Any]:
@@ -262,20 +280,29 @@ async def observations_tile(
     date_from: date | None = Query(default=None, alias="from"),
     date_to: date | None = Query(default=None, alias="to"),
     context: ProjectContext = Depends(require_permission(Permission.PROJECT_READ)),
+    session: AsyncSession = Depends(get_session),
 ) -> Response:
-    """GBIF's records of the project's taxa as a vector tile (layer `occurrence`, a point per
-    cell with its `total`), fetched by this server so GBIF does not see who looks where, and
-    kept a day. Empty when the project follows nothing or GBIF does not answer."""
+    """GBIF's records of the project's taxa inside the project's named areas as a vector tile
+    (layer `occurrence`, a point per cell with its `total`), fetched by this server so GBIF
+    does not see who looks where, and kept a day. Empty, and no question to GBIF, when the
+    project follows nothing, names no area or the tile lies outside its areas; empty too when
+    GBIF does not answer."""
     if not (0 <= z <= 22) or not (0 <= x < 2**z) or not (0 <= y < 2**z):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Tile out of range")
     start, end = _period(date_from, date_to)
     keys = sorted(t.key for t in _taxa(context))
     tile = b""
-    if keys and get_settings().gbif_api_url.strip():
+    areas = await _areas(session, context) if keys else None
+    if (
+        areas is not None
+        and get_settings().gbif_api_url.strip()
+        and areas.intersects(box(*gbif.tile_bounds(z, x, y)))
+    ):
+        wkt = gbif.area_wkt(areas)
         try:
             tile = await cached_bytes(
-                cache_key("tile", z, x, y, keys, start, end),
-                lambda: gbif.adhoc_tile(z, x, y, keys, start, end),
+                cache_key("tile", z, x, y, keys, start, end, wkt),
+                lambda: gbif.adhoc_tile(z, x, y, keys, start, end, wkt),
             )
         except ApplicationError as error:
             log.warning("gbif tile unavailable", reason=error.message)
@@ -295,17 +322,20 @@ async def observations_near(
     date_to: date | None = Query(default=None, alias="to"),
     lang: str = Depends(language),
     context: ProjectContext = Depends(require_permission(Permission.PROJECT_READ)),
+    session: AsyncSession = Depends(get_session),
 ) -> list[RecordRead]:
-    """The records of the project's taxa near a point: what a click on the layer lists."""
+    """The records of the project's taxa near a point, inside the project's named areas: what
+    a click on the layer lists."""
     _enabled()
     start, end = _period(date_from, date_to)
     keys = sorted(t.key for t in _taxa(context))
-    if not keys:
+    areas = await _areas(session, context) if keys else None
+    if areas is None:
         return []
     try:
         rows = await cached_json(
-            cache_key("near", round(lon, 5), round(lat, 5), radius_m, keys, start, end),
-            lambda: _near(lon, lat, radius_m, keys, start, end),
+            cache_key("near", round(lon, 5), round(lat, 5), radius_m, keys, start, end, areas.wkt),
+            lambda: _near(lon, lat, radius_m, keys, start, end, areas),
         )
     except ApplicationError as error:
         raise HTTPException(UPSTREAM_FAILED, error.message) from error
@@ -326,9 +356,17 @@ async def observations_near(
 
 
 async def _near(
-    lon: float, lat: float, radius_m: float, keys: list[int], start: date, end: date
+    lon: float,
+    lat: float,
+    radius_m: float,
+    keys: list[int],
+    start: date,
+    end: date,
+    areas: BaseGeometry,
 ) -> list[dict[str, Any]]:
-    records = await gbif.occurrences_near(lon, lat, radius_m, keys, start, end, MAX_RECORDS)
+    records = await gbif.occurrences_near(
+        lon, lat, radius_m, keys, start, end, MAX_RECORDS, within=areas
+    )
     return [
         {
             "key": r.key,

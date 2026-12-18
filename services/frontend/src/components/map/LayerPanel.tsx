@@ -101,7 +101,8 @@ import { LoadingBar } from "@/components/common/LoadingBar";
 import { formatAgo, formatTime } from "@/lib/format";
 
 type Sort = "name" | "recent";
-type Tab = "entities" | "devices" | "features" | "events" | "coverage";
+type Tab =
+  "entities" | "devices" | "features" | "events" | "coverage" | "public";
 
 type Grouping = "groups" | "flat" | "types" | "subtypes";
 /** How the devices tab arranges its rows: by whether a device tracks an entity, in one
@@ -137,6 +138,7 @@ const SEARCH_LABELS: Record<Tab, string> = {
   features: t("Search features"),
   events: t("Search events"),
   coverage: t("Search gateways"),
+  public: t("Search"),
 };
 
 const matches = (name: string, term: string) =>
@@ -255,6 +257,7 @@ export function LayerPanel({
   onRetryCoverage,
   coverageLoading = false,
   followedTaxa = 0,
+  observationAreas = 0,
   choices,
   focusName,
   onEndFocus,
@@ -300,6 +303,8 @@ export function LayerPanel({
   coverageLoading?: boolean;
   /** How many species the project follows (phase 55): the observations row shows when any. */
   followedTaxa?: number;
+  /** How many areas the project names for them: none leaves the row off with a hint. */
+  observationAreas?: number;
   choices: LayerChoices;
   /** The object the map is focused on, empty without a focus: the ticks here say what shows
    * again when it ends, and any change in the panel ends it. */
@@ -980,41 +985,51 @@ export function LayerPanel({
     </>
   );
 
+  // what others recorded, apart from the project's own layers (Tim, 2026-12-18): GBIF's
+  // records of the followed species, inside the areas the project names
+  const publicTab = (
+    <div className="flex-1 overflow-y-auto">
+      <Row depth={0} header>
+        <Check
+          disabled={observationAreas === 0}
+          checked={Boolean(choices.observations)}
+          label={t("Observations (GBIF)")}
+          onChange={(v) => onChange({ ...choices, observations: v })}
+        />
+        <span className={`${nameClass} font-semibold`}>
+          {t("Observations (GBIF)")}
+        </span>
+        {choices.observations && (
+          <select
+            className="h-7 rounded-md border bg-transparent px-1 text-xs"
+            aria-label={t("Period")}
+            value={choices.observations_period ?? "year"}
+            onChange={(e) =>
+              onChange({
+                ...choices,
+                observations_period: e.target.value as
+                  "month" | "year" | "five",
+              })
+            }
+          >
+            <option value="month">{t("Last month")}</option>
+            <option value="year">{t("Last year")}</option>
+            <option value="five">{t("Last 5 years")}</option>
+          </select>
+        )}
+      </Row>
+      {observationAreas === 0 && (
+        <div className="px-2 py-3 text-xs text-muted-foreground">
+          {t("Choose the areas in the project settings.")}
+        </div>
+      )}
+    </div>
+  );
+
   const featureTypes = [...new Set(features.map((f) => f.feature_type))].sort();
   const featuresTab = (
     <>
       <div className="flex-1 overflow-y-auto">
-        {followedTaxa > 0 && (
-          // GBIF's records of the species the project follows (phase 55)
-          <Row depth={0} header>
-            <Check
-              checked={Boolean(choices.observations)}
-              label={t("Observations (GBIF)")}
-              onChange={(v) => onChange({ ...choices, observations: v })}
-            />
-            <span className={`${nameClass} font-semibold`}>
-              {t("Observations (GBIF)")}
-            </span>
-            {choices.observations && (
-              <select
-                className="h-7 rounded-md border bg-transparent px-1 text-xs"
-                aria-label={t("Period")}
-                value={choices.observations_period ?? "year"}
-                onChange={(e) =>
-                  onChange({
-                    ...choices,
-                    observations_period: e.target.value as
-                      "month" | "year" | "five",
-                  })
-                }
-              >
-                <option value="month">{t("Last month")}</option>
-                <option value="year">{t("Last year")}</option>
-                <option value="five">{t("Last 5 years")}</option>
-              </select>
-            )}
-          </Row>
-        )}
         <Row depth={0} header>
           <Check
             checked={choices.features}
@@ -1928,7 +1943,7 @@ export function LayerPanel({
             >
               <SearchX className="size-4" />
             </Button>
-          ) : (
+          ) : tab === "public" ? null : (
             <Button
               variant="ghost"
               size="icon"
@@ -2015,6 +2030,14 @@ export function LayerPanel({
           >
             {t("Coverage")}
           </TabsTrigger>
+          {followedTaxa > 0 && (
+            <TabsTrigger
+              value="public"
+              className="flex-1 shrink-0 sm:min-w-0 sm:shrink sm:px-1.5 sm:text-xs"
+            >
+              {t("Public")}
+            </TabsTrigger>
+          )}
         </TabsList>
       </Tabs>
       <div className="flex min-h-0 flex-1 flex-col px-2 pb-2 pt-2">
@@ -2023,6 +2046,7 @@ export function LayerPanel({
         {tab === "features" && featuresTab}
         {tab === "events" && eventsTab}
         {tab === "coverage" && coverageTab}
+        {tab === "public" && followedTaxa > 0 && publicTab}
       </div>
     </aside>
   );

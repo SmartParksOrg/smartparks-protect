@@ -1522,10 +1522,12 @@ export function raiseMarkers(map: MapLibreMap): void {
 /** Public observations of the species a project follows (phase 55, decision D491): GBIF's
  * records as this server's vector tiles, a circle per cell sized by how many records it holds.
  * `tiles` is the tile address, or null to take the layer off the map. The source names GBIF in
- * the map's attribution while it is there. */
+ * the map's attribution while it is there. `bounds` (west, south, east, north) is the ground of
+ * the project's named areas: no tile outside it is even asked for. */
 export function setObservationLayer(
   map: MapLibreMap,
   tiles: string | null,
+  bounds: [number, number, number, number] | null = null,
 ): void {
   const existing = map.getSource(SOURCES.observations) as
     | (GeoJSONSource & {
@@ -1547,6 +1549,7 @@ export function setObservationLayer(
     tiles: [tiles],
     minzoom: 0,
     maxzoom: 14,
+    ...(bounds ? { bounds } : {}),
     attribution:
       '<a href="https://www.gbif.org" target="_blank" rel="noreferrer">GBIF.org</a>',
   });

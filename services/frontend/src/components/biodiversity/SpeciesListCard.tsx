@@ -6,14 +6,23 @@ import { useState } from "react";
 import { api } from "@/api/client";
 import { queryKeys } from "@/api/queryKeys";
 import type { components } from "@/api/schema";
-import type { Project } from "@/api/types";
+import type { Feature, Page, Project } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useMutationToast } from "@/hooks/useMutationToast";
 import { useProject } from "@/hooks/useProjects";
-import { MAX_TAXA, type Taxon, TAXA_KEY, taxaOf } from "@/lib/biodiversity";
+import {
+  AREAS_KEY,
+  areasOf,
+  isArea,
+  MAX_AREAS,
+  MAX_TAXA,
+  type Taxon,
+  TAXA_KEY,
+  taxaOf,
+} from "@/lib/biodiversity";
 
 type Hit = components["schemas"]["SpeciesHitRead"];
 
@@ -45,6 +54,25 @@ export function SpeciesListCard({ projectId }: { projectId: string }) {
     mutationFn: (next: Taxon[]) =>
       api.patch<Project>(`/api/v1/projects/${projectId}`, {
         body: { settings: { ...(project?.settings ?? {}), [TAXA_KEY]: next } },
+      }),
+    invalidate: [queryKeys.project(projectId), queryKeys.projects],
+  });
+  // the zones and geofences the map shows the observations in: nothing is asked outside them
+  const features = useQuery({
+    queryKey: queryKeys.features(projectId),
+    queryFn: () =>
+      api.get<Page<Feature>>(`/api/v1/projects/${projectId}/features`, {
+        query: { limit: 500 },
+      }),
+  });
+  const zones = (features.data?.items ?? []).filter(isArea);
+  const areas = areasOf(project?.settings).filter((id) =>
+    zones.some((zone) => zone.id === id),
+  );
+  const saveAreas = useMutationToast({
+    mutationFn: (next: string[]) =>
+      api.patch<Project>(`/api/v1/projects/${projectId}`, {
+        body: { settings: { ...(project?.settings ?? {}), [AREAS_KEY]: next } },
       }),
     invalidate: [queryKeys.project(projectId), queryKeys.projects],
   });
@@ -150,6 +178,44 @@ export function SpeciesListCard({ projectId }: { projectId: string }) {
             </div>
           </div>
         )}
+        <div className="space-y-1 border-t pt-3">
+          <span className="text-xs text-muted-foreground">
+            {t("On the map inside these areas")}
+          </span>
+          {zones.length === 0 ? (
+            <p className="text-muted-foreground">
+              {t("Draw or import a zone first.")}
+            </p>
+          ) : (
+            <div className="flex max-h-40 flex-wrap gap-1 overflow-y-auto">
+              {zones.map((zone) => {
+                const on = areas.includes(zone.id);
+                return (
+                  <Button
+                    key={zone.id}
+                    type="button"
+                    size="sm"
+                    variant={on ? "default" : "outline"}
+                    className="h-auto py-1"
+                    aria-pressed={on}
+                    disabled={
+                      saveAreas.isPending || (!on && areas.length >= MAX_AREAS)
+                    }
+                    onClick={() =>
+                      saveAreas.mutate(
+                        on
+                          ? areas.filter((id) => id !== zone.id)
+                          : [...areas, zone.id],
+                      )
+                    }
+                  >
+                    {zone.name}
+                  </Button>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </CardContent>
     </Card>
   );

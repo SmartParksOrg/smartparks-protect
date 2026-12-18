@@ -5,6 +5,9 @@ import {
   observationTiles,
   periodRange,
   taxaOf,
+  areasOf,
+  isArea,
+  AREAS_KEY,
   TAXA_KEY,
 } from "@/lib/biodiversity";
 
@@ -40,5 +43,19 @@ describe("public observations (phase 55)", () => {
     expect(clickRadius(15)).toBe(100);
     expect(clickRadius(11)).toBe(1000);
     expect(clickRadius(6)).toBe(3000);
+  });
+});
+
+describe("the areas a project shows observations in", () => {
+  it("reads the ids, none when absent", () => {
+    expect(areasOf({ [AREAS_KEY]: ["a", "b"] })).toEqual(["a", "b"]);
+    expect(areasOf({})).toEqual([]);
+    expect(areasOf(null)).toEqual([]);
+  });
+  it("takes shapes with ground inside alone", () => {
+    expect(isArea({ geometry: { type: "Polygon" } })).toBe(true);
+    expect(isArea({ geometry: { type: "MultiPolygon" } })).toBe(true);
+    expect(isArea({ geometry: { type: "LineString" } })).toBe(false);
+    expect(isArea({ geometry: null })).toBe(false);
   });
 });

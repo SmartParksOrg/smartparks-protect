@@ -198,7 +198,9 @@ import { circleRing } from "@/lib/geodesy";
 import { isAllProjects } from "@/lib/scope";
 import { coverageBbox } from "@/lib/bbox";
 import {
+  areasOf,
   clickRadius,
+  isArea,
   observationTiles,
   periodRange,
   taxaOf,
@@ -1280,11 +1282,31 @@ export function MapPage() {
 
   // public observations of the species the project follows (phase 55, decision D491): this
   // server's tiles of GBIF's records, on when the layer is and the project follows something
-  const followedTaxa = allProjects
-    ? []
-    : taxaOf(projectList.data?.items.find((p) => p.id === projectId)?.settings);
+  const observationSettings = allProjects
+    ? null
+    : projectList.data?.items.find((p) => p.id === projectId)?.settings;
+  const followedTaxa = taxaOf(observationSettings);
+  // inside the areas the project names alone: a map full of everyone's records gives no
+  // overview, and outside them nothing is asked for (Tim, 2026-12-18)
+  const observationAreaKey = areasOf(observationSettings).join(",");
+  const observationAreaCount = observationAreaKey
+    ? observationAreaKey.split(",").length
+    : 0;
+  const observationBounds = useMemo(() => {
+    const ids = new Set(observationAreaKey.split(","));
+    const bounds = geometryBounds(
+      (features.data?.items ?? [])
+        .filter((f) => ids.has(f.id) && isArea(f))
+        .map((f) => ({
+          geometry: f.geometry as { type: string; coordinates: unknown },
+        })),
+    );
+    return bounds ? bounds.flat().join(",") : null;
+  }, [observationAreaKey, features.data]);
   const observationsOn =
-    Boolean(layers.observations) && followedTaxa.length > 0;
+    Boolean(layers.observations) &&
+    followedTaxa.length > 0 &&
+    observationBounds !== null;
   const observationsPeriod = layers.observations_period ?? "year";
   const [observed, setObserved] = useState<{
     lon: number;
@@ -1303,14 +1325,29 @@ export function MapPage() {
             observationsPeriod,
           )
         : null,
+      observationBounds
+        ? (observationBounds.split(",").map(Number) as [
+            number,
+            number,
+            number,
+            number,
+          ])
+        : null,
     );
     if (!observationsOn) return;
     return bindObservationClicks(map, (lon, lat) =>
       setObserved({ lon, lat, radius: clickRadius(map.getZoom()) }),
     );
-    // the list of taxa is part of the tile's question on the server; a change of the list
-    // shows after a reload of the page
-  }, [mapRef, ready, observationsOn, observationsPeriod, projectId]);
+    // the list of taxa and the areas are part of the tile's question on the server; a change
+    // of either shows after a reload of the page
+  }, [
+    mapRef,
+    ready,
+    observationsOn,
+    observationsPeriod,
+    observationBounds,
+    projectId,
+  ]);
 
   // layers, once per map style
   useEffect(() => {
@@ -2480,6 +2517,7 @@ export function MapPage() {
             onRetryCoverage={() => void coverage.refetch()}
             coverageLoading={layers.coverage && coverage.isFetching}
             followedTaxa={followedTaxa.length}
+            observationAreas={observationBounds ? observationAreaCount : 0}
             choices={layers}
             focusName={focusName}
             onEndFocus={() => setFocus(null)}

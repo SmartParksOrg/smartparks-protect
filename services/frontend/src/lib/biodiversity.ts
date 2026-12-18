@@ -23,6 +23,25 @@ export function taxaOf(settings: unknown): Taxon[] {
   return Array.isArray(raw) ? (raw as Taxon[]) : [];
 }
 
+/** Where a project keeps the areas its map shows the observations in: ids of its zones and
+ * geofences. Outside them nothing is asked of GBIF (Tim, 2026-12-18). */
+export const AREAS_KEY = "gbif_areas";
+export const MAX_AREAS = 20;
+
+export function areasOf(settings: unknown): string[] {
+  const raw = (settings as Record<string, unknown> | null | undefined)?.[
+    AREAS_KEY
+  ];
+  return Array.isArray(raw) ? (raw as string[]) : [];
+}
+
+/** Whether a feature can be such an area: a shape with ground inside it. */
+export function isArea(feature: { geometry?: unknown }): boolean {
+  const type = (feature.geometry as { type?: unknown } | null | undefined)
+    ?.type;
+  return type === "Polygon" || type === "MultiPolygon";
+}
+
 export type Period = "month" | "year" | "five";
 
 export const PERIODS: Period[] = ["month", "year", "five"];

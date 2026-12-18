@@ -5759,9 +5759,11 @@ export interface paths {
         };
         /**
          * Observations Tile
-         * @description GBIF's records of the project's taxa as a vector tile (layer `occurrence`, a point per
-         *     cell with its `total`), fetched by this server so GBIF does not see who looks where, and
-         *     kept a day. Empty when the project follows nothing or GBIF does not answer.
+         * @description GBIF's records of the project's taxa inside the project's named areas as a vector tile
+         *     (layer `occurrence`, a point per cell with its `total`), fetched by this server so GBIF
+         *     does not see who looks where, and kept a day. Empty, and no question to GBIF, when the
+         *     project follows nothing, names no area or the tile lies outside its areas; empty too when
+         *     GBIF does not answer.
          */
         get: operations["observations_tile_api_v1_projects__project_id__biodiversity_tiles__z___x___y__mvt_get"];
         put?: never;
@@ -5781,7 +5783,8 @@ export interface paths {
         };
         /**
          * Observations Near
-         * @description The records of the project's taxa near a point: what a click on the layer lists.
+         * @description The records of the project's taxa near a point, inside the project's named areas: what
+         *     a click on the layer lists.
          */
         get: operations["observations_near_api_v1_projects__project_id__biodiversity_near_get"];
         put?: never;

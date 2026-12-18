@@ -54,3 +54,11 @@ the layer is on, a record links to its page on GBIF. Observers' names are never 
   to cite at a moment in time; storing them is a later decision with its own cost.
 - Non-commercial use is assumed, which is what Smart Parks' deployments are; a commercial
   deployment would have to filter on licence, which the client can do with one parameter.
+
+## Amendment, 2026-12-18 (decision D492)
+
+The map layer shows records inside the areas a project names alone (its zones and geofences,
+`settings["gbif_areas"]`). A tile outside them is answered empty without asking GBIF, and a tile
+over them carries the areas as GBIF's `geometry`. Tim saw the first version on the dev server: a
+map full of everyone's records gave no overview and fetched data for ground the project does not
+work on.

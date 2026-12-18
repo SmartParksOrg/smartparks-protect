@@ -13,10 +13,16 @@ this project", the species GBIF holds most records of around the project's featu
 two years. A group is a genus, family, order or class under its scientific name (`Accipitridae`
 for the hawks and eagles). At most 50; an empty list leaves the layer and the cards off.
 
+Under the list the admin chooses the areas the map shows the observations in: the project's
+zones and geofences, at most 20. Outside them Protect asks GBIF nothing, so the map stays
+readable and no data is fetched for ground the project does not work on. With no area chosen
+the layer stays off.
+
 ## On the live map
 
-The layer panel's Features tab gets **Observations (GBIF)**, off until switched on, with a
-period: the last month, year or five years. Each circle is a cell with records in it, larger
+The layer panel gets a tab **Public** with **Observations (GBIF)**, off until switched on, with
+a period: the last month, year or five years. Only records inside the chosen areas show. Each
+circle is a cell with records in it, larger
 with more. A click lists the records near it: the species, the date, the dataset and its
 licence, a red-list badge when the species is near threatened or worse, and a link to the record
 on GBIF. A place the source blurred (a sensitive species, often to a kilometre) is said in the

@@ -9,7 +9,7 @@ import uuid
 import httpx
 import pytest
 
-from shared.biodiversity import TAXA_KEY, gbif
+from shared.biodiversity import AREAS_KEY, TAXA_KEY, gbif
 from shared.biodiversity import cache as gbif_cache
 from shared.enums import Role
 from tests.api.conftest import create_project, project_actor
@@ -43,7 +43,7 @@ async def test_the_followed_species_a_tile_a_click_and_an_area(client, db, serve
     base = f"/api/v1/projects/{project.id}"
 
     # nothing followed: an empty tile, no question to GBIF
-    empty = await client.get(f"{base}/biodiversity/tiles/12/2111/1369.mvt", headers=viewer.headers)
+    empty = await client.get(f"{base}/biodiversity/tiles/12/2111/1367.mvt", headers=viewer.headers)
     assert empty.status_code == 200 and empty.content == b"" and server.asked == []
 
     malformed = await client.patch(
@@ -58,15 +58,54 @@ async def test_the_followed_species_a_tile_a_click_and_an_area(client, db, serve
     assert saved.status_code == 200, saved.text
     assert saved.json()["settings"][TAXA_KEY] == [WOLF]
 
-    tile = await client.get(f"{base}/biodiversity/tiles/12/2111/1369.mvt", headers=viewer.headers)
+    # followed, but no area named: still nothing, and still no question
+    empty = await client.get(f"{base}/biodiversity/tiles/12/2111/1367.mvt", headers=viewer.headers)
+    assert empty.content == b"" and server.asked == []
+    zone = await client.post(
+        f"{base}/features",
+        json={"name": "Kettingdijk", "feature_type": "zone", "geometry": ZONE},
+        headers=admin.headers,
+    )
+    site = await client.post(
+        f"{base}/features",
+        json={
+            "name": "Poel",
+            "feature_type": "site",
+            "geometry": {"type": "Point", "coordinates": [5.61, 51.21]},
+        },
+        headers=admin.headers,
+    )
+    for not_an_area in (site.json()["id"], str(uuid.uuid4())):
+        refused = await client.patch(
+            base,
+            json={"settings": {TAXA_KEY: [WOLF], AREAS_KEY: [not_an_area]}},
+            headers=admin.headers,
+        )
+        assert refused.status_code == 422, refused.text
+    named = await client.patch(
+        base,
+        json={"settings": {TAXA_KEY: [WOLF], AREAS_KEY: [zone.json()["id"]]}},
+        headers=admin.headers,
+    )
+    assert named.status_code == 200, named.text
+
+    tile = await client.get(f"{base}/biodiversity/tiles/12/2111/1367.mvt", headers=viewer.headers)
     assert tile.content == load("adhoc_tile.mvt")
+    assert server.asked[-1].params["geometry"].startswith("POLYGON")
     assert tile.headers["content-type"] == "application/vnd.mapbox-vector-tile"
     asked = len(server.asked)
-    again = await client.get(f"{base}/biodiversity/tiles/12/2111/1369.mvt", headers=viewer.headers)
+    again = await client.get(f"{base}/biodiversity/tiles/12/2111/1367.mvt", headers=viewer.headers)
     assert again.content == tile.content and len(server.asked) == asked  # from the cache
     assert (
-        await client.get(f"{base}/biodiversity/tiles/12/9999/1369.mvt", headers=viewer.headers)
+        await client.get(f"{base}/biodiversity/tiles/12/9999/1367.mvt", headers=viewer.headers)
     ).status_code == 404
+    # a tile beside the area, and a click outside it: nothing, and GBIF is not asked
+    asked = len(server.asked)
+    beside = await client.get(f"{base}/biodiversity/tiles/12/2000/1367.mvt", headers=viewer.headers)
+    outside = await client.get(
+        f"{base}/biodiversity/near", params={"lon": 5.9, "lat": 51.21}, headers=viewer.headers
+    )
+    assert beside.content == b"" and outside.json() == [] and len(server.asked) == asked
 
     near = await client.get(
         f"{base}/biodiversity/near", params={"lon": 5.615, "lat": 51.21}, headers=viewer.headers
@@ -82,11 +121,6 @@ async def test_the_followed_species_a_tile_a_click_and_an_area(client, db, serve
     )
     assert far.status_code == 422
 
-    zone = await client.post(
-        f"{base}/features",
-        json={"name": "Kettingdijk", "feature_type": "zone", "geometry": ZONE},
-        headers=admin.headers,
-    )
     species = await client.get(
         f"{base}/features/{zone.json()['id']}/species",
         params={"from": "2025-12-01", "to": "2026-12-01"},
@@ -106,15 +140,6 @@ async def test_the_followed_species_a_tile_a_click_and_an_area(client, db, serve
     )
     assert long.status_code == 422
 
-    site = await client.post(
-        f"{base}/features",
-        json={
-            "name": "Poel",
-            "feature_type": "site",
-            "geometry": {"type": "Point", "coordinates": [5.61, 51.21]},
-        },
-        headers=admin.headers,
-    )
     not_an_area = await client.get(
         f"{base}/features/{site.json()['id']}/species", headers=viewer.headers
     )
@@ -153,11 +178,20 @@ async def test_gbif_down_is_an_empty_tile_and_a_plain_reason(client, db, monkeyp
     project = await create_project(db)
     admin = await project_actor(client, db, project, Role.PROJECT_ADMIN)
     base = f"/api/v1/projects/{project.id}"
-    await client.patch(base, json={"settings": {TAXA_KEY: [WOLF]}}, headers=admin.headers)
+    zone = await client.post(
+        f"{base}/features",
+        json={"name": "Kettingdijk", "feature_type": "zone", "geometry": ZONE},
+        headers=admin.headers,
+    )
+    await client.patch(
+        base,
+        json={"settings": {TAXA_KEY: [WOLF], AREAS_KEY: [zone.json()["id"]]}},
+        headers=admin.headers,
+    )
     monkeypatch.setattr(gbif, "transport", httpx.MockTransport(Gbif(failures=99, status=503)))
     monkeypatch.setattr(gbif, "RETRY_PAUSE_S", 0.0)
     monkeypatch.setattr(gbif_cache, "PREFIX", f"protect:gbif:test:{uuid.uuid4().hex}")
-    tile = await client.get(f"{base}/biodiversity/tiles/12/2111/1369.mvt", headers=admin.headers)
+    tile = await client.get(f"{base}/biodiversity/tiles/12/2111/1367.mvt", headers=admin.headers)
     assert tile.status_code == 200 and tile.content == b""
     near = await client.get(
         f"{base}/biodiversity/near", params={"lon": 5.615, "lat": 51.21}, headers=admin.headers
