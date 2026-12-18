@@ -103,6 +103,7 @@ export function RuleWizard({
   rule,
   recognised,
   start,
+  group,
   onAdvanced,
 }: {
   projectId: string;
@@ -112,7 +113,16 @@ export function RuleWizard({
   rule: Rule | null;
   recognised: Recognised | null;
   /** A situation and a feature to begin with (a link from the map or a feature). */
-  start?: { situation: SituationKey; featureId?: string };
+  start?: {
+    situation: SituationKey;
+    featureId?: string;
+    /** Who it is for to begin with: a fence line's monitors. */
+    who?: Who;
+    /** The value to begin with: a fence line's own "down" voltage. */
+    value?: number;
+  };
+  /** A set of entities named as one in the sentence ("a monitor of North fence"). */
+  group?: { entityIds: string[]; label: string };
   onAdvanced: () => void;
 }) {
   const { t } = useTranslation();
@@ -157,19 +167,27 @@ export function RuleWizard({
   const [situation, setSituation] = useState<Situation | null>(
     initialSituation,
   );
-  const [params, setParams] = useState<Params>(
-    recognised?.params ??
-      paramsFor(initialSituation, start?.featureId ?? null, featureList),
-  );
+  const [params, setParams] = useState<Params>(() => {
+    if (recognised) return recognised.params;
+    const fresh = paramsFor(
+      initialSituation,
+      start?.featureId ?? null,
+      featureList,
+    );
+    return start?.value !== undefined
+      ? { ...fresh, value: start.value }
+      : fresh;
+  });
+  const initialWho = recognised?.who ?? start?.who;
   const [whoMode, setWhoMode] = useState<WhoMode>(
-    recognised?.who.entityIds.length
+    initialWho?.entityIds.length
       ? "entities"
-      : recognised?.who.entityTypeIds.length
+      : initialWho?.entityTypeIds.length
         ? "types"
         : "everyone",
   );
   const [who, setWho] = useState<Who>(
-    recognised?.who ?? { entityIds: [], entityTypeIds: [] },
+    initialWho ?? { entityIds: [], entityTypeIds: [] },
   );
   const [report, setReport] = useState<Report>(
     recognised?.report ?? initialSituation?.report ?? "warn",
@@ -228,30 +246,38 @@ export function RuleWizard({
     ? ruleDocument(situation, built, effectiveWho, report, rule?.document)
     : null;
 
-  const whoWords = situation
-    ? whoText(t, situation, {
-        everyone: whoMode === "everyone",
-        kinds:
-          whoMode === "types"
-            ? who.entityTypeIds.map(
-                (id) => typeList.find((type) => type.id === id)?.label ?? "?",
-              )
-            : [],
-        names:
-          whoMode === "entities"
-            ? [
-                ...who.entityIds
-                  .slice(0, 3)
-                  .map(
-                    (id) => entityList.find((e) => e.id === id)?.name ?? "?",
-                  ),
-                ...(who.entityIds.length > 3
-                  ? [`+${who.entityIds.length - 3}`]
-                  : []),
-              ]
-            : [],
-      })
-    : "";
+  // the group named as one when the chosen ones are exactly it
+  const isGroup =
+    group !== undefined &&
+    whoMode === "entities" &&
+    who.entityIds.length === group.entityIds.length &&
+    group.entityIds.every((id) => who.entityIds.includes(id));
+  const whoWords = isGroup
+    ? group.label
+    : situation
+      ? whoText(t, situation, {
+          everyone: whoMode === "everyone",
+          kinds:
+            whoMode === "types"
+              ? who.entityTypeIds.map(
+                  (id) => typeList.find((type) => type.id === id)?.label ?? "?",
+                )
+              : [],
+          names:
+            whoMode === "entities"
+              ? [
+                  ...who.entityIds
+                    .slice(0, 3)
+                    .map(
+                      (id) => entityList.find((e) => e.id === id)?.name ?? "?",
+                    ),
+                  ...(who.entityIds.length > 3
+                    ? [`+${who.entityIds.length - 3}`]
+                    : []),
+                ]
+              : [],
+        })
+      : "";
   const targetText = feature
     ? feature.name
     : params.featureType

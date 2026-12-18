@@ -21,6 +21,7 @@ import { FenceLevelDot } from "@/components/map/FencePanel";
 import { DrawMap } from "@/components/map/DrawMap";
 import { DRAG_TYPE, FenceSetupMap } from "@/components/map/FenceSetupMap";
 import { FenceStrip } from "@/components/map/FenceStrip";
+import { FeatureRulesCard } from "@/components/features/FeatureRulesCard";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -149,6 +150,19 @@ export function FenceLinePage() {
               </p>
             </CardContent>
           </Card>
+        )}
+        {feature.data && s && (
+          // the fence's rules in the steps of the Rules page (Tim, 2026-12-17): its monitors
+          // reading it down or falling silent, an animal coming near the line
+          <FeatureRulesCard
+            projectId={projectId}
+            feature={feature.data}
+            canWrite={can("rules:write")}
+            fence={{
+              monitorIds: monitors.map((m) => m.entity_id),
+              downVolts: s.thresholds.down_v,
+            }}
+          />
         )}
         <div className="grid gap-4 lg:grid-cols-2">
           <Card>

@@ -725,3 +725,11 @@ export function situationsForFeature(featureType: string): SituationKey[] {
   if (featureType === "route") return ["off_road", "near"];
   return [];
 }
+
+/** A fence line's own situations, on its page: its monitors read it down or fall silent,
+ * and an animal comes near the line. */
+export const FENCE_SITUATIONS: SituationKey[] = [
+  "fence_down",
+  "fence_silent",
+  "near",
+];

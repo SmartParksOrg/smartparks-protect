@@ -22,6 +22,7 @@ import { formatAgo } from "@/lib/format";
 import {
   recognise,
   type Recognised,
+  FENCE_SITUATIONS,
   type SituationKey,
   situationsForFeature,
 } from "@/lib/situations";
@@ -29,8 +30,19 @@ import {
 type Wizard = {
   rule: Rule | null;
   recognised: Recognised | null;
-  start?: { situation: SituationKey; featureId?: string };
+  start?: {
+    situation: SituationKey;
+    featureId?: string;
+    who?: { entityIds: string[]; entityTypeIds: string[] };
+    value?: number;
+  };
 };
+
+/** A fence line's own: the monitors standing on it and the voltage it counts as down under. */
+export interface FenceRules {
+  monitorIds: string[];
+  downVolts: number;
+}
 
 /**
  * The rules of a feature, on its page (Tim, 2026-12-17): the rules naming it, each with a
@@ -42,10 +54,13 @@ export function FeatureRulesCard({
   projectId,
   feature,
   canWrite,
+  fence,
 }: {
   projectId: string;
   feature: Feature;
   canWrite: boolean;
+  /** On a fence line's page: its monitors, for the fence's own situations. */
+  fence?: FenceRules;
 }) {
   const { t } = useTranslation();
   const now = useNow();
@@ -66,12 +81,38 @@ export function FeatureRulesCard({
   });
   const typeIdOf = (key: string) =>
     types.data?.items.find((type) => type.key === key)?.id;
-  const mine = (rules.data?.items ?? []).filter((r) =>
-    namesFeature(r.document, feature.id),
+  // a fence's rules are also those for the monitors standing on it
+  const forMonitors = (r: Rule) => {
+    const scope = ((r.document as { scope?: { entity_ids?: string[] } })?.scope
+      ?.entity_ids ?? []) as string[];
+    return (
+      fence !== undefined && scope.some((id) => fence.monitorIds.includes(id))
+    );
+  };
+  const mine = (rules.data?.items ?? []).filter(
+    (r) => namesFeature(r.document, feature.id) || forMonitors(r),
   );
-  const ofType = (rules.data?.items ?? []).filter(
-    (r) => r.enabled && coversType(r.document, feature.feature_type),
-  ).length;
+  const ofType = (rules.data?.items ?? []).filter((r) => {
+    if (!r.enabled || mine.includes(r)) return false;
+    if (coversType(r.document, feature.feature_type)) return true;
+    if (!fence) return false;
+    // a fence rule for every monitor holds for this line's as well
+    const read = recognise(
+      (r.document ?? {}) as Record<string, unknown>,
+      typeIdOf,
+    );
+    return (
+      (read?.situation.key === "fence_down" ||
+        read?.situation.key === "fence_silent") &&
+      read.who.entityIds.length === 0
+    );
+  }).length;
+  const group = fence
+    ? {
+        entityIds: fence.monitorIds,
+        label: t("a monitor of {{fence}}", { fence: feature.name }),
+      }
+    : undefined;
   const toggle = useMutationToast({
     mutationFn: ({ rule, enabled }: { rule: Rule; enabled: boolean }) =>
       api.patch<Rule>(`/api/v1/projects/${projectId}/rules/${rule.id}`, {
@@ -88,7 +129,19 @@ export function FeatureRulesCard({
     if (recognised) setWizard({ rule, recognised });
     else navigate(`/projects/${projectId}/rules?advanced=${rule.id}`);
   };
-  const tiles = situationsForFeature(feature.feature_type);
+  const tiles: SituationKey[] = fence
+    ? FENCE_SITUATIONS.filter(
+        (key) => key === "near" || fence.monitorIds.length > 0,
+      )
+    : situationsForFeature(feature.feature_type);
+  const startOf = (key: SituationKey): NonNullable<Wizard["start"]> =>
+    fence && key !== "near"
+      ? {
+          situation: key,
+          who: { entityIds: fence.monitorIds, entityTypeIds: [] },
+          ...(key === "fence_down" ? { value: fence.downVolts } : {}),
+        }
+      : { situation: key, featureId: feature.id };
   return (
     <Card>
       <CardHeader>
@@ -137,10 +190,14 @@ export function FeatureRulesCard({
             to={`/projects/${projectId}/rules`}
             className="block text-xs text-muted-foreground hover:underline"
           >
-            {t("{{count}} more rules for every {{type}}", {
-              count: ofType,
-              type: feature.feature_type,
-            })}
+            {fence
+              ? t("{{count}} more rules for every fence monitor", {
+                  count: ofType,
+                })
+              : t("{{count}} more rules for every {{type}}", {
+                  count: ofType,
+                  type: feature.feature_type,
+                })}
           </Link>
         )}
         {canWrite && tiles.length > 0 && (
@@ -155,7 +212,7 @@ export function FeatureRulesCard({
                     setWizard({
                       rule: null,
                       recognised: null,
-                      start: { situation: key, featureId: feature.id },
+                      start: startOf(key),
                     })
                   }
                   className="flex flex-col items-center gap-1 rounded-md border px-2 py-3 text-center text-xs transition-colors hover:bg-muted"
@@ -177,6 +234,7 @@ export function FeatureRulesCard({
           rule={wizard.rule}
           recognised={wizard.recognised}
           start={wizard.start}
+          group={group}
           onAdvanced={() =>
             navigate(
               `/projects/${projectId}/rules?advanced=${wizard.rule?.id ?? "new"}`,

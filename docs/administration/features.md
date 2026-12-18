@@ -73,7 +73,7 @@ animal comes within the distance from outside, once; animals living in the area,
 of it, do not set it off. The card lists the rules naming the feature with a switch each; a
 click opens one in the steps, or in the technical editor when the steps cannot show it whole.
 A line under them counts the rules that hold for every feature of its type, and the distances of
-the feature's rules are drawn on its map, dashed. A fence line's rules are on its own page.
+the feature's rules are drawn on its map, dashed. A fence line's page has the same card with the fence's own tiles: **Fence down** for the monitors standing on the line, starting at the voltage the line counts as down under, **Fence monitor silent** for the same monitors, and **Comes near** for animals approaching the line. The monitors are chosen ones in the steps, so one can be left out, and the sentence names them as "a monitor of" the line. The card lists the rules naming the line or its monitors, and counts the fence rules that hold for every monitor.
 
 ## Rename
 
