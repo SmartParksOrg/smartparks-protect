@@ -1047,7 +1047,7 @@ export function LayerPanel({
           const shown = choices.observations
             ? keys.filter((key) => !hiddenTaxa.has(key)).length
             : 0;
-          const flip = (which: number[], on: boolean) =>
+          const tick = (which: number[], on: boolean) =>
             onChange({
               ...choices,
               ...switchTaxa(
@@ -1057,14 +1057,29 @@ export function LayerPanel({
                 on,
               ),
             });
+          // folded at first, as the rows of the other tabs are
+          const open = expanded.has(`gb:${group}`);
           return (
             <Fragment key={group}>
               <Row depth={1}>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-6 shrink-0"
+                  aria-label={open ? t("Collapse") : t("Expand")}
+                  onClick={() => flip(`gb:${group}`)}
+                >
+                  {open ? (
+                    <ChevronDown className="size-4" />
+                  ) : (
+                    <ChevronRight className="size-4" />
+                  )}
+                </Button>
                 <Check
                   checked={shown === keys.length}
                   indeterminate={shown > 0}
                   label={t(GROUP_LABELS[group] ?? GROUP_LABELS.other)}
-                  onChange={(v) => flip(keys, v)}
+                  onChange={(v) => tick(keys, v)}
                 />
                 <span className="min-w-0 flex-1 truncate font-medium">
                   {t(GROUP_LABELS[group] ?? GROUP_LABELS.other)}
@@ -1073,24 +1088,25 @@ export function LayerPanel({
                   {keys.length}
                 </span>
               </Row>
-              {members.map((taxon) => (
-                <Row key={taxon.key} depth={2}>
-                  <Check
-                    checked={
-                      Boolean(choices.observations) &&
-                      !hiddenTaxa.has(taxon.key)
-                    }
-                    label={taxon.name}
-                    onChange={(v) => flip([taxon.key], v)}
-                  />
-                  <span
-                    className="min-w-0 flex-1 truncate"
-                    title={taxon.scientific_name}
-                  >
-                    {taxon.name}
-                  </span>
-                </Row>
-              ))}
+              {open &&
+                members.map((taxon) => (
+                  <Row key={taxon.key} depth={2}>
+                    <Check
+                      checked={
+                        Boolean(choices.observations) &&
+                        !hiddenTaxa.has(taxon.key)
+                      }
+                      label={taxon.name}
+                      onChange={(v) => tick([taxon.key], v)}
+                    />
+                    <span
+                      className="min-w-0 flex-1 truncate"
+                      title={taxon.scientific_name}
+                    >
+                      {taxon.name}
+                    </span>
+                  </Row>
+                ))}
             </Fragment>
           );
         })}
