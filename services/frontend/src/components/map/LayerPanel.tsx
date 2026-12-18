@@ -993,12 +993,12 @@ export function LayerPanel({
         <Check
           disabled={observationAreas === 0}
           checked={Boolean(choices.observations)}
-          label={t("Observations (GBIF)")}
+          label={t("GBIF")}
           onChange={(v) => onChange({ ...choices, observations: v })}
         />
         {/* the name gives way, so the period stays inside the panel on a phone */}
         <span className="min-w-0 flex-1 truncate font-semibold">
-          {t("Observations (GBIF)")}
+          {t("GBIF")}
         </span>
         {choices.observations && (
           <select
