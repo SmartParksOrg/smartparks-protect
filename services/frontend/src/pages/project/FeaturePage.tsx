@@ -54,7 +54,7 @@ import { useFeatureRings } from "@/hooks/useFeatureRings";
 import { useMutationToast } from "@/hooks/useMutationToast";
 import { usePermissions, useProject } from "@/hooks/useProjects";
 import { formatArea, formatLength, measure } from "@/lib/geodesy";
-import { taxaOf } from "@/lib/biodiversity";
+import { followedOf } from "@/lib/biodiversity";
 import { circlesOf } from "@/lib/featureRules";
 import { formatTime } from "@/lib/format";
 
@@ -86,7 +86,7 @@ export function FeaturePage() {
   const { can } = usePermissions(projectId);
   // public observations (phase 55): an area's card shows when the project follows something
   const { project } = useProject(projectId);
-  const followsSpecies = taxaOf(project?.settings).length > 0;
+  const followsSpecies = followedOf(project?.settings).length > 0;
   const canWrite = can("features:write");
   const navigate = useNavigate();
   const feature = useQuery({

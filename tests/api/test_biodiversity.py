@@ -9,7 +9,7 @@ import uuid
 import httpx
 import pytest
 
-from shared.biodiversity import AREAS_KEY, TAXA_KEY, gbif
+from shared.biodiversity import AREAS_KEY, OFF_KEY, TAXA_KEY, gbif
 from shared.biodiversity import cache as gbif_cache
 from shared.enums import Role
 from tests.api.conftest import create_project, project_actor
@@ -117,6 +117,21 @@ async def test_the_followed_species_a_tile_a_click_and_an_area(client, db, serve
         headers=viewer.headers,
     )
     assert other.content == b"" and len(server.asked) == asked
+    # the project switches GBIF off: the list stays, nothing is shown and nothing is asked
+    on = {TAXA_KEY: [WOLF], AREAS_KEY: [zone.json()["id"]]}
+    wrong = await client.patch(base, json={"settings": on | {OFF_KEY: "no"}}, headers=admin.headers)
+    assert wrong.status_code == 422
+    off = await client.patch(base, json={"settings": on | {OFF_KEY: True}}, headers=admin.headers)
+    assert off.status_code == 200 and off.json()["settings"][TAXA_KEY] == [WOLF]
+    asked = len(server.asked)
+    dark = await client.get(
+        f"{base}/biodiversity/tiles/12/2111/1367.mvt",
+        params={"from": "2020-01-01", "to": "2020-06-01"},
+        headers=viewer.headers,
+    )
+    none = await client.get(f"{base}/biodiversity/taxa", headers=viewer.headers)
+    assert dark.content == b"" and none.json() == [] and len(server.asked) == asked
+    await client.patch(base, json={"settings": on}, headers=admin.headers)
     # a tile beside the area, and a click outside it: nothing, and GBIF is not asked
     asked = len(server.asked)
     beside = await client.get(f"{base}/biodiversity/tiles/12/2000/1367.mvt", headers=viewer.headers)

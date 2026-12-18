@@ -34,6 +34,9 @@ class Taxon(BaseModel):
     rank: str = Field(min_length=1, max_length=32)
 
 
+#: Where a project switches GBIF off without losing its list: true is off, absent is on.
+OFF_KEY = "gbif_off"
+
 _TAXA = TypeAdapter(list[Taxon])
 _AREAS = TypeAdapter(list[uuid.UUID])
 
@@ -57,11 +60,21 @@ def project_taxa(settings: dict[str, Any] | None) -> list[Taxon]:
     return taxa
 
 
+def source_on(settings: dict[str, Any] | None) -> bool:
+    """Whether the project uses GBIF: on unless switched off. Off keeps the list and the
+    areas; the map's layer and the areas' cards show nothing."""
+    off = (settings or {}).get(OFF_KEY, False)
+    if not isinstance(off, bool):
+        raise ValueError("Whether GBIF is off is true or false")
+    return not off
+
+
 def check_taxa(settings: dict[str, Any] | None) -> str | None:
     """Why a settings document's list of taxa cannot be kept, or None when it can."""
     try:
         project_taxa(settings)
         project_areas(settings)
+        source_on(settings)
     except (ValidationError, ValueError) as error:
         return str(error).splitlines()[0]
     return None
@@ -71,9 +84,11 @@ __all__ = [
     "AREAS_KEY",
     "MAX_AREAS",
     "MAX_TAXA",
+    "OFF_KEY",
     "TAXA_KEY",
     "Taxon",
     "check_taxa",
     "project_areas",
     "project_taxa",
+    "source_on",
 ]

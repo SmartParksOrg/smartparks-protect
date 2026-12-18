@@ -24,7 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from protect_api.deps import ProjectContext, language, require_permission
 from protect_api.routers.entities import _project_feature
 from protect_api.upstream import UPSTREAM_FAILED
-from shared.biodiversity import Taxon, gbif, project_areas, project_taxa
+from shared.biodiversity import Taxon, gbif, project_areas, project_taxa, source_on
 from shared.biodiversity.cache import cache_key, cached_bytes, cached_json
 from shared.config import get_settings
 from shared.database import get_session
@@ -133,7 +133,9 @@ def _period(date_from: date | None, date_to: date | None) -> tuple[date, date]:
 
 
 def _taxa(context: ProjectContext) -> list[Taxon]:
-    return project_taxa(context.project.settings)
+    """The taxa the project's reads are about: its list, or nothing while it has GBIF off."""
+    settings = context.project.settings
+    return project_taxa(settings) if source_on(settings) else []
 
 
 def _keys(context: ProjectContext, only: list[int] | None) -> list[int]:

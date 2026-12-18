@@ -68,6 +68,21 @@ export function switchTaxa(
     : { observations: true, observations_hidden: hidden };
 }
 
+/** Where a project switches GBIF off without losing its list: true is off, absent is on. */
+export const OFF_KEY = "gbif_off";
+
+export function gbifOn(settings: unknown): boolean {
+  return (
+    (settings as Record<string, unknown> | null | undefined)?.[OFF_KEY] !== true
+  );
+}
+
+/** The taxa the map and the areas' cards show: the project's list, or none while the project
+ * has GBIF off. */
+export function followedOf(settings: unknown): Taxon[] {
+  return gbifOn(settings) ? taxaOf(settings) : [];
+}
+
 /** The taxa a project follows, in its order; none when the setting is absent. */
 export function taxaOf(settings: unknown): Taxon[] {
   const raw = (settings as Record<string, unknown> | null | undefined)?.[

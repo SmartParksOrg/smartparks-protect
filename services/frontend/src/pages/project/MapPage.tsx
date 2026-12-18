@@ -205,7 +205,7 @@ import {
   isArea,
   observationTiles,
   periodRange,
-  taxaOf,
+  followedOf,
 } from "@/lib/biodiversity";
 import { listParam, mergeCoverage, toggleId } from "@/lib/heard";
 import {
@@ -1287,7 +1287,7 @@ export function MapPage() {
   const observationSettings = allProjects
     ? null
     : projectList.data?.items.find((p) => p.id === projectId)?.settings;
-  const followedTaxa = taxaOf(observationSettings);
+  const followedTaxa = followedOf(observationSettings);
   // inside the areas the project names alone: a map full of everyone's records gives no
   // overview, and outside them nothing is asked for (Tim, 2026-12-18)
   const observationAreaKey = areasOf(observationSettings).join(",");
