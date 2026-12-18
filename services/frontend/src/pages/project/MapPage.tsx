@@ -74,6 +74,7 @@ import {
   setForestLayer,
   setProtectedLayer,
   bindPublicClicks,
+  picksPublic,
   type EntityFeatureProperties,
   type EventFeatureProperties,
   raiseMarkers,
@@ -1429,6 +1430,18 @@ export function MapPage() {
     staleTime: 3_600_000,
   });
   const [publicPick, setPublicPick] = useState<PublicPick | null>(null);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    // a click on anything else ends the pick: its panel does not stay beside the next one
+    const end = (e: maplibregl.MapMouseEvent) => {
+      if (!picksPublic(map, e.point)) setPublicPick(null);
+    };
+    map.on("click", end);
+    return () => {
+      map.off("click", end);
+    };
+  }, [mapRef, ready]);
   // the designations switched off, as one string so the effect runs when the list changes
   const protectedHidden = JSON.stringify(layers.protected_hidden ?? []);
   useEffect(() => {

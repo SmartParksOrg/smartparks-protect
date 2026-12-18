@@ -1734,6 +1734,21 @@ export function setProtectedLayer(
   );
 }
 
+/** Whether a click picked something of a public layer: a fire or a protected area lies under
+ * it and nothing of the project's own answers it. A click anywhere else ends the pick, so its
+ * panel does not stay beside the zone or the animal picked next. */
+export function picksPublic(
+  map: MapLibreMap,
+  point: MapLayerMouseEvent["point"],
+): boolean {
+  return (["public-fires", "public-protected-fill"] as const).some(
+    (layer) =>
+      map.getLayer(layer) &&
+      map.queryRenderedFeatures(point, { layers: [layer] }).length > 0 &&
+      !yieldsClick(map, point, layer),
+  );
+}
+
 /** Bind the click on a fire or a protected area; the returned function unbinds it. A click
  * that something above it answers (an entity, a feature of the project) is left to that. */
 export function bindPublicClicks(
