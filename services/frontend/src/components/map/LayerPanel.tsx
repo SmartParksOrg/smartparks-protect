@@ -996,12 +996,13 @@ export function LayerPanel({
           label={t("Observations (GBIF)")}
           onChange={(v) => onChange({ ...choices, observations: v })}
         />
-        <span className={`${nameClass} font-semibold`}>
+        {/* the name gives way, so the period stays inside the panel on a phone */}
+        <span className="min-w-0 flex-1 truncate font-semibold">
           {t("Observations (GBIF)")}
         </span>
         {choices.observations && (
           <select
-            className="h-7 rounded-md border bg-transparent px-1 text-xs"
+            className="h-7 shrink-0 rounded-md border bg-transparent px-1 text-xs"
             aria-label={t("Period")}
             value={choices.observations_period ?? "year"}
             onChange={(e) =>
