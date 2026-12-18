@@ -276,6 +276,7 @@ export function LayerPanel({
   followedTaxa = NO_TAXA,
   observationAreas = 0,
   publicSources = NO_SOURCES,
+  protectedDesignations,
   choices,
   focusName,
   onEndFocus,
@@ -326,6 +327,9 @@ export function LayerPanel({
   observationAreas?: number;
   /** The public sources the map can show for this project (phase 56): a row each. */
   publicSources?: string[];
+  /** The designations of the protected areas on the map with their counts, once they are
+   * read: a row each under "Protected areas". */
+  protectedDesignations?: { name: string; count: number }[];
   choices: LayerChoices;
   /** The object the map is focused on, empty without a focus: the ticks here say what shows
    * again when it ends, and any change in the panel ends it. */
@@ -1189,13 +1193,43 @@ export function LayerPanel({
           <Check
             checked={Boolean(choices.protected_areas)}
             label={t("Protected areas")}
-            onChange={(v) => onChange({ ...choices, protected_areas: v })}
+            onChange={(v) =>
+              onChange({ ...choices, protected_areas: v, protected_hidden: [] })
+            }
           />
           <span className="min-w-0 flex-1 truncate font-semibold">
             {t("Protected areas")}
           </span>
         </Row>
       )}
+      {publicSources.includes("protected_areas") &&
+        choices.protected_areas &&
+        // a row per designation, since they lie over one another: the Natura 2000 sites
+        // without the management plans, say
+        (protectedDesignations ?? []).map(({ name, count }) => {
+          const hidden = choices.protected_hidden ?? [];
+          const label = name || t("No designation");
+          return (
+            <Row key={name} depth={1}>
+              <Check
+                checked={!hidden.includes(name)}
+                label={label}
+                onChange={(v) =>
+                  onChange({
+                    ...choices,
+                    protected_hidden: v
+                      ? hidden.filter((x) => x !== name)
+                      : [...hidden, name],
+                  })
+                }
+              />
+              <span className="min-w-0 flex-1 truncate" title={label}>
+                {label}
+              </span>
+              <span className="text-[11px] text-muted-foreground">{count}</span>
+            </Row>
+          );
+        })}
       {observationAreas === 0 && (
         <div className="px-2 py-3 text-xs text-muted-foreground">
           {t("Choose the areas in the project settings.")}

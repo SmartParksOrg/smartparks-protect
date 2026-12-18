@@ -31,8 +31,10 @@ The layer panel's tab **Public** gets a row per source that is on:
 - **Forest alerts**, with the last month, 3 months or year, drawn in the source's pinks. The
   alerts are tree cover disturbance, not confirmed deforestation, and the source does not
   recommend them for trends or area estimates.
-- **Protected areas**, as outlines. A click names the area, its designation and IUCN category
-  and links to its page on Protected Planet.
+- **Protected areas**, as outlines, with a row per designation under it (a Natura 2000 site,
+  a national park, a management plan), since they lie over one another: untick the ones not
+  wanted. A click names every area under it, with its designation and a link to its page on
+  Protected Planet.
 
 ## What the sources ask
 

@@ -160,7 +160,8 @@ import {
   FOREST,
   forestTiles,
   PROTECTED,
-  type ProtectedProperties,
+  areasUnder,
+  designationsOf,
   type PublicData,
   shownSources,
   sourcesOf,
@@ -1428,15 +1429,17 @@ export function MapPage() {
     staleTime: 3_600_000,
   });
   const [publicPick, setPublicPick] = useState<PublicPick | null>(null);
+  // the designations switched off, as one string so the effect runs when the list changes
+  const protectedHidden = JSON.stringify(layers.protected_hidden ?? []);
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
     setFiresLayer(map, firesOn && fires.data ? fires.data : null);
     if (!firesOn || !fires.data) return;
-    return bindPublicClicks(map, "public-fires", (properties) =>
+    return bindPublicClicks(map, "public-fires", (picked) =>
       setPublicPick({
         kind: "fire",
-        fire: properties as unknown as FireProperties,
+        fire: picked[0].properties as unknown as FireProperties,
       }),
     );
   }, [mapRef, ready, firesOn, fires.data]);
@@ -1462,16 +1465,21 @@ export function MapPage() {
     const map = mapRef.current;
     if (!map || !ready) return;
     const data = protectedOn ? protectedAreas.data : undefined;
-    setProtectedLayer(map, data ?? null, data?.citation);
+    setProtectedLayer(
+      map,
+      data ?? null,
+      data?.citation,
+      JSON.parse(protectedHidden) as string[],
+    );
     if (!data) return;
-    return bindPublicClicks(map, "public-protected-fill", (properties) =>
+    return bindPublicClicks(map, "public-protected-fill", (picked) =>
       setPublicPick({
         kind: "protected",
-        area: properties as unknown as ProtectedProperties,
+        areas: areasUnder(picked),
         citation: data.citation,
       }),
     );
-  }, [mapRef, ready, protectedOn, protectedAreas.data]);
+  }, [mapRef, ready, protectedOn, protectedAreas.data, protectedHidden]);
 
   // layers, once per map style
   useEffect(() => {
@@ -2646,6 +2654,11 @@ export function MapPage() {
             }
             observationAreas={observationBounds ? observationAreaCount : 0}
             publicSources={publicShown}
+            protectedDesignations={
+              protectedOn && protectedAreas.data
+                ? designationsOf(protectedAreas.data.features)
+                : undefined
+            }
             choices={layers}
             focusName={focusName}
             onEndFocus={() => setFocus(null)}

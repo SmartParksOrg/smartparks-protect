@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  areasUnder,
+  designationsOf,
   FIRES,
   FOREST,
   forestTiles,
@@ -43,5 +45,32 @@ describe("a project's public sources", () => {
     ).toBe(
       "https://x/api/v1/projects/p/public/forest/tiles/{z}/{x}/{y}.png?from=2026-09-19&to=2026-12-18",
     );
+  });
+});
+
+describe("protected areas over one another", () => {
+  const area = (site_id: number, designation: string | null) => ({
+    properties: { site_id, name: `a${site_id}`, designation },
+  });
+  it("counts the designations, most first, the nameless under the empty name", () => {
+    expect(
+      designationsOf([
+        area(1, "Plan"),
+        area(2, "Natura"),
+        area(3, "Plan"),
+        area(4, null),
+      ]),
+    ).toEqual([
+      { name: "Plan", count: 2 },
+      { name: "", count: 1 },
+      { name: "Natura", count: 1 },
+    ]);
+  });
+  it("names every area under a click once", () => {
+    expect(
+      areasUnder([area(1, "Plan"), area(2, "Natura"), area(1, "Plan")]).map(
+        (a) => a.site_id,
+      ),
+    ).toEqual([1, 2]);
   });
 });

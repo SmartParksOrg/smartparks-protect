@@ -66,6 +66,38 @@ export function forestTiles(
   return `${origin}/api/v1/projects/${projectId}/public/forest/tiles/{z}/{x}/{y}.png?from=${from}&to=${to}`;
 }
 
+/** The designations of the protected areas on the map with how many areas carry each, most
+ * first: the rows under "Protected areas". An area without one counts under an empty name. */
+export function designationsOf(
+  features: { properties?: unknown }[],
+): { name: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const feature of features) {
+    const name =
+      (feature.properties as { designation?: string | null } | null)
+        ?.designation ?? "";
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  return [...counts]
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}
+
+/** The protected areas under one click, each once, in the order the map gave them. */
+export function areasUnder(
+  picked: { properties?: unknown }[],
+): ProtectedProperties[] {
+  const seen = new Set<number>();
+  const areas: ProtectedProperties[] = [];
+  for (const feature of picked) {
+    const area = feature.properties as ProtectedProperties | null;
+    if (!area || seen.has(area.site_id)) continue;
+    seen.add(area.site_id);
+    areas.push(area);
+  }
+  return areas;
+}
+
 /** A fire as the map's click hands it over. */
 export interface FireProperties {
   time: string;

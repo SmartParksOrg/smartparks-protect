@@ -52,6 +52,9 @@ export interface LayerChoices {
   forest_alerts?: boolean;
   forest_period?: "month" | "quarter" | "year";
   protected_areas?: boolean;
+  /** The designations of protected areas switched off ("Natura 2000" on, the management plans
+   * off): their names as the source gives them, the empty name for areas without one. */
+  protected_hidden?: string[];
 }
 
 export const UNGROUPED_LAYER = "ungrouped";

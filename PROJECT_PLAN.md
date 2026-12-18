@@ -1950,7 +1950,7 @@ Work that came out of Tim's testing and belongs to no phase. All of it is on `ma
 - [x] P4 the settings card: the zones shared at the top, a row with a switch per source, "Not set up on this server" for one this server cannot read.
 - [x] P5 the live map: the three rows on the Public tab with their periods, the layers, a click on a fire or a protected area.
 - [x] P6 the documents (ADR 0046, `docs/integrations/public-data/`, `DEVELOPERS.md`, the changelog), English and Dutch.
-- [ ] P7 the dev server: protected areas around Grazelands Rewilding, forest alerts in a project in the tropics, on a desktop and a phone.
+- [ ] P7 the dev server: protected areas around Grazelands Rewilding walked on 2026-12-18 on a desktop and a phone (72 areas, the click, the citation); forest alerts in a project in the tropics still to walk. Found there: the areas lie over one another, so each designation is a row of its own under "Protected areas" (`protected_hidden`) and a click names every area under it.
 - [ ] P8 the fires with a real key: Tim requests a MAP_KEY for Smart Parks, it goes into the vaulted host variables, the layer is walked on dev and `firms_area.csv` is replaced by a recorded answer.
 
 **Later, not planned.** Rules on fires and forest alerts ("a fire within 5 km of a zone"); counts of forest alerts per area (needs a key of a Global Forest Watch account); a question to UNEP-WCMC whether a platform may read its feature service and keep a boundary.

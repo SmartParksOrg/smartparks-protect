@@ -1,5 +1,6 @@
 import type {
   ExpressionSpecification,
+  FilterSpecification,
   GeoJSONSource,
   Map as MapLibreMap,
   MapLayerMouseEvent,
@@ -1683,12 +1684,22 @@ export function setProtectedLayer(
   map: MapLibreMap,
   data: Collection | null,
   citation = "",
+  hidden: string[] = [],
 ): void {
   const layers = ["public-protected-line", "public-protected-fill"];
   if (data === null) return drop(map, SOURCES.protectedAreas, layers);
+  // the designations switched off in the layer panel; an area without one has the empty name
+  const filter = [
+    "!",
+    ["in", ["coalesce", ["get", "designation"], ""], ["literal", hidden]],
+  ] as unknown as FilterSpecification;
   const existing = map.getSource(SOURCES.protectedAreas) as
     GeoJSONSource | undefined;
-  if (existing) return void existing.setData(data);
+  if (existing) {
+    existing.setData(data);
+    for (const id of layers) if (map.getLayer(id)) map.setFilter(id, filter);
+    return;
+  }
   map.addSource(SOURCES.protectedAreas, {
     type: "geojson",
     data,
@@ -1702,6 +1713,7 @@ export function setProtectedLayer(
       id: "public-protected-fill",
       type: "fill",
       source: SOURCES.protectedAreas,
+      filter,
       paint: { "fill-color": "#0f766e", "fill-opacity": 0.08 },
     },
     before,
@@ -1711,6 +1723,7 @@ export function setProtectedLayer(
       id: "public-protected-line",
       type: "line",
       source: SOURCES.protectedAreas,
+      filter,
       paint: {
         "line-color": "#0f766e",
         "line-width": 1.5,
@@ -1726,12 +1739,15 @@ export function setProtectedLayer(
 export function bindPublicClicks(
   map: MapLibreMap,
   layer: "public-fires" | "public-protected-fill",
-  onClick: (properties: Record<string, unknown>) => void,
+  onClick: (picked: { properties: Record<string, unknown> }[]) => void,
 ): () => void {
   const handler = (e: MapLayerMouseEvent) => {
     if (yieldsClick(map, e.point, layer)) return;
-    const properties = e.features?.[0]?.properties;
-    if (properties) onClick(properties as Record<string, unknown>);
+    // everything of the layer under the click: protected areas lie over one another
+    const picked = (e.features ?? []).map((feature) => ({
+      properties: (feature.properties ?? {}) as Record<string, unknown>,
+    }));
+    if (picked.length > 0) onClick(picked);
   };
   map.on("click", layer, handler);
   return () => {

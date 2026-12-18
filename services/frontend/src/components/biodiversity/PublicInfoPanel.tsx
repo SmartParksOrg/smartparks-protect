@@ -9,7 +9,7 @@ import type { FireProperties, ProtectedProperties } from "@/lib/publicData";
 /** What a click on a public layer picked (phase 56, decision D493). */
 export type PublicPick =
   | { kind: "fire"; fire: FireProperties }
-  | { kind: "protected"; area: ProtectedProperties; citation: string };
+  | { kind: "protected"; areas: ProtectedProperties[]; citation: string };
 
 const CONFIDENCE: Record<string, string> = {
   low: t("Low"),
@@ -56,42 +56,76 @@ export function PublicInfoPanel({
       </MapPanel>
     );
   }
-  const { area, citation } = pick;
+  const { areas, citation } = pick;
+  const first = areas[0];
+  const kind = (area: ProtectedProperties) =>
+    area.conserved ? t("Conserved area") : t("Protected area");
+  const link = (area: ProtectedProperties) => (
+    <a
+      href={area.url}
+      target="_blank"
+      rel="noreferrer"
+      className="inline-flex shrink-0 items-center gap-1 underline"
+      aria-label={t("Open on Protected Planet")}
+      title={t("Open on Protected Planet")}
+    >
+      {t("Protected Planet")} <ExternalLink className="size-3.5" />
+    </a>
+  );
+  const footer = (
+    // the citation the source's terms ask to be visible with its data
+    <p className="text-[11px] leading-snug text-muted-foreground">{citation}</p>
+  );
+  const picture = (
+    <span className="flex size-9 items-center justify-center rounded-md bg-muted">
+      <ShieldCheck className="size-5 text-teal-700" />
+    </span>
+  );
+  if (areas.length > 1)
+    // protected areas lie over one another: every one under the click, not the top one alone
+    return (
+      <MapPanel
+        title={t("{{count}} protected areas", { count: areas.length })}
+        subtitle={t("Protected Planet")}
+        picture={picture}
+        summary={first.name}
+        onClose={onClose}
+        footer={footer}
+      >
+        <ul className="col-span-2 max-h-72 divide-y overflow-y-auto text-sm">
+          {areas.map((area) => (
+            <li key={area.site_id} className="py-1.5">
+              <span className="block font-medium">{area.name}</span>
+              <span className="flex items-start justify-between gap-2 text-xs text-muted-foreground">
+                <span className="min-w-0">
+                  {[area.designation, area.year].filter(Boolean).join(" · ")}
+                </span>
+                {link(area)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </MapPanel>
+    );
   return (
     <MapPanel
-      title={area.name}
-      subtitle={area.conserved ? t("Conserved area") : t("Protected area")}
-      picture={
-        <span className="flex size-9 items-center justify-center rounded-md bg-muted">
-          <ShieldCheck className="size-5 text-teal-700" />
-        </span>
-      }
-      summary={area.designation ?? undefined}
+      title={first.name}
+      subtitle={kind(first)}
+      picture={picture}
+      summary={first.designation ?? undefined}
       onClose={onClose}
-      footer={
-        // the citation the source's terms ask to be visible with its data
-        <p className="text-[11px] leading-snug text-muted-foreground">
-          {citation}
-        </p>
-      }
+      footer={footer}
     >
-      {area.designation && (
-        <PanelRow label={t("Designation")}>{area.designation}</PanelRow>
+      {first.designation && (
+        <PanelRow label={t("Designation")}>{first.designation}</PanelRow>
       )}
-      {area.iucn_category && (
-        <PanelRow label={t("IUCN category")}>{area.iucn_category}</PanelRow>
+      {first.iucn_category && (
+        <PanelRow label={t("IUCN category")}>{first.iucn_category}</PanelRow>
       )}
-      {area.year != null && <PanelRow label={t("Since")}>{area.year}</PanelRow>}
-      <PanelRow label={t("More")}>
-        <a
-          href={area.url}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-1 underline"
-        >
-          {t("Protected Planet")} <ExternalLink className="size-3.5" />
-        </a>
-      </PanelRow>
+      {first.year != null && (
+        <PanelRow label={t("Since")}>{first.year}</PanelRow>
+      )}
+      <PanelRow label={t("More")}>{link(first)}</PanelRow>
     </MapPanel>
   );
 }
