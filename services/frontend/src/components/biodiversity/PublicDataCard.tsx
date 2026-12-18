@@ -14,6 +14,15 @@ import { Switch } from "@/components/ui/switch";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useMutationToast } from "@/hooks/useMutationToast";
 import { useProject } from "@/hooks/useProjects";
+import { t } from "@/lib/i18nMark";
+import {
+  PUBLIC_SOURCES,
+  type PublicData,
+  type PublicSource,
+  SOURCES_KEY,
+  sourcesOf,
+  switchSource,
+} from "@/lib/publicData";
 import {
   AREAS_KEY,
   areasOf,
@@ -28,6 +37,19 @@ import {
 } from "@/lib/biodiversity";
 
 type Hit = components["schemas"]["SpeciesHitRead"];
+
+/** The other public sources as the card names them: what it is, and whose it is. */
+const SOURCE_NAMES: Record<PublicSource, { name: string; detail: string }> = {
+  fires: { name: t("Fires"), detail: t("NASA FIRMS, the last days") },
+  forest_alerts: {
+    name: t("Forest alerts"),
+    detail: t("Global Forest Watch, tree cover disturbance in the tropics"),
+  },
+  protected_areas: {
+    name: t("Protected areas"),
+    detail: t("Protected Planet, shown on the map alone"),
+  },
+};
 
 /**
  * The public sources a project uses, a row each (Tim, 2026-12-18): a switch per project, a
@@ -116,7 +138,27 @@ export function PublicDataCard({ projectId }: { projectId: string }) {
       ));
   const on = gbifOn(project?.settings);
   const [open, setOpen] = useState(false);
-  const switchSource = useMutationToast({
+  // fires, forest alerts and protected areas (phase 56): on when named in the settings
+  const named = sourcesOf(project?.settings);
+  const publicData = useQuery({
+    queryKey: ["projects", projectId, "public-sources", "settings"],
+    queryFn: () =>
+      api.get<PublicData>(`/api/v1/projects/${projectId}/public/sources`),
+  });
+  const saveSources = useMutationToast({
+    mutationFn: (next: string[]) =>
+      api.patch<Project>(`/api/v1/projects/${projectId}`, {
+        body: {
+          settings: { ...(project?.settings ?? {}), [SOURCES_KEY]: next },
+        },
+      }),
+    invalidate: [
+      queryKeys.project(projectId),
+      queryKeys.projects,
+      ["projects", projectId, "public-sources"],
+    ],
+  });
+  const switchGbif = useMutationToast({
     mutationFn: (next: boolean) =>
       api.patch<Project>(`/api/v1/projects/${projectId}`, {
         body: { settings: { ...(project?.settings ?? {}), [OFF_KEY]: !next } },
@@ -130,8 +172,48 @@ export function PublicDataCard({ projectId }: { projectId: string }) {
           <Binoculars className="size-4" /> {t("Public data")}
         </CardTitle>
       </CardHeader>
-      <CardContent className="text-sm">
-        {/* a row per source; GBIF is the one there is (decision D491) */}
+      <CardContent className="space-y-3 text-sm">
+        {/* the ground every source is read for: observations inside these zones, the other
+            layers ten kilometres around them as well */}
+        <div className="space-y-1">
+          <span className="text-xs text-muted-foreground">
+            {t("Areas the map shows public data for")}
+          </span>
+          {zones.length === 0 ? (
+            <p className="text-muted-foreground">
+              {t("Draw or import a zone first.")}
+            </p>
+          ) : (
+            <div className="flex max-h-40 flex-wrap gap-1 overflow-y-auto">
+              {zones.map((zone) => {
+                const on = areas.includes(zone.id);
+                return (
+                  <Button
+                    key={zone.id}
+                    type="button"
+                    size="sm"
+                    variant={on ? "default" : "outline"}
+                    className="h-auto py-1"
+                    aria-pressed={on}
+                    disabled={
+                      saveAreas.isPending || (!on && areas.length >= MAX_AREAS)
+                    }
+                    onClick={() =>
+                      saveAreas.mutate(
+                        on
+                          ? areas.filter((id) => id !== zone.id)
+                          : [...areas, zone.id],
+                      )
+                    }
+                  >
+                    {zone.name}
+                  </Button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+        {/* a row per source */}
         <div className="rounded-md border">
           <div className="flex items-center gap-2 p-2">
             <Button
@@ -156,17 +238,14 @@ export function PublicDataCard({ projectId }: { projectId: string }) {
             >
               <span className="block font-medium">{t("GBIF")}</span>
               <span className="block truncate text-xs text-muted-foreground">
-                {t("{{species}} species · {{areas}} areas", {
-                  species: taxa.length,
-                  areas: areas.length,
-                })}
+                {t("{{count}} species followed", { count: taxa.length })}
               </span>
             </button>
             <Switch
               checked={on}
-              disabled={switchSource.isPending}
+              disabled={switchGbif.isPending}
               aria-label={t("Use {{name}}", { name: "GBIF" })}
-              onCheckedChange={(next) => switchSource.mutate(next)}
+              onCheckedChange={(next) => switchGbif.mutate(next)}
             />
           </div>
           {open && (
@@ -235,47 +314,40 @@ export function PublicDataCard({ projectId }: { projectId: string }) {
                   </div>
                 </div>
               )}
-              <div className="space-y-1 border-t pt-3">
-                <span className="text-xs text-muted-foreground">
-                  {t("On the map inside these areas")}
-                </span>
-                {zones.length === 0 ? (
-                  <p className="text-muted-foreground">
-                    {t("Draw or import a zone first.")}
-                  </p>
-                ) : (
-                  <div className="flex max-h-40 flex-wrap gap-1 overflow-y-auto">
-                    {zones.map((zone) => {
-                      const on = areas.includes(zone.id);
-                      return (
-                        <Button
-                          key={zone.id}
-                          type="button"
-                          size="sm"
-                          variant={on ? "default" : "outline"}
-                          className="h-auto py-1"
-                          aria-pressed={on}
-                          disabled={
-                            saveAreas.isPending ||
-                            (!on && areas.length >= MAX_AREAS)
-                          }
-                          onClick={() =>
-                            saveAreas.mutate(
-                              on
-                                ? areas.filter((id) => id !== zone.id)
-                                : [...areas, zone.id],
-                            )
-                          }
-                        >
-                          {zone.name}
-                        </Button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
             </div>
           )}
+          {PUBLIC_SOURCES.map((source) => {
+            const state = publicData.data?.sources.find((x) => x.id === source);
+            const unavailable = state ? !state.available : false;
+            return (
+              <div
+                key={source}
+                className="flex items-center gap-2 border-t p-2"
+              >
+                <span className="size-7 shrink-0" />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-medium">
+                    {t(SOURCE_NAMES[source].name)}
+                  </span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {unavailable
+                      ? t("Not set up on this server")
+                      : t(SOURCE_NAMES[source].detail)}
+                  </span>
+                </span>
+                <Switch
+                  checked={named.includes(source) && !unavailable}
+                  disabled={unavailable || saveSources.isPending}
+                  aria-label={t("Use {{name}}", {
+                    name: t(SOURCE_NAMES[source].name),
+                  })}
+                  onCheckedChange={(next) =>
+                    saveSources.mutate(switchSource(named, source, next))
+                  }
+                />
+              </div>
+            );
+          })}
         </div>
       </CardContent>
     </Card>

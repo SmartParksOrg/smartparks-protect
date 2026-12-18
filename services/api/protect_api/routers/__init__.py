@@ -47,6 +47,7 @@ from protect_api.routers.platform import router as platform_router
 from protect_api.routers.project_data_sources import router as project_data_sources_router
 from protect_api.routers.project_devices import router as project_devices_router
 from protect_api.routers.projects import router as projects_router
+from protect_api.routers.public_data import router as public_data_router
 from protect_api.routers.records import router as records_router
 from protect_api.routers.rules import router as rules_router
 from protect_api.routers.search import router as search_router
@@ -94,6 +95,7 @@ for router in (
     layers_router,
     feature_files_router,
     biodiversity_router,
+    public_data_router,
     integrations_router,
     gateways_router,
     admin_gateways_router,

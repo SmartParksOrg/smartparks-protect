@@ -44,6 +44,14 @@ export interface LayerChoices {
   observations_period?: "month" | "year" | "five";
   /** The followed species switched off on the map: GBIF keys, at most the 50 a project follows. */
   observations_hidden?: number[];
+  /** Public data (phase 56, decision D493), each off until switched on: fires over the last
+   * days (one unless chosen), forest alerts over a period (a quarter unless chosen) and the
+   * protected areas around the project. */
+  fires?: boolean;
+  fires_days?: 1 | 2 | 3 | 5;
+  forest_alerts?: boolean;
+  forest_period?: "month" | "quarter" | "year";
+  protected_areas?: boolean;
 }
 
 export const UNGROUPED_LAYER = "ungrouped";

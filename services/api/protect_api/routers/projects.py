@@ -63,6 +63,7 @@ from shared.permissions import (
     normalise_permissions,
     permissions_for,
 )
+from shared.public_data import check_sources
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 
@@ -220,6 +221,8 @@ async def update_project(
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT, f"The followed species: {problem}"
         )
+    if body.settings is not None and (problem := check_sources(body.settings)) is not None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"Public data: {problem}")
     if body.settings is not None and (areas := project_areas(body.settings)):
         # the areas its map shows them in: zones and geofences of this project
         known = (

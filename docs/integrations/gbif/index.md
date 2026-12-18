@@ -9,7 +9,9 @@ monitoring schemes. No account is needed (decision D491, ADR 0045).
 
 Under **Project settings, Public data** each public source has a row with a switch; GBIF is the
 one there is. Switched off, the project keeps its list and its zones and shows no observations.
-Unfold the row and a project admin keeps the list: search a species
+The zones the map shows public data for are chosen at the top of the card and are shared with
+the [other public sources](../public-data/index.md). Unfold the row and a project admin keeps
+the list: search a species
 or a group by its Dutch, English or scientific name and add it, or pick from "Seen most around
 this project", the species GBIF holds most records of around the project's features in the last
 two years. A group is a genus, family, order or class under its scientific name (`Accipitridae`

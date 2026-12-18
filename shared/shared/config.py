@@ -75,6 +75,32 @@ class Settings(BaseSettings):
         "project follows (phase 55, decision D491). No account is needed. Empty switches the "
         "observations off on this server.",
     )
+    firms_api_url: str = Field(
+        default="https://firms.modaps.eosdis.nasa.gov",
+        description="NASA FIRMS, read for the active fires around a project (phase 56, decision "
+        "D493). Empty switches the fires off on this server.",
+    )
+    firms_map_key: str = Field(
+        default="",
+        description="The free MAP_KEY of NASA FIRMS (firms.modaps.eosdis.nasa.gov/api/map_key). "
+        "Without one the fires are off.",
+    )
+    gfw_tiles_url: str = Field(
+        default="https://tiles.globalforestwatch.org",
+        description="Global Forest Watch's tile cache, read for the forest alerts (phase 56). "
+        "No key is needed. Empty switches the forest alerts off on this server.",
+    )
+    gfw_api_url: str = Field(
+        default="https://data-api.globalforestwatch.org",
+        description="Global Forest Watch's data API, asked for the alerts' version of the day.",
+    )
+    protected_planet_url: str = Field(
+        default=(
+            "https://data-gis.unep-wcmc.org/server/rest/services/ProtectedPlanet/WDPCA/FeatureServer"
+        ),
+        description="Protected Planet's feature service of protected and conserved areas (phase "
+        "56). No token is needed; use is non-commercial. Empty switches the areas off.",
+    )
     overpass_url: str = Field(
         default=(
             "https://overpass-api.de/api/interpreter,"

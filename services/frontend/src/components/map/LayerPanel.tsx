@@ -133,6 +133,7 @@ interface GroupRow {
 }
 
 const NO_TAXA: TaxonRow[] = [];
+const NO_SOURCES: string[] = [];
 
 /** The groups the followed species sit under on the Public tab. */
 const GROUP_LABELS: Record<string, string> = {
@@ -274,6 +275,7 @@ export function LayerPanel({
   coverageLoading = false,
   followedTaxa = NO_TAXA,
   observationAreas = 0,
+  publicSources = NO_SOURCES,
   choices,
   focusName,
   onEndFocus,
@@ -322,6 +324,8 @@ export function LayerPanel({
   followedTaxa?: TaxonRow[];
   /** How many areas the project names for them: none leaves the row off with a hint. */
   observationAreas?: number;
+  /** The public sources the map can show for this project (phase 56): a row each. */
+  publicSources?: string[];
   choices: LayerChoices;
   /** The object the map is focused on, empty without a focus: the ticks here say what shows
    * again when it ends, and any change in the panel ends it. */
@@ -1007,109 +1011,191 @@ export function LayerPanel({
   const hiddenTaxa = new Set(choices.observations_hidden ?? []);
   const publicTab = (
     <div className="flex-1 overflow-y-auto">
-      <Row depth={0} header>
-        <Check
-          disabled={observationAreas === 0}
-          checked={Boolean(choices.observations) && hiddenTaxa.size === 0}
-          indeterminate={Boolean(choices.observations) && hiddenTaxa.size > 0}
-          label={t("GBIF")}
-          onChange={(v) =>
-            // on means every species: also from the dash of some switched off
-            onChange({ ...choices, observations: v, observations_hidden: [] })
-          }
-        />
-        {/* the name gives way, so the period stays inside the panel on a phone */}
-        <span className="min-w-0 flex-1 truncate font-semibold">
-          {t("GBIF")}
-        </span>
-        {choices.observations && (
-          <select
-            className="h-7 shrink-0 rounded-md border bg-transparent px-1 text-xs"
-            aria-label={t("Period")}
-            value={choices.observations_period ?? "year"}
-            onChange={(e) =>
-              onChange({
-                ...choices,
-                observations_period: e.target.value as
-                  "month" | "year" | "five",
-              })
-            }
-          >
-            <option value="month">{t("Last month")}</option>
-            <option value="year">{t("Last year")}</option>
-            <option value="five">{t("Last 5 years")}</option>
-          </select>
-        )}
-      </Row>
-      {observationAreas > 0 &&
-        groupedTaxa(followedTaxa).map(([group, members]) => {
-          const keys = members.map((taxon) => taxon.key);
-          const shown = choices.observations
-            ? keys.filter((key) => !hiddenTaxa.has(key)).length
-            : 0;
-          const tick = (which: number[], on: boolean) =>
-            onChange({
-              ...choices,
-              ...switchTaxa(
-                followedTaxa.map((taxon) => taxon.key),
-                choices,
-                which,
-                on,
-              ),
-            });
-          // folded at first, as the rows of the other tabs are
-          const open = expanded.has(`gb:${group}`);
-          return (
-            <Fragment key={group}>
-              <Row depth={1}>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="size-6 shrink-0"
-                  aria-label={open ? t("Collapse") : t("Expand")}
-                  onClick={() => flip(`gb:${group}`)}
-                >
-                  {open ? (
-                    <ChevronDown className="size-4" />
-                  ) : (
-                    <ChevronRight className="size-4" />
-                  )}
-                </Button>
-                <Check
-                  checked={shown === keys.length}
-                  indeterminate={shown > 0}
-                  label={t(GROUP_LABELS[group] ?? GROUP_LABELS.other)}
-                  onChange={(v) => tick(keys, v)}
-                />
-                <span className="min-w-0 flex-1 truncate font-medium">
-                  {t(GROUP_LABELS[group] ?? GROUP_LABELS.other)}
-                </span>
-                <span className="text-[11px] text-muted-foreground">
-                  {keys.length}
-                </span>
-              </Row>
-              {open &&
-                members.map((taxon) => (
-                  <Row key={taxon.key} depth={2}>
-                    <Check
-                      checked={
-                        Boolean(choices.observations) &&
-                        !hiddenTaxa.has(taxon.key)
-                      }
-                      label={taxon.name}
-                      onChange={(v) => tick([taxon.key], v)}
-                    />
-                    <span
-                      className="min-w-0 flex-1 truncate"
-                      title={taxon.scientific_name}
+      {followedTaxa.length > 0 && (
+        <>
+          <Row depth={0} header>
+            <Check
+              disabled={observationAreas === 0}
+              checked={Boolean(choices.observations) && hiddenTaxa.size === 0}
+              indeterminate={
+                Boolean(choices.observations) && hiddenTaxa.size > 0
+              }
+              label={t("GBIF")}
+              onChange={(v) =>
+                // on means every species: also from the dash of some switched off
+                onChange({
+                  ...choices,
+                  observations: v,
+                  observations_hidden: [],
+                })
+              }
+            />
+            {/* the name gives way, so the period stays inside the panel on a phone */}
+            <span className="min-w-0 flex-1 truncate font-semibold">
+              {t("GBIF")}
+            </span>
+            {choices.observations && (
+              <select
+                className="h-7 shrink-0 rounded-md border bg-transparent px-1 text-xs"
+                aria-label={t("Period")}
+                value={choices.observations_period ?? "year"}
+                onChange={(e) =>
+                  onChange({
+                    ...choices,
+                    observations_period: e.target.value as
+                      "month" | "year" | "five",
+                  })
+                }
+              >
+                <option value="month">{t("Last month")}</option>
+                <option value="year">{t("Last year")}</option>
+                <option value="five">{t("Last 5 years")}</option>
+              </select>
+            )}
+          </Row>
+          {observationAreas > 0 &&
+            groupedTaxa(followedTaxa).map(([group, members]) => {
+              const keys = members.map((taxon) => taxon.key);
+              const shown = choices.observations
+                ? keys.filter((key) => !hiddenTaxa.has(key)).length
+                : 0;
+              const tick = (which: number[], on: boolean) =>
+                onChange({
+                  ...choices,
+                  ...switchTaxa(
+                    followedTaxa.map((taxon) => taxon.key),
+                    choices,
+                    which,
+                    on,
+                  ),
+                });
+              // folded at first, as the rows of the other tabs are
+              const open = expanded.has(`gb:${group}`);
+              return (
+                <Fragment key={group}>
+                  <Row depth={1}>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="size-6 shrink-0"
+                      aria-label={open ? t("Collapse") : t("Expand")}
+                      onClick={() => flip(`gb:${group}`)}
                     >
-                      {taxon.name}
+                      {open ? (
+                        <ChevronDown className="size-4" />
+                      ) : (
+                        <ChevronRight className="size-4" />
+                      )}
+                    </Button>
+                    <Check
+                      checked={shown === keys.length}
+                      indeterminate={shown > 0}
+                      label={t(GROUP_LABELS[group] ?? GROUP_LABELS.other)}
+                      onChange={(v) => tick(keys, v)}
+                    />
+                    <span className="min-w-0 flex-1 truncate font-medium">
+                      {t(GROUP_LABELS[group] ?? GROUP_LABELS.other)}
+                    </span>
+                    <span className="text-[11px] text-muted-foreground">
+                      {keys.length}
                     </span>
                   </Row>
-                ))}
-            </Fragment>
-          );
-        })}
+                  {open &&
+                    members.map((taxon) => (
+                      <Row key={taxon.key} depth={2}>
+                        <Check
+                          checked={
+                            Boolean(choices.observations) &&
+                            !hiddenTaxa.has(taxon.key)
+                          }
+                          label={taxon.name}
+                          onChange={(v) => tick([taxon.key], v)}
+                        />
+                        <span
+                          className="min-w-0 flex-1 truncate"
+                          title={taxon.scientific_name}
+                        >
+                          {taxon.name}
+                        </span>
+                      </Row>
+                    ))}
+                </Fragment>
+              );
+            })}
+        </>
+      )}
+      {publicSources.includes("fires") && (
+        // fires satellites saw over the last days (phase 56)
+        <Row depth={0} header>
+          <Check
+            checked={Boolean(choices.fires)}
+            label={t("Fires")}
+            onChange={(v) => onChange({ ...choices, fires: v })}
+          />
+          <span className="min-w-0 flex-1 truncate font-semibold">
+            {t("Fires")}
+          </span>
+          {choices.fires && (
+            <select
+              className="h-7 shrink-0 rounded-md border bg-transparent px-1 text-xs"
+              aria-label={t("Period")}
+              value={choices.fires_days ?? 1}
+              onChange={(e) =>
+                onChange({
+                  ...choices,
+                  fires_days: Number(e.target.value) as 1 | 2 | 3 | 5,
+                })
+              }
+            >
+              <option value={1}>{t("Last 24 hours")}</option>
+              <option value={2}>{t("Last 2 days")}</option>
+              <option value={3}>{t("Last 3 days")}</option>
+              <option value={5}>{t("Last 5 days")}</option>
+            </select>
+          )}
+        </Row>
+      )}
+      {publicSources.includes("forest_alerts") && (
+        <Row depth={0} header>
+          <Check
+            checked={Boolean(choices.forest_alerts)}
+            label={t("Forest alerts")}
+            onChange={(v) => onChange({ ...choices, forest_alerts: v })}
+          />
+          <span className="min-w-0 flex-1 truncate font-semibold">
+            {t("Forest alerts")}
+          </span>
+          {choices.forest_alerts && (
+            <select
+              className="h-7 shrink-0 rounded-md border bg-transparent px-1 text-xs"
+              aria-label={t("Period")}
+              value={choices.forest_period ?? "quarter"}
+              onChange={(e) =>
+                onChange({
+                  ...choices,
+                  forest_period: e.target.value as "month" | "quarter" | "year",
+                })
+              }
+            >
+              <option value="month">{t("Last month")}</option>
+              <option value="quarter">{t("Last 3 months")}</option>
+              <option value="year">{t("Last year")}</option>
+            </select>
+          )}
+        </Row>
+      )}
+      {publicSources.includes("protected_areas") && (
+        <Row depth={0} header>
+          <Check
+            checked={Boolean(choices.protected_areas)}
+            label={t("Protected areas")}
+            onChange={(v) => onChange({ ...choices, protected_areas: v })}
+          />
+          <span className="min-w-0 flex-1 truncate font-semibold">
+            {t("Protected areas")}
+          </span>
+        </Row>
+      )}
       {observationAreas === 0 && (
         <div className="px-2 py-3 text-xs text-muted-foreground">
           {t("Choose the areas in the project settings.")}
@@ -2122,7 +2208,7 @@ export function LayerPanel({
           >
             {t("Coverage")}
           </TabsTrigger>
-          {followedTaxa.length > 0 && (
+          {(followedTaxa.length > 0 || publicSources.length > 0) && (
             <TabsTrigger
               value="public"
               className="flex-1 shrink-0 sm:min-w-0 sm:shrink sm:px-1.5 sm:text-xs"
@@ -2138,7 +2224,9 @@ export function LayerPanel({
         {tab === "features" && featuresTab}
         {tab === "events" && eventsTab}
         {tab === "coverage" && coverageTab}
-        {tab === "public" && followedTaxa.length > 0 && publicTab}
+        {tab === "public" &&
+          (followedTaxa.length > 0 || publicSources.length > 0) &&
+          publicTab}
       </div>
     </aside>
   );

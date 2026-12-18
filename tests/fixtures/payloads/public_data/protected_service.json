@@ -1,0 +1,29 @@
+{
+ "currentVersion": 12.1,
+ "serviceDescription": "The World Database on Protected and Conserved Areas (WDPCA) is a joint product of UNEP and IUCN, managed by UNEP-WCMC, working with governments and other data providers. The database stores informatio",
+ "copyrightText": "UNEP-WCMC and IUCN (2026), Protected Planet: The World Database on Protected and Conserved Areas (WDPCA) [On-line], [December 2026], Cambridge, UK: UNEP-WCMC and IUCN. Available at: https://www.protectedplanet.net/.",
+ "layers": [
+  {
+   "subLayerIds": null,
+   "maxScale": 0,
+   "name": "WDPCA_point_latest",
+   "defaultVisibility": true,
+   "id": 0,
+   "minScale": 0,
+   "type": "Feature Layer",
+   "parentLayerId": -1,
+   "geometryType": "esriGeometryMultipoint"
+  },
+  {
+   "subLayerIds": null,
+   "maxScale": 0,
+   "name": "WDPCA_poly_latest",
+   "defaultVisibility": true,
+   "id": 1,
+   "minScale": 0,
+   "type": "Feature Layer",
+   "parentLayerId": -1,
+   "geometryType": "esriGeometryPolygon"
+  }
+ ]
+}

@@ -33,6 +33,9 @@ export const SOURCES = {
   entity_accuracy: "entity-accuracy",
   device_accuracy: "device-accuracy",
   observations: "observations",
+  fires: "public-fires",
+  forest: "public-forest",
+  protectedAreas: "public-protected",
 } as const;
 
 /** Source ids a base map style brings along; ours must never collide with them, or an ensure
@@ -317,9 +320,12 @@ export const CLICK_RANKS: readonly (readonly string[])[] = [
   ["event-markers"],
   ["track-point-selected", "track-points"],
   ["gateway-markers"],
-  // a public observation inside an area is what was meant, not the area around it
+  // a fire or a public observation inside an area is what was meant, not the area around it
+  ["public-fires"],
   ["observations"],
   ["features-fill", "features-line", "features-point"],
+  // a protected area lies under everything of the project's own
+  ["public-protected-fill"],
 ];
 
 /** Whether the click on `layer` belongs to something of a higher rank under the same point. */
@@ -1579,6 +1585,158 @@ export function setObservationLayer(
     },
     map.getLayer("entity-clusters") ? "entity-clusters" : undefined,
   );
+}
+
+type Collection = GeoJSON.FeatureCollection;
+
+/** The layer the public layers go under, so the project's own markers stay on top. */
+function underMarkers(map: MapLibreMap): string | undefined {
+  return map.getLayer("entity-clusters") ? "entity-clusters" : undefined;
+}
+
+function drop(map: MapLibreMap, source: string, layers: string[]): void {
+  for (const id of layers) if (map.getLayer(id)) map.removeLayer(id);
+  if (map.getSource(source)) map.removeSource(source);
+}
+
+/** Fires satellites saw around the project (phase 56, decision D493): a dot per detection,
+ * redder and larger with more confidence, fainter by night. `data` null takes the layer off. */
+export function setFiresLayer(map: MapLibreMap, data: Collection | null): void {
+  if (data === null) return drop(map, SOURCES.fires, ["public-fires"]);
+  const existing = map.getSource(SOURCES.fires) as GeoJSONSource | undefined;
+  if (existing) return void existing.setData(data);
+  map.addSource(SOURCES.fires, {
+    type: "geojson",
+    data,
+    attribution:
+      '<a href="https://firms.modaps.eosdis.nasa.gov" target="_blank" rel="noreferrer">NASA FIRMS</a>',
+  });
+  map.addLayer(
+    {
+      id: "public-fires",
+      type: "circle",
+      source: SOURCES.fires,
+      paint: {
+        "circle-radius": [
+          "match",
+          ["get", "confidence"],
+          "high",
+          7,
+          "low",
+          4,
+          5.5,
+        ],
+        "circle-color": [
+          "match",
+          ["get", "confidence"],
+          "high",
+          "#b91c1c",
+          "low",
+          "#f59e0b",
+          "#ea580c",
+        ],
+        "circle-opacity": 0.85,
+        "circle-stroke-color": "#ffffff",
+        "circle-stroke-width": 1.5,
+      },
+    },
+    underMarkers(map),
+  );
+}
+
+/** Forest alerts as the source draws them (phase 56): this server's raster tiles, asked for the
+ * ground in `bounds` alone. `tiles` null takes the layer off; another address replaces it. */
+export function setForestLayer(
+  map: MapLibreMap,
+  tiles: string | null,
+  bounds: [number, number, number, number] | null = null,
+): void {
+  const existing = map.getSource(SOURCES.forest) as
+    { tiles?: string[] } | undefined;
+  if (existing && (tiles === null || existing.tiles?.[0] !== tiles))
+    drop(map, SOURCES.forest, ["public-forest"]);
+  if (tiles === null || map.getSource(SOURCES.forest)) return;
+  map.addSource(SOURCES.forest, {
+    type: "raster",
+    tiles: [tiles],
+    tileSize: 256,
+    minzoom: 3,
+    maxzoom: 14,
+    ...(bounds ? { bounds } : {}),
+    attribution:
+      '<a href="https://www.globalforestwatch.org" target="_blank" rel="noreferrer">Integrated Deforestation Alerts, UMD/GLAD and WUR, Global Forest Watch</a>',
+  });
+  // under the project's features, so a zone's outline stays readable over the alerts
+  const before = map.getLayer("features-fill")
+    ? "features-fill"
+    : underMarkers(map);
+  map.addLayer(
+    { id: "public-forest", type: "raster", source: SOURCES.forest },
+    before,
+  );
+}
+
+/** Protected and conserved areas around the project (phase 56): an outline and a faint fill,
+ * under the project's own features. `data` null takes the layer off. `citation` is what the
+ * source's terms ask to be visible with the data. */
+export function setProtectedLayer(
+  map: MapLibreMap,
+  data: Collection | null,
+  citation = "",
+): void {
+  const layers = ["public-protected-line", "public-protected-fill"];
+  if (data === null) return drop(map, SOURCES.protectedAreas, layers);
+  const existing = map.getSource(SOURCES.protectedAreas) as
+    GeoJSONSource | undefined;
+  if (existing) return void existing.setData(data);
+  map.addSource(SOURCES.protectedAreas, {
+    type: "geojson",
+    data,
+    attribution: `<a href="https://www.protectedplanet.net" target="_blank" rel="noreferrer">${citation || "UNEP-WCMC and IUCN, Protected Planet"}</a>`,
+  });
+  const before = map.getLayer("features-fill")
+    ? "features-fill"
+    : underMarkers(map);
+  map.addLayer(
+    {
+      id: "public-protected-fill",
+      type: "fill",
+      source: SOURCES.protectedAreas,
+      paint: { "fill-color": "#0f766e", "fill-opacity": 0.08 },
+    },
+    before,
+  );
+  map.addLayer(
+    {
+      id: "public-protected-line",
+      type: "line",
+      source: SOURCES.protectedAreas,
+      paint: {
+        "line-color": "#0f766e",
+        "line-width": 1.5,
+        "line-dasharray": [1, 1.5],
+      },
+    },
+    before,
+  );
+}
+
+/** Bind the click on a fire or a protected area; the returned function unbinds it. A click
+ * that something above it answers (an entity, a feature of the project) is left to that. */
+export function bindPublicClicks(
+  map: MapLibreMap,
+  layer: "public-fires" | "public-protected-fill",
+  onClick: (properties: Record<string, unknown>) => void,
+): () => void {
+  const handler = (e: MapLayerMouseEvent) => {
+    if (yieldsClick(map, e.point, layer)) return;
+    const properties = e.features?.[0]?.properties;
+    if (properties) onClick(properties as Record<string, unknown>);
+  };
+  map.on("click", layer, handler);
+  return () => {
+    map.off("click", layer, handler);
+  };
 }
 
 /** Bind the click on an observation cell; the returned function unbinds it. A click that

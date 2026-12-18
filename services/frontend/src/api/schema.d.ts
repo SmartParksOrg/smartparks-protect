@@ -5838,6 +5838,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/public/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public Sources
+         * @description The public sources as this project has them, and the ground their layers cover.
+         */
+        get: operations["public_sources_api_v1_projects__project_id__public_sources_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/public/fires": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public Fires
+         * @description The fires satellites saw around the project over the last days, as GeoJSON points with
+         *     the moment (UTC), the satellite, the confidence and the radiative power.
+         */
+        get: operations["public_fires_api_v1_projects__project_id__public_fires_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/public/forest/tiles/{z}/{x}/{y}.png": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Forest Tile
+         * @description Global Forest Watch's integrated deforestation alerts of the period as a map tile, for
+         *     the ground around the project alone. A clear tile, and no question to the source, when the
+         *     source is off, the tile lies elsewhere or beyond the latitudes the alerts are made for; a
+         *     clear tile too when the source does not answer.
+         */
+        get: operations["forest_tile_api_v1_projects__project_id__public_forest_tiles__z___x___y__png_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/public/protected": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public Protected
+         * @description The protected and conserved areas around the project, as GeoJSON with each area's name,
+         *     designation and page on Protected Planet, and the citation its terms ask to be shown. For
+         *     the map alone: the terms forbid passing the data on.
+         */
+        get: operations["public_protected_api_v1_projects__project_id__public_protected_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/integrations/connectors": {
         parameters: {
             query?: never;
@@ -15890,6 +15976,18 @@ export interface components {
              */
             narrowed: boolean;
         };
+        /** PublicDataRead */
+        PublicDataRead: {
+            /** Sources */
+            sources: components["schemas"]["SourceRead"][];
+            /** Bounds */
+            bounds: [
+                number,
+                number,
+                number,
+                number
+            ] | null;
+        };
         /** QueueItem */
         QueueItem: {
             /** Id */
@@ -17116,6 +17214,19 @@ export interface components {
             events_last_hour: number;
             /** Last Event At */
             last_event_at: string | null;
+        };
+        /**
+         * SourceRead
+         * @description A public source for this project: whether this server can read it (its address, and
+         *     its key where it needs one) and whether the project switched it on.
+         */
+        SourceRead: {
+            /** Id */
+            id: string;
+            /** Available */
+            available: boolean;
+            /** On */
+            on: boolean;
         };
         /** SpeciesCountRead */
         SpeciesCountRead: {
@@ -30029,6 +30140,140 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AreaSpeciesRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    public_sources_api_v1_projects__project_id__public_sources_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicDataRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    public_fires_api_v1_projects__project_id__public_fires_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forest_tile_api_v1_projects__project_id__public_forest_tiles__z___x___y__png_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: never;
+            path: {
+                z: number;
+                x: number;
+                y: number;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    public_protected_api_v1_projects__project_id__public_protected_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             /** @description Validation Error */

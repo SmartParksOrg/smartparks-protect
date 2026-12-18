@@ -70,6 +70,10 @@ import {
   ensureNetworkLocationLayers,
   ensureTrackLayers,
   setObservationLayer,
+  setFiresLayer,
+  setForestLayer,
+  setProtectedLayer,
+  bindPublicClicks,
   type EntityFeatureProperties,
   type EventFeatureProperties,
   raiseMarkers,
@@ -146,6 +150,21 @@ import {
 import { useUnionAreas } from "@/hooks/useCombineAreas";
 import { useProposeArea } from "@/hooks/useProposeArea";
 import { ObservationsPanel } from "@/components/biodiversity/ObservationsPanel";
+import {
+  PublicInfoPanel,
+  type PublicPick,
+} from "@/components/biodiversity/PublicInfoPanel";
+import {
+  FIRES,
+  type FireProperties,
+  FOREST,
+  forestTiles,
+  PROTECTED,
+  type ProtectedProperties,
+  type PublicData,
+  shownSources,
+  sourcesOf,
+} from "@/lib/publicData";
 import { FeaturePanel } from "@/components/map/FeaturePanel";
 import { geometryBounds } from "@/components/map/fit";
 import { isProjectSwitch, rememberProject } from "@/components/map/mapSession";
@@ -1369,6 +1388,91 @@ export function MapPage() {
     projectId,
   ]);
 
+  // public data (phase 56, decision D493): fires, forest alerts and protected areas, each on
+  // when the project has the source, this server can read it and the layer is ticked; read
+  // for the ground the server names
+  const publicData = useQuery({
+    queryKey: ["projects", projectId, "public-sources", observationAreaKey],
+    queryFn: () =>
+      api.get<PublicData>(`/api/v1/projects/${projectId}/public/sources`),
+    enabled: !allProjects && sourcesOf(observationSettings).length > 0,
+    staleTime: 600_000,
+  });
+  const publicShown = shownSources(publicData.data);
+  const publicBounds = publicData.data?.bounds?.join(",") ?? null;
+  const firesOn = Boolean(layers.fires) && publicShown.includes(FIRES);
+  const forestOn =
+    Boolean(layers.forest_alerts) && publicShown.includes(FOREST);
+  const protectedOn =
+    Boolean(layers.protected_areas) && publicShown.includes(PROTECTED);
+  const firesDays = layers.fires_days ?? 1;
+  const forestPeriod = layers.forest_period ?? "quarter";
+  const fires = useQuery({
+    queryKey: ["projects", projectId, "public-fires", firesDays, publicBounds],
+    queryFn: () =>
+      api.get<GeoJSON.FeatureCollection>(
+        `/api/v1/projects/${projectId}/public/fires`,
+        { query: { days: firesDays } },
+      ),
+    enabled: firesOn,
+    // a fire is new by the overpass; the server keeps an answer half an hour
+    refetchInterval: 900_000,
+  });
+  const protectedAreas = useQuery({
+    queryKey: ["projects", projectId, "public-protected", publicBounds],
+    queryFn: () =>
+      api.get<GeoJSON.FeatureCollection & { citation: string }>(
+        `/api/v1/projects/${projectId}/public/protected`,
+      ),
+    enabled: protectedOn,
+    staleTime: 3_600_000,
+  });
+  const [publicPick, setPublicPick] = useState<PublicPick | null>(null);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    setFiresLayer(map, firesOn && fires.data ? fires.data : null);
+    if (!firesOn || !fires.data) return;
+    return bindPublicClicks(map, "public-fires", (properties) =>
+      setPublicPick({
+        kind: "fire",
+        fire: properties as unknown as FireProperties,
+      }),
+    );
+  }, [mapRef, ready, firesOn, fires.data]);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    setForestLayer(
+      map,
+      forestOn
+        ? forestTiles(window.location.origin, projectId, forestPeriod)
+        : null,
+      publicBounds
+        ? (publicBounds.split(",").map(Number) as [
+            number,
+            number,
+            number,
+            number,
+          ])
+        : null,
+    );
+  }, [mapRef, ready, forestOn, forestPeriod, publicBounds, projectId]);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    const data = protectedOn ? protectedAreas.data : undefined;
+    setProtectedLayer(map, data ?? null, data?.citation);
+    if (!data) return;
+    return bindPublicClicks(map, "public-protected-fill", (properties) =>
+      setPublicPick({
+        kind: "protected",
+        area: properties as unknown as ProtectedProperties,
+        citation: data.citation,
+      }),
+    );
+  }, [mapRef, ready, protectedOn, protectedAreas.data]);
+
   // layers, once per map style
   useEffect(() => {
     const map = mapRef.current;
@@ -2541,6 +2645,7 @@ export function MapPage() {
               followedTaxa.map((taxon) => ({ ...taxon, sort: "other" }))
             }
             observationAreas={observationBounds ? observationAreaCount : 0}
+            publicSources={publicShown}
             choices={layers}
             focusName={focusName}
             onEndFocus={() => setFocus(null)}
@@ -2833,6 +2938,12 @@ export function MapPage() {
               onClose={() => selectFeature(null)}
             />
           )}
+        {publicPick && (
+          <PublicInfoPanel
+            pick={publicPick}
+            onClose={() => setPublicPick(null)}
+          />
+        )}
         {observed && observationsOn && (
           <ObservationsPanel
             projectId={projectId}

@@ -51,3 +51,4 @@ Copy `template.md` for a new record. Number sequentially. Link the ADR from `PRO
 - [0043 An entity's fields are defined by its type, as an ordered list](0043-entity-fields-by-type.md)
 - [0044 Motion is read from accelerometer snapshots, through a source, under honest names](0044-motion-from-snapshots-through-a-source.md)
 - [0045 Public species observations are read live from GBIF and kept a day](0045-public-observations-read-live-from-gbif.md)
+- [0046 Fires, forest alerts and protected areas are shown from their sources, not kept](0046-public-data-layers-shown-not-kept.md)

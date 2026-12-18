@@ -39,8 +39,11 @@ def cache_key(kind: str, *parts: Any) -> str:
     return f"{PREFIX}:{kind}:{digest[:32]}"
 
 
-async def cached_bytes(key: str, fetch: Callable[[], Awaitable[bytes]]) -> bytes:
-    """What the cache holds under the key, else what `fetch` answers, kept for a day."""
+async def cached_bytes(
+    key: str, fetch: Callable[[], Awaitable[bytes]], ttl: int = TTL_SECONDS
+) -> bytes:
+    """What the cache holds under the key, else what `fetch` answers, kept for a day or for
+    `ttl` seconds (the fires of the hour age faster than a species' name)."""
     try:
         held = await _redis().get(key)
     except RedisError:
@@ -50,16 +53,16 @@ async def cached_bytes(key: str, fetch: Callable[[], Awaitable[bytes]]) -> bytes
         return held if isinstance(held, bytes) else str(held).encode()
     fresh = await fetch()
     try:
-        await _redis().set(key, fresh, ex=TTL_SECONDS)
+        await _redis().set(key, fresh, ex=ttl)
     except RedisError:
         log.warning("gbif cache unwritable", key=key)
     return fresh
 
 
-async def cached_json(key: str, fetch: Callable[[], Awaitable[Any]]) -> Any:
+async def cached_json(key: str, fetch: Callable[[], Awaitable[Any]], ttl: int = TTL_SECONDS) -> Any:
     """The same for a JSON answer."""
 
     async def as_bytes() -> bytes:
         return json.dumps(await fetch()).encode()
 
-    return json.loads(await cached_bytes(key, as_bytes))
+    return json.loads(await cached_bytes(key, as_bytes, ttl))

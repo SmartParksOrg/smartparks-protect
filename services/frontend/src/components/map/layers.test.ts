@@ -11,6 +11,7 @@ import {
   bindFeatureClicks,
   bindGatewayClicks,
   bindObservationClicks,
+  bindPublicClicks,
   markerAgeOpacity,
   trackSegments,
   bindTrackPointClicks,
@@ -42,7 +43,9 @@ function fakeMap(under: string[] = []) {
         ? { id }
         : undefined,
     queryRenderedFeatures: (_point: unknown, options?: { layers?: string[] }) =>
-      (options?.layers ?? []).filter((id) => under.includes(id)).map((id) => ({ layer: { id } })),
+      (options?.layers ?? [])
+        .filter((id) => under.includes(id))
+        .map((id) => ({ layer: { id } })),
   };
   const fire = (layer: string, e: unknown) =>
     (bound.get(`click:${layer}`) ?? []).forEach((l) => l(e));
@@ -211,28 +214,57 @@ describe("who a click belongs to", () => {
   function bindAll(under: string[]) {
     const { map, fire } = fakeMap(under);
     const seen: string[] = [];
-    bindEntityClicks(map, (p) => seen.push(`entity:${p.entity_id}`), (_at, id) => seen.push(`entities:${id}`));
-    bindDeviceClicks(map, (p) => seen.push(`device:${p.device_id}`), (_at, id) => seen.push(`devices:${id}`));
+    bindEntityClicks(
+      map,
+      (p) => seen.push(`entity:${p.entity_id}`),
+      (_at, id) => seen.push(`entities:${id}`),
+    );
+    bindDeviceClicks(
+      map,
+      (p) => seen.push(`device:${p.device_id}`),
+      (_at, id) => seen.push(`devices:${id}`),
+    );
     bindEventClicks(map, (p) => seen.push(`event:${p.event_id}`));
     bindGatewayClicks(map, (p) => seen.push(`gateway:${p.gateway_id}`));
     bindTrackPointClicks(map, (p) => seen.push(`point:${p.key}`));
     bindFeatureClicks(map, (p) => seen.push(`feature:${p.id}`));
     /** One click: MapLibre calls the handler of every layer with something under it. */
     const click = () => {
-      const properties = { entity_id: "e", device_id: "d", event_id: "ev", gateway_id: "g", key: "k", id: "f", cluster_id: 1 };
+      const properties = {
+        entity_id: "e",
+        device_id: "d",
+        event_id: "ev",
+        gateway_id: "g",
+        key: "k",
+        id: "f",
+        cluster_id: 1,
+      };
       for (const layer of under)
-        fire(layer, { point: POINT, features: [{ properties, geometry: { type: "Point", coordinates: [0, 0] } }] });
+        fire(layer, {
+          point: POINT,
+          features: [
+            { properties, geometry: { type: "Point", coordinates: [0, 0] } },
+          ],
+        });
       return seen;
     };
     return click;
   }
 
   it("gives an animal that stands on its alert to the animal (Tim, 2026-09-29)", () => {
-    expect(bindAll(["entity-markers", "event-markers"])()).toEqual(["entity:e"]);
+    expect(bindAll(["entity-markers", "event-markers"])()).toEqual([
+      "entity:e",
+    ]);
   });
 
   it("gives it to the animal with a gateway, a track point and an area under it too", () => {
-    const under = ["features-fill", "gateway-markers", "track-points", "event-markers", "entity-markers"];
+    const under = [
+      "features-fill",
+      "gateway-markers",
+      "track-points",
+      "event-markers",
+      "entity-markers",
+    ];
     expect(bindAll(under)()).toEqual(["entity:e"]);
   });
 
@@ -263,13 +295,23 @@ describe("who a click belongs to", () => {
     const ranked = CLICK_RANKS.flat();
     expect(new Set(ranked).size).toBe(ranked.length);
     const { map, count } = fakeMap();
-    bindEntityClicks(map, () => undefined, () => undefined);
-    bindDeviceClicks(map, () => undefined, () => undefined);
+    bindEntityClicks(
+      map,
+      () => undefined,
+      () => undefined,
+    );
+    bindDeviceClicks(
+      map,
+      () => undefined,
+      () => undefined,
+    );
     bindEventClicks(map, () => undefined);
     bindGatewayClicks(map, () => undefined);
     bindTrackPointClicks(map, () => undefined);
     bindFeatureClicks(map, () => undefined);
     bindObservationClicks(map, () => undefined);
+    bindPublicClicks(map, "public-fires", () => undefined);
+    bindPublicClicks(map, "public-protected-fill", () => undefined);
     // a handler per ranked layer: a layer that is clicked and not ranked would win by accident
     expect(count()).toBe(ranked.length);
     for (const id of ranked) expect(map.getLayer(id), id).toBeTruthy();
@@ -278,7 +320,8 @@ describe("who a click belongs to", () => {
 
 describe("source ids", () => {
   it("never collide with a base map style's sources", () => {
-    for (const id of Object.values(SOURCES)) expect(BASEMAP_SOURCE_IDS, id).not.toContain(id);
+    for (const id of Object.values(SOURCES))
+      expect(BASEMAP_SOURCE_IDS, id).not.toContain(id);
   });
 });
 
@@ -289,7 +332,9 @@ describe("assignTrackColors", () => {
 
   it("gives tracks shown together colours of their own even when their hashes collide", () => {
     expect(colliding.length).toBeGreaterThan(1);
-    const colors = assignTrackColors(colliding.map((entityId) => ({ entityId })));
+    const colors = assignTrackColors(
+      colliding.map((entityId) => ({ entityId })),
+    );
     expect(new Set(colors.values()).size).toBe(colliding.length);
     expect(colors.get(colliding[0])).toBe(trackColor(colliding[0]));
   });
@@ -335,7 +380,12 @@ describe("a track carries its time (decision D386)", () => {
     ]);
   });
   it("gives one full step for two points and none for one", () => {
-    expect(trackSegments([[16, -20], [17, -20]]).map((s) => s.t)).toEqual([1]);
+    expect(
+      trackSegments([
+        [16, -20],
+        [17, -20],
+      ]).map((s) => s.t),
+    ).toEqual([1]);
     expect(trackSegments([[16, -20]])).toEqual([]);
   });
 });

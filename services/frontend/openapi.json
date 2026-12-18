@@ -23409,6 +23409,272 @@
     }
    }
   },
+  "/api/v1/projects/{project_id}/public/sources": {
+   "get": {
+    "tags": [
+     "public data"
+    ],
+    "summary": "Public Sources",
+    "description": "The public sources as this project has them, and the ground their layers cover.",
+    "operationId": "public_sources_api_v1_projects__project_id__public_sources_get",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "project_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Project Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PublicDataRead"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/projects/{project_id}/public/fires": {
+   "get": {
+    "tags": [
+     "public data"
+    ],
+    "summary": "Public Fires",
+    "description": "The fires satellites saw around the project over the last days, as GeoJSON points with\nthe moment (UTC), the satellite, the confidence and the radiative power.",
+    "operationId": "public_fires_api_v1_projects__project_id__public_fires_get",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "project_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Project Id"
+      }
+     },
+     {
+      "name": "days",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 5,
+       "minimum": 1,
+       "default": 1,
+       "title": "Days"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Public Fires Api V1 Projects  Project Id  Public Fires Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/projects/{project_id}/public/forest/tiles/{z}/{x}/{y}.png": {
+   "get": {
+    "tags": [
+     "public data"
+    ],
+    "summary": "Forest Tile",
+    "description": "Global Forest Watch's integrated deforestation alerts of the period as a map tile, for\nthe ground around the project alone. A clear tile, and no question to the source, when the\nsource is off, the tile lies elsewhere or beyond the latitudes the alerts are made for; a\nclear tile too when the source does not answer.",
+    "operationId": "forest_tile_api_v1_projects__project_id__public_forest_tiles__z___x___y__png_get",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "z",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Z"
+      }
+     },
+     {
+      "name": "x",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "X"
+      }
+     },
+     {
+      "name": "y",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Y"
+      }
+     },
+     {
+      "name": "project_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Project Id"
+      }
+     },
+     {
+      "name": "from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "From"
+      }
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "To"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/projects/{project_id}/public/protected": {
+   "get": {
+    "tags": [
+     "public data"
+    ],
+    "summary": "Public Protected",
+    "description": "The protected and conserved areas around the project, as GeoJSON with each area's name,\ndesignation and page on Protected Planet, and the citation its terms ask to be shown. For\nthe map alone: the terms forbid passing the data on.",
+    "operationId": "public_protected_api_v1_projects__project_id__public_protected_get",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "project_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Project Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Public Protected Api V1 Projects  Project Id  Public Protected Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/projects/{project_id}/integrations/connectors": {
    "get": {
     "tags": [
@@ -51237,6 +51503,50 @@
     ],
     "title": "ProposedAreas"
    },
+   "PublicDataRead": {
+    "properties": {
+     "sources": {
+      "items": {
+       "$ref": "#/components/schemas/SourceRead"
+      },
+      "type": "array",
+      "title": "Sources"
+     },
+     "bounds": {
+      "anyOf": [
+       {
+        "prefixItems": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "number"
+         },
+         {
+          "type": "number"
+         },
+         {
+          "type": "number"
+         }
+        ],
+        "type": "array",
+        "maxItems": 4,
+        "minItems": 4
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Bounds"
+     }
+    },
+    "type": "object",
+    "required": [
+     "sources",
+     "bounds"
+    ],
+    "title": "PublicDataRead"
+   },
    "QueueItem": {
     "properties": {
      "id": {
@@ -54646,6 +54956,30 @@
      "last_event_at"
     ],
     "title": "SourceHealth"
+   },
+   "SourceRead": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "available": {
+      "type": "boolean",
+      "title": "Available"
+     },
+     "on": {
+      "type": "boolean",
+      "title": "On"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "available",
+     "on"
+    ],
+    "title": "SourceRead",
+    "description": "A public source for this project: whether this server can read it (its address, and\nits key where it needs one) and whether the project switched it on."
    },
    "SpeciesCountRead": {
     "properties": {

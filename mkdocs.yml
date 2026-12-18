@@ -101,6 +101,7 @@ nav:
       - EarthRanger direct API: integrations/earthranger/index.md
       - WildlifeNL: integrations/wildlifenl/index.md
       - GBIF (public observations): integrations/gbif/index.md
+      - Public data (fires, forest alerts, protected areas): integrations/public-data/index.md
       - FerusTracker: integrations/ferustracker/index.md
   - Analytics:
       - analytics/index.md

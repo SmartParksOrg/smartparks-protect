@@ -43,4 +43,5 @@ chirpstack_api_secret: "CHANGE_ME"   # only with the chirpstack profile
 # backup_retention_full: 4
 # backup_object_prefix: "{{ inventory_hostname }}"
 # otel_exporter_otlp_endpoint: ""    # http://lgtm:4318 with compose_profiles: "observability"
+# firms_map_key: ""                  # NASA FIRMS, the fires on the live map (decision D493); vault it
 # maptiler_key: ""                   # satellite imagery and 3D terrain on the live map (decision D141)
