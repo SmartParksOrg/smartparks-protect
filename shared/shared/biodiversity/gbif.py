@@ -235,6 +235,54 @@ async def species_name(key: int, language: str) -> str | None:
     return _name_in((body or {}).get("results") or [], language)
 
 
+#: The groups people sort species by, from a backbone record's class or kingdom name. A taxon
+#: above the class (a phylum) or of another class is "other".
+GROUPS_BY_CLASS = {
+    "Aves": "birds",
+    "Mammalia": "mammals",
+    "Amphibia": "amphibians",
+    "Insecta": "insects",
+    # the backbone knows the reptiles as one class or as their orders raised to classes
+    "Reptilia": "reptiles",
+    "Squamata": "reptiles",
+    "Testudines": "reptiles",
+    "Crocodylia": "reptiles",
+    "Sphenodontia": "reptiles",
+    "Actinopterygii": "fish",
+    "Elasmobranchii": "fish",
+    "Holocephali": "fish",
+    "Petromyzonti": "fish",
+    "Myxini": "fish",
+    "Coelacanthi": "fish",
+    "Dipneusti": "fish",
+}
+GROUPS_BY_KINGDOM = {"Plantae": "plants", "Fungi": "fungi"}
+GROUPS = (
+    "birds",
+    "mammals",
+    "reptiles",
+    "amphibians",
+    "fish",
+    "insects",
+    "plants",
+    "fungi",
+    "other",
+)
+
+
+def group_of(record: dict[str, Any] | None) -> str:
+    """The group a backbone record falls in: by its class, else by its kingdom, else other."""
+    record = record or {}
+    by_class = GROUPS_BY_CLASS.get(str(record.get("class") or ""))
+    if by_class:
+        return by_class
+    if record.get("phylum") == "Chordata" and not record.get("class") and record.get("order"):
+        # the backbone gives the bony fishes an order and no class (the brown trout under
+        # Salmoniformes, seen 2026-12-18); every other vertebrate order has its class
+        return "fish"
+    return GROUPS_BY_KINGDOM.get(str(record.get("kingdom") or ""), "other")
+
+
 async def species(key: int) -> dict[str, Any] | None:
     """A taxon's record in the backbone: scientific name, rank, class."""
     body = await _json(f"/v1/species/{key}")

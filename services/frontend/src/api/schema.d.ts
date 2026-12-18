@@ -5750,6 +5750,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/biodiversity/taxa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Followed Taxa
+         * @description The taxa the project follows, each with its name in the reader's language and its
+         *     group: the rows of the map's layer panel. GBIF not answering leaves the names as the
+         *     project keeps them, all under `other`, so the rows still show.
+         */
+        get: operations["followed_taxa_api_v1_projects__project_id__biodiversity_taxa_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/biodiversity/tiles/{z}/{x}/{y}.mvt": {
         parameters: {
             query?: never;
@@ -12325,6 +12347,23 @@ export interface components {
             geometry?: {
                 [key: string]: unknown;
             } | null;
+        };
+        /**
+         * FollowedTaxonRead
+         * @description A taxon the project follows, named in the reader's language, with the group the map's
+         *     layer panel sorts it under (`birds`, `mammals`, `plants`, ... or `other`).
+         */
+        FollowedTaxonRead: {
+            /** Key */
+            key: number;
+            /** Name */
+            name: string;
+            /** Scientific Name */
+            scientific_name: string;
+            /** Rank */
+            rank: string;
+            /** Sort */
+            sort: string;
         };
         /**
          * GatewayDay
@@ -29844,6 +29883,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SpeciesHitRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    followed_taxa_api_v1_projects__project_id__biodiversity_taxa_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Accept-Language"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowedTaxonRead"][];
                 };
             };
             /** @description Validation Error */

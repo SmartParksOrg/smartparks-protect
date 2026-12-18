@@ -79,7 +79,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { t } from "@/lib/i18nMark";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { Taxon } from "@/lib/biodiversity";
+import { groupedTaxa, switchTaxa, type TaxonRow } from "@/lib/biodiversity";
 import { ancestorIds, groupTree } from "@/hooks/useGroups";
 
 import { useQuery } from "@tanstack/react-query";
@@ -132,7 +132,20 @@ interface GroupRow {
   total: number;
 }
 
-const NO_TAXA: Taxon[] = [];
+const NO_TAXA: TaxonRow[] = [];
+
+/** The groups the followed species sit under on the Public tab. */
+const GROUP_LABELS: Record<string, string> = {
+  birds: t("Birds"),
+  mammals: t("Mammals"),
+  reptiles: t("Reptiles"),
+  amphibians: t("Amphibians"),
+  fish: t("Fish"),
+  insects: t("Insects"),
+  plants: t("Plants"),
+  fungi: t("Fungi"),
+  other: t("Other"),
+};
 
 /** What the search field says it searches, per tab. */
 const SEARCH_LABELS: Record<Tab, string> = {
@@ -304,9 +317,9 @@ export function LayerPanel({
   onRetryCoverage?: () => void;
   /** The coverage read is under way: the bar shows, over the figures of the last answer. */
   coverageLoading?: boolean;
-  /** The species the project follows (phase 55): the GBIF row shows when any, with a row per
-   * species under it to switch one off. */
-  followedTaxa?: Taxon[];
+  /** The species the project follows (phase 55): the GBIF row shows when any, with its groups
+   * (birds, mammals, ...) and a row per species under them, to switch a group or one off. */
+  followedTaxa?: TaxonRow[];
   /** How many areas the project names for them: none leaves the row off with a hint. */
   observationAreas?: number;
   choices: LayerChoices;
@@ -1029,36 +1042,56 @@ export function LayerPanel({
         )}
       </Row>
       {observationAreas > 0 &&
-        followedTaxa.map((taxon) => {
-          const on =
-            Boolean(choices.observations) && !hiddenTaxa.has(taxon.key);
+        groupedTaxa(followedTaxa).map(([group, members]) => {
+          const keys = members.map((taxon) => taxon.key);
+          const shown = choices.observations
+            ? keys.filter((key) => !hiddenTaxa.has(key)).length
+            : 0;
+          const flip = (which: number[], on: boolean) =>
+            onChange({
+              ...choices,
+              ...switchTaxa(
+                followedTaxa.map((taxon) => taxon.key),
+                choices,
+                which,
+                on,
+              ),
+            });
           return (
-            <Row key={taxon.key} depth={1}>
-              <Check
-                checked={on}
-                label={taxon.name}
-                onChange={(v) => {
-                  // a species ticked while the layer is off switches the layer on with it alone
-                  const off = choices.observations
-                    ? new Set(hiddenTaxa)
-                    : new Set(followedTaxa.map((x) => x.key));
-                  if (v) off.delete(taxon.key);
-                  else off.add(taxon.key);
-                  onChange({
-                    ...choices,
-                    observations: off.size < followedTaxa.length,
-                    observations_hidden:
-                      off.size < followedTaxa.length ? [...off] : [],
-                  });
-                }}
-              />
-              <span
-                className="min-w-0 flex-1 truncate"
-                title={taxon.scientific_name}
-              >
-                {taxon.name}
-              </span>
-            </Row>
+            <Fragment key={group}>
+              <Row depth={1}>
+                <Check
+                  checked={shown === keys.length}
+                  indeterminate={shown > 0}
+                  label={t(GROUP_LABELS[group] ?? GROUP_LABELS.other)}
+                  onChange={(v) => flip(keys, v)}
+                />
+                <span className="min-w-0 flex-1 truncate font-medium">
+                  {t(GROUP_LABELS[group] ?? GROUP_LABELS.other)}
+                </span>
+                <span className="text-[11px] text-muted-foreground">
+                  {keys.length}
+                </span>
+              </Row>
+              {members.map((taxon) => (
+                <Row key={taxon.key} depth={2}>
+                  <Check
+                    checked={
+                      Boolean(choices.observations) &&
+                      !hiddenTaxa.has(taxon.key)
+                    }
+                    label={taxon.name}
+                    onChange={(v) => flip([taxon.key], v)}
+                  />
+                  <span
+                    className="min-w-0 flex-1 truncate"
+                    title={taxon.scientific_name}
+                  >
+                    {taxon.name}
+                  </span>
+                </Row>
+              ))}
+            </Fragment>
           );
         })}
       {observationAreas === 0 && (

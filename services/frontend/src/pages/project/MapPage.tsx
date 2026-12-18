@@ -199,6 +199,7 @@ import { isAllProjects } from "@/lib/scope";
 import { coverageBbox } from "@/lib/bbox";
 import {
   areasOf,
+  type TaxonRow,
   clickRadius,
   shownTaxa,
   isArea,
@@ -1304,6 +1305,15 @@ export function MapPage() {
   const observationBounds = observationGround
     ? observationGround.flat().join(",")
     : null;
+  // the rows of the layer panel: the followed taxa named in the reader's language under their
+  // groups; until the server answers (or when GBIF does not) the project's own names, ungrouped
+  const observationRows = useQuery({
+    queryKey: ["projects", projectId, "observation-taxa", followedTaxa.length],
+    queryFn: () =>
+      api.get<TaxonRow[]>(`/api/v1/projects/${projectId}/biodiversity/taxa`),
+    enabled: !allProjects && followedTaxa.length > 0,
+    staleTime: 3_600_000,
+  });
   // the species switched off under the GBIF row: the tiles and a click ask for the rest
   const observationTaxa = shownTaxa(followedTaxa, layers.observations_hidden);
   const observationTaxaKey = observationTaxa ? observationTaxa.join(",") : null;
@@ -2526,7 +2536,10 @@ export function MapPage() {
             }
             onRetryCoverage={() => void coverage.refetch()}
             coverageLoading={layers.coverage && coverage.isFetching}
-            followedTaxa={followedTaxa}
+            followedTaxa={
+              observationRows.data ??
+              followedTaxa.map((taxon) => ({ ...taxon, sort: "other" }))
+            }
             observationAreas={observationBounds ? observationAreaCount : 0}
             choices={layers}
             focusName={focusName}

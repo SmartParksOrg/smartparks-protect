@@ -22951,6 +22951,75 @@
     }
    }
   },
+  "/api/v1/projects/{project_id}/biodiversity/taxa": {
+   "get": {
+    "tags": [
+     "biodiversity"
+    ],
+    "summary": "Followed Taxa",
+    "description": "The taxa the project follows, each with its name in the reader's language and its\ngroup: the rows of the map's layer panel. GBIF not answering leaves the names as the\nproject keeps them, all under `other`, so the rows still show.",
+    "operationId": "followed_taxa_api_v1_projects__project_id__biodiversity_taxa_get",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "project_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Project Id"
+      }
+     },
+     {
+      "name": "Accept-Language",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Accept-Language"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/FollowedTaxonRead"
+         },
+         "title": "Response Followed Taxa Api V1 Projects  Project Id  Biodiversity Taxa Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/projects/{project_id}/biodiversity/tiles/{z}/{x}/{y}.mvt": {
    "get": {
     "tags": [
@@ -41784,6 +41853,40 @@
      "station_eui"
     ],
     "title": "FieldStation"
+   },
+   "FollowedTaxonRead": {
+    "properties": {
+     "key": {
+      "type": "integer",
+      "title": "Key"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "scientific_name": {
+      "type": "string",
+      "title": "Scientific Name"
+     },
+     "rank": {
+      "type": "string",
+      "title": "Rank"
+     },
+     "sort": {
+      "type": "string",
+      "title": "Sort"
+     }
+    },
+    "type": "object",
+    "required": [
+     "key",
+     "name",
+     "scientific_name",
+     "rank",
+     "sort"
+    ],
+    "title": "FollowedTaxonRead",
+    "description": "A taxon the project follows, named in the reader's language, with the group the map's\nlayer panel sorts it under (`birds`, `mammals`, `plants`, ... or `other`)."
    },
    "GatewayDay": {
     "properties": {

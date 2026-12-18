@@ -5,6 +5,8 @@ import {
   observationTiles,
   periodRange,
   taxaOf,
+  groupedTaxa,
+  switchTaxa,
   shownTaxa,
   areasOf,
   isArea,
@@ -84,5 +86,51 @@ describe("the species shown on the map", () => {
         [1, 3],
       ),
     ).toContain("&taxa=1&taxa=3");
+  });
+});
+
+describe("the species under their groups", () => {
+  const row = (key: number, sort: string) => ({
+    key,
+    name: `n${key}`,
+    scientific_name: `s${key}`,
+    rank: "SPECIES",
+    sort,
+  });
+  it("groups in the panel's order and leaves empty groups out", () => {
+    const groups = groupedTaxa([
+      row(1, "plants"),
+      row(2, "birds"),
+      row(3, "birds"),
+      row(4, "new"),
+    ]);
+    expect(
+      groups.map(([group, rows]) => [group, rows.map((r) => r.key)]),
+    ).toEqual([
+      ["birds", [2, 3]],
+      ["plants", [1]],
+      ["other", [4]],
+    ]);
+  });
+  it("switches a group off and on, and the layer with the last one", () => {
+    const all = [1, 2, 3];
+    const on = { observations: true, observations_hidden: [] };
+    expect(switchTaxa(all, on, [2, 3], false)).toEqual({
+      observations: true,
+      observations_hidden: [2, 3],
+    });
+    expect(
+      switchTaxa(
+        all,
+        { observations: true, observations_hidden: [2, 3] },
+        [1],
+        false,
+      ),
+    ).toEqual({ observations: false, observations_hidden: [] });
+    // from off, a group ticked shows that group alone
+    expect(switchTaxa(all, { observations: false }, [1], true)).toEqual({
+      observations: true,
+      observations_hidden: [2, 3],
+    });
   });
 });

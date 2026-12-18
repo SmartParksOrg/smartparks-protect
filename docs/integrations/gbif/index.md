@@ -20,8 +20,9 @@ the layer stays off.
 
 ## On the live map
 
-The layer panel gets a tab **Public** with the row **GBIF** and under it a row per followed species, to show some
-and hide others. The GBIF row is off until switched on, with
+The layer panel gets a tab **Public** with the row **GBIF** and under it the followed species in their groups
+(birds, mammals, reptiles, amphibians, fish, insects, plants, fungi, other), each group and each
+species with a tick of its own. The GBIF row is off until switched on, with
 a period: the last month, year or five years. Only records inside the chosen areas show. Each
 circle is a cell with records in it, larger
 with more. A click lists the records near it: the species, the date, the dataset and its

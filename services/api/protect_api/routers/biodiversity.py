@@ -60,6 +60,17 @@ class SpeciesHitRead(BaseModel):
     count: int | None = None
 
 
+class FollowedTaxonRead(BaseModel):
+    """A taxon the project follows, named in the reader's language, with the group the map's
+    layer panel sorts it under (`birds`, `mammals`, `plants`, ... or `other`)."""
+
+    key: int
+    name: str
+    scientific_name: str
+    rank: str
+    sort: str
+
+
 class DatasetRead(BaseModel):
     key: str
     title: str
@@ -161,10 +172,11 @@ async def _species_card(key: int, lang: str) -> dict[str, Any]:
             "scientific_name": scientific,
             "name": name or scientific,
             "group": (record or {}).get("class"),
+            "sort": gbif.group_of(record),
             "red_list": code,
         }
 
-    card: dict[str, Any] = await cached_json(cache_key("species-v2", key, lang), read)
+    card: dict[str, Any] = await cached_json(cache_key("species-v3", key, lang), read)
     return card
 
 
@@ -277,6 +289,33 @@ async def suggest_species(
 async def _seen(wkt: str, start: date, end: date) -> list[list[int]]:
     counts = await gbif.seen_species(wkt, start, end, limit=MAX_SPECIES)
     return [[key, count] for key, count in counts.species]
+
+
+@router.get("/biodiversity/taxa", response_model=list[FollowedTaxonRead])
+async def followed_taxa(
+    lang: str = Depends(language),
+    context: ProjectContext = Depends(require_permission(Permission.PROJECT_READ)),
+) -> list[FollowedTaxonRead]:
+    """The taxa the project follows, each with its name in the reader's language and its
+    group: the rows of the map's layer panel. GBIF not answering leaves the names as the
+    project keeps them, all under `other`, so the rows still show."""
+    taxa = _taxa(context)
+    cards: list[dict[str, Any]] = [{} for _ in taxa]
+    if taxa and get_settings().gbif_api_url.strip():
+        try:
+            cards = await _cards([t.key for t in taxa], lang)
+        except ApplicationError as error:
+            log.warning("gbif taxa unavailable", reason=error.message)
+    return [
+        FollowedTaxonRead(
+            key=t.key,
+            name=card.get("name") or t.name,
+            scientific_name=t.scientific_name,
+            rank=t.rank,
+            sort=card.get("sort") or "other",
+        )
+        for t, card in zip(taxa, cards, strict=True)
+    ]
 
 
 @router.get("/biodiversity/tiles/{z}/{x}/{y}.mvt", response_class=Response)

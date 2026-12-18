@@ -99,6 +99,10 @@ async def test_the_followed_species_a_tile_a_click_and_an_area(client, db, serve
     assert (
         await client.get(f"{base}/biodiversity/tiles/12/9999/1367.mvt", headers=viewer.headers)
     ).status_code == 404
+    # the rows of the layer panel: the followed taxa, each under its group
+    rows = await client.get(f"{base}/biodiversity/taxa", headers=viewer.headers)
+    assert rows.status_code == 200, rows.text
+    assert [(r["key"], r["sort"]) for r in rows.json()] == [(WOLF["key"], "mammals")]
     # the map's rows per species: a tile of some of the followed ones, none of others
     some = await client.get(
         f"{base}/biodiversity/tiles/12/2111/1367.mvt",
@@ -207,6 +211,8 @@ async def test_gbif_down_is_an_empty_tile_and_a_plain_reason(client, db, monkeyp
     monkeypatch.setattr(gbif_cache, "PREFIX", f"protect:gbif:test:{uuid.uuid4().hex}")
     tile = await client.get(f"{base}/biodiversity/tiles/12/2111/1367.mvt", headers=admin.headers)
     assert tile.status_code == 200 and tile.content == b""
+    rows = await client.get(f"{base}/biodiversity/taxa", headers=admin.headers)
+    assert [(r["name"], r["sort"]) for r in rows.json()] == [("Wolf", "other")]
     near = await client.get(
         f"{base}/biodiversity/near", params={"lon": 5.615, "lat": 51.21}, headers=admin.headers
     )

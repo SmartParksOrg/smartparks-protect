@@ -216,3 +216,14 @@ async def test_a_tile_and_a_click_inside_an_area_alone(server: Gbif) -> None:
     before = len(server.asked)
     assert await gbif.occurrences_near(5.9, 51.21, 500, [359], FROM, TO, within=zone) == []
     assert len(server.asked) == before
+
+
+def test_a_species_falls_in_the_group_people_know() -> None:
+    assert gbif.group_of(json.loads(load("species_5219173.json"))) == "mammals"
+    assert gbif.group_of({"kingdom": "Animalia", "class": "Aves"}) == "birds"
+    assert gbif.group_of({"kingdom": "Animalia", "class": "Squamata"}) == "reptiles"
+    assert gbif.group_of({"kingdom": "Plantae", "class": "Magnoliopsida"}) == "plants"
+    trout = {"kingdom": "Animalia", "phylum": "Chordata", "order": "Salmoniformes"}
+    assert gbif.group_of(trout) == "fish"
+    assert gbif.group_of({"kingdom": "Animalia", "phylum": "Chordata"}) == "other"
+    assert gbif.group_of(None) == "other"

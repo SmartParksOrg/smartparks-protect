@@ -15,6 +15,59 @@ export interface Taxon {
   rank: string;
 }
 
+/** A followed taxon as the map's layer panel lists it: named in the reader's language, under
+ * the group people know it by (the server's `sort`). */
+export interface TaxonRow extends Taxon {
+  sort: string;
+}
+
+/** The groups in the order the panel shows them; a group without taxa is left out. */
+export const GROUPS = [
+  "birds",
+  "mammals",
+  "reptiles",
+  "amphibians",
+  "fish",
+  "insects",
+  "plants",
+  "fungi",
+  "other",
+] as const;
+
+/** The rows under their groups, in the groups' order; an unknown group counts as other. */
+export function groupedTaxa(rows: TaxonRow[]): [string, TaxonRow[]][] {
+  const known = new Set<string>(GROUPS);
+  return GROUPS.map(
+    (group) =>
+      [
+        group,
+        rows.filter(
+          (row) => (known.has(row.sort) ? row.sort : "other") === group,
+        ),
+      ] as [string, TaxonRow[]],
+  ).filter(([, members]) => members.length > 0);
+}
+
+/** The layer's state after some taxa are switched on or off. While the layer is off every
+ * taxon counts as off, so ticking a group shows that group alone; the last one off switches
+ * the layer off and forgets the list, so the next tick of the layer shows everything. */
+export function switchTaxa(
+  all: number[],
+  state: { observations?: boolean; observations_hidden?: number[] },
+  keys: number[],
+  on: boolean,
+): { observations: boolean; observations_hidden: number[] } {
+  const off = new Set(state.observations ? state.observations_hidden : all);
+  for (const key of keys) {
+    if (on) off.delete(key);
+    else off.add(key);
+  }
+  const hidden = all.filter((key) => off.has(key));
+  return hidden.length === all.length
+    ? { observations: false, observations_hidden: [] }
+    : { observations: true, observations_hidden: hidden };
+}
+
 /** The taxa a project follows, in its order; none when the setting is absent. */
 export function taxaOf(settings: unknown): Taxon[] {
   const raw = (settings as Record<string, unknown> | null | undefined)?.[
