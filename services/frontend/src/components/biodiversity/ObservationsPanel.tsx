@@ -21,6 +21,7 @@ export function ObservationsPanel({
   radius,
   from,
   to,
+  taxa = null,
   onClose,
 }: {
   projectId: string;
@@ -29,6 +30,8 @@ export function ObservationsPanel({
   radius: number;
   from: string;
   to: string;
+  /** The species shown on the map, when some are switched off; null for the whole list. */
+  taxa?: number[] | null;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -42,10 +45,18 @@ export function ObservationsPanel({
       radius,
       from,
       to,
+      taxa,
     ],
     queryFn: () =>
       api.get<Record[]>(`/api/v1/projects/${projectId}/biodiversity/near`, {
-        query: { lon, lat, radius_m: radius, from, to },
+        query: {
+          lon,
+          lat,
+          radius_m: radius,
+          from,
+          to,
+          ...(taxa ? { taxa: taxa.map(String) } : {}),
+        },
       }),
   });
   const rows = records.data ?? [];

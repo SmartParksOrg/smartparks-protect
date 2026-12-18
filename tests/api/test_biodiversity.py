@@ -99,6 +99,20 @@ async def test_the_followed_species_a_tile_a_click_and_an_area(client, db, serve
     assert (
         await client.get(f"{base}/biodiversity/tiles/12/9999/1367.mvt", headers=viewer.headers)
     ).status_code == 404
+    # the map's rows per species: a tile of some of the followed ones, none of others
+    some = await client.get(
+        f"{base}/biodiversity/tiles/12/2111/1367.mvt",
+        params={"taxa": [WOLF["key"], 212]},
+        headers=viewer.headers,
+    )
+    assert some.content == tile.content
+    asked = len(server.asked)
+    other = await client.get(
+        f"{base}/biodiversity/tiles/12/2111/1367.mvt",
+        params={"taxa": [212]},
+        headers=viewer.headers,
+    )
+    assert other.content == b"" and len(server.asked) == asked
     # a tile beside the area, and a click outside it: nothing, and GBIF is not asked
     asked = len(server.asked)
     beside = await client.get(f"{base}/biodiversity/tiles/12/2000/1367.mvt", headers=viewer.headers)

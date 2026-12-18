@@ -42,6 +42,8 @@ export interface LayerChoices {
    * until switched on, over the last year unless another period is chosen. */
   observations?: boolean;
   observations_period?: "month" | "year" | "five";
+  /** The followed species switched off on the map: GBIF keys, at most the 50 a project follows. */
+  observations_hidden?: number[];
 }
 
 export const UNGROUPED_LAYER = "ungrouped";

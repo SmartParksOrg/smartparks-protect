@@ -200,6 +200,7 @@ import { coverageBbox } from "@/lib/bbox";
 import {
   areasOf,
   clickRadius,
+  shownTaxa,
   isArea,
   observationTiles,
   periodRange,
@@ -1292,20 +1293,24 @@ export function MapPage() {
   const observationAreaCount = observationAreaKey
     ? observationAreaKey.split(",").length
     : 0;
-  const observationBounds = useMemo(() => {
-    const ids = new Set(observationAreaKey.split(","));
-    const bounds = geometryBounds(
-      (features.data?.items ?? [])
-        .filter((f) => ids.has(f.id) && isArea(f))
-        .map((f) => ({
-          geometry: f.geometry as { type: string; coordinates: unknown },
-        })),
-    );
-    return bounds ? bounds.flat().join(",") : null;
-  }, [observationAreaKey, features.data]);
+  // as one string, so the effect below runs when the ground changes and not on every render
+  const observationGround = geometryBounds(
+    (features.data?.items ?? [])
+      .filter((f) => observationAreaKey.split(",").includes(f.id) && isArea(f))
+      .map((f) => ({
+        geometry: f.geometry as { type: string; coordinates: unknown },
+      })),
+  );
+  const observationBounds = observationGround
+    ? observationGround.flat().join(",")
+    : null;
+  // the species switched off under the GBIF row: the tiles and a click ask for the rest
+  const observationTaxa = shownTaxa(followedTaxa, layers.observations_hidden);
+  const observationTaxaKey = observationTaxa ? observationTaxa.join(",") : null;
   const observationsOn =
     Boolean(layers.observations) &&
     followedTaxa.length > 0 &&
+    observationTaxaKey !== "" &&
     observationBounds !== null;
   const observationsPeriod = layers.observations_period ?? "year";
   const [observed, setObserved] = useState<{
@@ -1323,6 +1328,10 @@ export function MapPage() {
             window.location.origin,
             projectId,
             observationsPeriod,
+            new Date(),
+            observationTaxaKey === null
+              ? null
+              : observationTaxaKey.split(",").map(Number),
           )
         : null,
       observationBounds
@@ -1346,6 +1355,7 @@ export function MapPage() {
     observationsOn,
     observationsPeriod,
     observationBounds,
+    observationTaxaKey,
     projectId,
   ]);
 
@@ -2516,7 +2526,7 @@ export function MapPage() {
             }
             onRetryCoverage={() => void coverage.refetch()}
             coverageLoading={layers.coverage && coverage.isFetching}
-            followedTaxa={followedTaxa.length}
+            followedTaxa={followedTaxa}
             observationAreas={observationBounds ? observationAreaCount : 0}
             choices={layers}
             focusName={focusName}
@@ -2817,6 +2827,7 @@ export function MapPage() {
             lat={observed.lat}
             radius={observed.radius}
             {...periodRange(observationsPeriod)}
+            taxa={observationTaxa}
             onClose={() => setObserved(null)}
           />
         )}

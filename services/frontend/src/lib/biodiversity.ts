@@ -67,9 +67,23 @@ export function observationTiles(
   projectId: string,
   period: Period,
   now: Date = new Date(),
+  only: number[] | null = null,
 ): string {
   const { from, to } = periodRange(period, now);
-  return `${origin}/api/v1/projects/${projectId}/biodiversity/tiles/{z}/{x}/{y}.mvt?from=${from}&to=${to}`;
+  // the species shown, when some of the followed ones are switched off in the layer panel
+  const taxa = (only ?? []).map((key) => `&taxa=${key}`).join("");
+  return `${origin}/api/v1/projects/${projectId}/biodiversity/tiles/{z}/{x}/{y}.mvt?from=${from}&to=${to}${taxa}`;
+}
+
+/** The followed taxa the map shows: all but the ones switched off, or null when none is off
+ * (the server then takes the project's whole list, and the address stays the same). */
+export function shownTaxa(
+  taxa: Taxon[],
+  hidden: number[] = [],
+): number[] | null {
+  const off = new Set(hidden);
+  const shown = taxa.filter((taxon) => !off.has(taxon.key)).map((x) => x.key);
+  return shown.length === taxa.length ? null : shown;
 }
 
 /** How far around a click records are listed: wider when the map shows more ground. */

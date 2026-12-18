@@ -29862,6 +29862,7 @@ export interface operations {
             query?: {
                 from?: string | null;
                 to?: string | null;
+                taxa?: number[] | null;
             };
             header?: never;
             path: {
@@ -29900,6 +29901,7 @@ export interface operations {
                 radius_m?: number;
                 from?: string | null;
                 to?: string | null;
+                taxa?: number[] | null;
             };
             header?: {
                 "Accept-Language"?: string | null;

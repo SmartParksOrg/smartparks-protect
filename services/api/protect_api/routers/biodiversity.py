@@ -125,6 +125,13 @@ def _taxa(context: ProjectContext) -> list[Taxon]:
     return project_taxa(context.project.settings)
 
 
+def _keys(context: ProjectContext, only: list[int] | None) -> list[int]:
+    """The keys of the project's taxa a question is about: all of them, or the ones of `only`
+    the project follows (the map's rows per species; a key it does not follow asks nothing)."""
+    keys = sorted(t.key for t in _taxa(context))
+    return keys if only is None else [k for k in keys if k in set(only)]
+
+
 async def _areas(session: AsyncSession, context: ProjectContext) -> BaseGeometry | None:
     """The ground the project's map shows observations on: its named zones and geofences as one
     shape, or None when it names none (a deleted feature simply no longer counts)."""
@@ -279,6 +286,7 @@ async def observations_tile(
     y: int,
     date_from: date | None = Query(default=None, alias="from"),
     date_to: date | None = Query(default=None, alias="to"),
+    taxa: list[int] | None = Query(default=None, max_length=50),
     context: ProjectContext = Depends(require_permission(Permission.PROJECT_READ)),
     session: AsyncSession = Depends(get_session),
 ) -> Response:
@@ -290,7 +298,7 @@ async def observations_tile(
     if not (0 <= z <= 22) or not (0 <= x < 2**z) or not (0 <= y < 2**z):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Tile out of range")
     start, end = _period(date_from, date_to)
-    keys = sorted(t.key for t in _taxa(context))
+    keys = _keys(context, taxa)
     tile = b""
     areas = await _areas(session, context) if keys else None
     if (
@@ -320,6 +328,7 @@ async def observations_near(
     radius_m: float = Query(default=250, gt=0, le=MAX_RADIUS_M),
     date_from: date | None = Query(default=None, alias="from"),
     date_to: date | None = Query(default=None, alias="to"),
+    taxa: list[int] | None = Query(default=None, max_length=50),
     lang: str = Depends(language),
     context: ProjectContext = Depends(require_permission(Permission.PROJECT_READ)),
     session: AsyncSession = Depends(get_session),
@@ -328,7 +337,7 @@ async def observations_near(
     a click on the layer lists."""
     _enabled()
     start, end = _period(date_from, date_to)
-    keys = sorted(t.key for t in _taxa(context))
+    keys = _keys(context, taxa)
     areas = await _areas(session, context) if keys else None
     if areas is None:
         return []

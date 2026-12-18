@@ -5,6 +5,7 @@ import {
   observationTiles,
   periodRange,
   taxaOf,
+  shownTaxa,
   areasOf,
   isArea,
   AREAS_KEY,
@@ -57,5 +58,31 @@ describe("the areas a project shows observations in", () => {
     expect(isArea({ geometry: { type: "MultiPolygon" } })).toBe(true);
     expect(isArea({ geometry: { type: "LineString" } })).toBe(false);
     expect(isArea({ geometry: null })).toBe(false);
+  });
+});
+
+describe("the species shown on the map", () => {
+  const taxa = [1, 2, 3].map((key) => ({
+    key,
+    name: `n${key}`,
+    scientific_name: `s${key}`,
+    rank: "SPECIES",
+  }));
+  it("is the whole list as null, so the address stays the same", () => {
+    expect(shownTaxa(taxa)).toBeNull();
+    expect(shownTaxa(taxa, [9])).toBeNull();
+  });
+  it("leaves out the ones switched off", () => {
+    expect(shownTaxa(taxa, [2])).toEqual([1, 3]);
+    expect(shownTaxa(taxa, [1, 2, 3])).toEqual([]);
+    expect(
+      observationTiles(
+        "https://x",
+        "p",
+        "year",
+        new Date("2026-12-18"),
+        [1, 3],
+      ),
+    ).toContain("&taxa=1&taxa=3");
   });
 });

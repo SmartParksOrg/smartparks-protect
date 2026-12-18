@@ -79,6 +79,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { t } from "@/lib/i18nMark";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { Taxon } from "@/lib/biodiversity";
 import { ancestorIds, groupTree } from "@/hooks/useGroups";
 
 import { useQuery } from "@tanstack/react-query";
@@ -130,6 +131,8 @@ interface GroupRow {
   members: EntityFeatureProperties[];
   total: number;
 }
+
+const NO_TAXA: Taxon[] = [];
 
 /** What the search field says it searches, per tab. */
 const SEARCH_LABELS: Record<Tab, string> = {
@@ -256,7 +259,7 @@ export function LayerPanel({
   coverageError,
   onRetryCoverage,
   coverageLoading = false,
-  followedTaxa = 0,
+  followedTaxa = NO_TAXA,
   observationAreas = 0,
   choices,
   focusName,
@@ -301,8 +304,9 @@ export function LayerPanel({
   onRetryCoverage?: () => void;
   /** The coverage read is under way: the bar shows, over the figures of the last answer. */
   coverageLoading?: boolean;
-  /** How many species the project follows (phase 55): the observations row shows when any. */
-  followedTaxa?: number;
+  /** The species the project follows (phase 55): the GBIF row shows when any, with a row per
+   * species under it to switch one off. */
+  followedTaxa?: Taxon[];
   /** How many areas the project names for them: none leaves the row off with a hint. */
   observationAreas?: number;
   choices: LayerChoices;
@@ -987,14 +991,19 @@ export function LayerPanel({
 
   // what others recorded, apart from the project's own layers (Tim, 2026-12-18): GBIF's
   // records of the followed species, inside the areas the project names
+  const hiddenTaxa = new Set(choices.observations_hidden ?? []);
   const publicTab = (
     <div className="flex-1 overflow-y-auto">
       <Row depth={0} header>
         <Check
           disabled={observationAreas === 0}
-          checked={Boolean(choices.observations)}
+          checked={Boolean(choices.observations) && hiddenTaxa.size === 0}
+          indeterminate={Boolean(choices.observations) && hiddenTaxa.size > 0}
           label={t("GBIF")}
-          onChange={(v) => onChange({ ...choices, observations: v })}
+          onChange={(v) =>
+            // on means every species: also from the dash of some switched off
+            onChange({ ...choices, observations: v, observations_hidden: [] })
+          }
         />
         {/* the name gives way, so the period stays inside the panel on a phone */}
         <span className="min-w-0 flex-1 truncate font-semibold">
@@ -1019,6 +1028,39 @@ export function LayerPanel({
           </select>
         )}
       </Row>
+      {observationAreas > 0 &&
+        followedTaxa.map((taxon) => {
+          const on =
+            Boolean(choices.observations) && !hiddenTaxa.has(taxon.key);
+          return (
+            <Row key={taxon.key} depth={1}>
+              <Check
+                checked={on}
+                label={taxon.name}
+                onChange={(v) => {
+                  // a species ticked while the layer is off switches the layer on with it alone
+                  const off = choices.observations
+                    ? new Set(hiddenTaxa)
+                    : new Set(followedTaxa.map((x) => x.key));
+                  if (v) off.delete(taxon.key);
+                  else off.add(taxon.key);
+                  onChange({
+                    ...choices,
+                    observations: off.size < followedTaxa.length,
+                    observations_hidden:
+                      off.size < followedTaxa.length ? [...off] : [],
+                  });
+                }}
+              />
+              <span
+                className="min-w-0 flex-1 truncate"
+                title={taxon.scientific_name}
+              >
+                {taxon.name}
+              </span>
+            </Row>
+          );
+        })}
       {observationAreas === 0 && (
         <div className="px-2 py-3 text-xs text-muted-foreground">
           {t("Choose the areas in the project settings.")}
@@ -2031,7 +2073,7 @@ export function LayerPanel({
           >
             {t("Coverage")}
           </TabsTrigger>
-          {followedTaxa > 0 && (
+          {followedTaxa.length > 0 && (
             <TabsTrigger
               value="public"
               className="flex-1 shrink-0 sm:min-w-0 sm:shrink sm:px-1.5 sm:text-xs"
@@ -2047,7 +2089,7 @@ export function LayerPanel({
         {tab === "features" && featuresTab}
         {tab === "events" && eventsTab}
         {tab === "coverage" && coverageTab}
-        {tab === "public" && followedTaxa > 0 && publicTab}
+        {tab === "public" && followedTaxa.length > 0 && publicTab}
       </div>
     </aside>
   );

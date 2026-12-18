@@ -23035,6 +23035,26 @@
        ],
        "title": "To"
       }
+     },
+     {
+      "name": "taxa",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "array",
+         "items": {
+          "type": "integer"
+         },
+         "maxItems": 50
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Taxa"
+      }
      }
     ],
     "responses": {
@@ -23144,6 +23164,26 @@
         }
        ],
        "title": "To"
+      }
+     },
+     {
+      "name": "taxa",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "array",
+         "items": {
+          "type": "integer"
+         },
+         "maxItems": 50
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Taxa"
       }
      },
      {
