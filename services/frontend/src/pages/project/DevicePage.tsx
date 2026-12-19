@@ -559,7 +559,9 @@ export function DevicePage() {
             {sp.known_clock_error.status === "pending"
               ? t(
                   "A clock error of {{error}} was measured for this device. New records are corrected as they arrive once the repair is approved.",
-                  { error: formatDuration(sp.known_clock_error.offset_seconds) },
+                  {
+                    error: formatDuration(sp.known_clock_error.offset_seconds),
+                  },
                 )
               : t(
                   "This device's clock runs {{error}} ahead. A record that arrives live with that error is corrected at once; {{count}} so far.",
@@ -1019,6 +1021,10 @@ export function DevicePage() {
                 deviceName={d.name}
                 driverKey={type?.driver_key}
                 canWrite={can("devices:control")}
+                euis={[d.serial_number ?? "", devEui ?? ""].filter((e) =>
+                  /^[0-9a-f]{16}$/i.test(e),
+                )}
+                address={d.ble_mac ?? null}
               />
               {supportsRawLogs(type) && (
                 <LogFilesCard

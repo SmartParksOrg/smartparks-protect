@@ -69,6 +69,7 @@ export function useWebBle(deviceId: string) {
               label,
               attributes: {
                 device_name: active.name,
+                ...(active.address ? { ble_address: active.address } : {}),
                 user_agent: navigator.userAgent,
               },
             },
@@ -115,9 +116,29 @@ export function useWebBle(deviceId: string) {
     [client, deviceId, sync],
   );
 
-  const connect = useCallback(
-    async (namePrefix?: string): Promise<OpenCollarSession> => {
-      const session = await store.connect(deviceId, namePrefix);
+  /** Read settings kept as `readSettings` keeps them, for a read made before the session
+   * was the device's own (the check of decision D495). */
+  const keepRead = useCallback(
+    async (session: OpenCollarSession, read: SettingsRead): Promise<void> => {
+      await sync("settings", session);
+      await keepSettingsRead(deviceId, read);
+      await Promise.all([
+        client.invalidateQueries({
+          queryKey: queryKeys.deviceSettings(deviceId),
+        }),
+        client.invalidateQueries({
+          queryKey: queryKeys.settingsFiles(deviceId),
+        }),
+      ]);
+    },
+    [client, deviceId, sync],
+  );
+
+  /** Make an open session this device's connection, once it is known to be this device
+   * (decision D495), and register the browser as a route for its commands. */
+  const adopt = useCallback(
+    async (session: OpenCollarSession): Promise<void> => {
+      store.adopt(deviceId, session);
       try {
         await api.post<RouteOption>(
           `/api/v1/devices/${deviceId}/routes/webble`,
@@ -130,7 +151,6 @@ export function useWebBle(deviceId: string) {
           `Connected, but the browser route could not be registered: ${error instanceof Error ? error.message : String(error)}`,
         );
       }
-      return session;
     },
     [client, deviceId, store],
   );
@@ -146,7 +166,8 @@ export function useWebBle(deviceId: string) {
   return {
     connection,
     session: webBleSession(deviceId),
-    connect,
+    adopt,
+    keepRead,
     disconnect,
     sync,
     readSettings,

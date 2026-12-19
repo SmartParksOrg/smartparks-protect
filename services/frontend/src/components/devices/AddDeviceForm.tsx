@@ -15,6 +15,7 @@ import type {
   ProjectDeviceCreate,
 } from "@/api/types";
 import { Callout } from "@/components/common/Callout";
+import { BleAddressText } from "@/components/devices/BleAddressText";
 import { Field } from "@/components/common/FormField";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
@@ -109,6 +110,7 @@ export function AddDeviceForm({
   const [appKey, setAppKey] = useState("");
   const [nwkKey, setNwkKey] = useState("");
   const [identity, setIdentity] = useState<DeviceIdentity | null>(null);
+  const [address, setAddress] = useState<string | null>(null);
   const [reading, setReading] = useState<"idle" | "busy" | "failed">("idle");
   const [readError, setReadError] = useState("");
   const [attempted, setAttempted] = useState(false);
@@ -171,12 +173,17 @@ export function AddDeviceForm({
       const read = await active.readSettings();
       settingsRead.current = read;
       const values = read.values;
+      // the status asked the device for its address (decision D494): it names the device
+      // where the browser says "Zephyr"
+      const bytes = status ? await active.whenAddress() : null;
       const found = readIdentity(
         catalog.catalog as unknown as Catalog,
         values,
         status,
         active.name,
+        bytes,
       );
+      setAddress(active.address);
       setIdentity(found);
       setName(found.name);
       setSerial(found.eui ?? "");
@@ -237,6 +244,7 @@ export function AddDeviceForm({
                   label: "onboarding",
                   attributes: {
                     device_name: active.name,
+                    ...(active.address ? { ble_address: active.address } : {}),
                     user_agent: navigator.userAgent,
                   },
                 },
@@ -382,6 +390,11 @@ export function AddDeviceForm({
             )}
             {identity && (
               <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-md border p-3 text-sm">
+                <dt className="text-muted-foreground">{t("Device")}</dt>
+                <dd className="flex min-w-0 items-baseline gap-2">
+                  <span className="shrink-0">{identity.name}</span>
+                  {address && <BleAddressText address={address} />}
+                </dd>
                 <dt className="text-muted-foreground">{t("DevEUI")}</dt>
                 <dd className="font-mono">
                   {identity.eui ?? (

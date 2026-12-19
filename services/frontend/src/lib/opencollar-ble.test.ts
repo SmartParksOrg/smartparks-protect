@@ -1,8 +1,15 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  ADDRESS_REQUESTS_MAX,
+  answersAddress,
   CMD,
   commandFrame,
+  connectedName,
+  defaultNameFromAddress,
+  formatBleAddress,
+  sameDevice,
+  showBleAddress,
   decodeSettingValue,
   decodeStatus,
   encodeSettingValue,
@@ -256,5 +263,131 @@ describe("a device's identity read over Bluetooth (phase 42)", () => {
     expect(identity.eui).toBeNull();
     expect(identity.lp0).toBeNull();
     expect(identity.hardwareKey).toBeNull();
+  });
+});
+
+describe("a connected device's own Bluetooth address (decisions D494 and D495)", () => {
+  // msg_mac_id on port 31: 1f fd 06 and the six bytes, least significant first
+  const REPLY = "1ffd063910052a3be5";
+  // the wiki status example (research 3.4), firmware 4.4
+  const STATUS = "04f40e0400a00095007f7f721444550000";
+  // the same with the firmware byte at 5.0, the driver-update firmware
+  const STATUS_V5 = "04f40e0400a00095007f7f721450550000";
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+  const asked = (written: Uint8Array[]) => written.filter((f) => f[1] === CMD.getMac);
+
+  it("writes the address the other way round from how the device sends it", () => {
+    expect(formatBleAddress(fromHex("3910052a3be5"))).toBe("E5:3B:2A:05:10:39");
+    expect(showBleAddress("e5:3b:2a:05:10:39")).toBe("E5:3B:2A:05:10:39");
+    expect(() => formatBleAddress(fromHex("3910052a3b"))).toThrow();
+  });
+
+  it("makes the default name from the last three bytes as written, in lower case", () => {
+    expect(defaultNameFromAddress(fromHex("3910052a3be5"))).toBe("SP051039");
+    expect(defaultNameFromAddress(fromHex("ab0cfe2a3be5"))).toBe("SPfe0cab");
+  });
+
+  it("names a device by its own setting, else by its address when the setting is empty, else as the browser does", () => {
+    const bytes = fromHex("3910052a3be5");
+    expect(connectedName("Bull 7", bytes, "Zephyr")).toBe("Bull 7");
+    expect(connectedName("", bytes, "Zephyr")).toBe("SP051039");
+    // the settings were not read: the device may have a name of its own, so the browser's stands
+    expect(connectedName(null, bytes, "Zephyr")).toBe("Zephyr");
+    expect(connectedName("", null, "Zephyr")).toBe("Zephyr");
+  });
+
+  it("asks once, with the first status message, and keeps the answer", async () => {
+    const transport = fakeTransport((frame, emit) => {
+      if (frame[1] === CMD.sendStatus) emit(fromHex(STATUS));
+      if (frame[1] === CMD.getMac) emit(fromHex(REPLY));
+    });
+    const session = new OpenCollarSession(transport);
+    const heard: Array<string | null> = [];
+    session.onAddress((bytes) => heard.push(bytes ? formatBleAddress(bytes) : null));
+    await session.requestStatus();
+    expect(await session.whenAddress(100)).not.toBeNull();
+    expect(session.address).toBe("E5:3B:2A:05:10:39");
+    expect(hex(asked(transport.written)[0])).toBe("20b700");
+    await session.requestStatus();
+    await tick();
+    expect(asked(transport.written)).toHaveLength(1);
+    expect(heard).toEqual(["E5:3B:2A:05:10:39"]);
+    // the answer is a frame like any other: the sync takes it to the server
+    expect(session.takeReceived().map((f) => hex(f.raw))).toContain(REPLY);
+  });
+
+  it("asks again with a later status while no answer came, three times at most", async () => {
+    const transport = fakeTransport((frame, emit) => {
+      if (frame[1] === CMD.sendStatus) emit(fromHex(STATUS));
+    });
+    const session = new OpenCollarSession(transport);
+    for (let i = 0; i < ADDRESS_REQUESTS_MAX + 2; i++) await session.requestStatus();
+    await tick();
+    expect(asked(transport.written)).toHaveLength(ADDRESS_REQUESTS_MAX);
+    expect(session.address).toBeNull();
+    expect(await session.whenAddress(10)).toBeNull();
+  });
+
+  it("does not ask the driver-update firmware", async () => {
+    expect(answersAddress("5.0")).toBe(false);
+    expect(answersAddress("4.4")).toBe(true);
+    expect(answersAddress("8.2")).toBe(true);
+    expect(answersAddress(null)).toBe(true);
+    const transport = fakeTransport((frame, emit) => {
+      if (frame[1] === CMD.sendStatus) emit(fromHex(STATUS_V5));
+    });
+    const session = new OpenCollarSession(transport);
+    expect((await session.requestStatus()).firmwareVersion).toBe("5.0");
+    await tick();
+    expect(asked(transport.written)).toHaveLength(0);
+  });
+
+  it("forgets the address on disconnect and when the link drops", async () => {
+    let drop: () => void = () => undefined;
+    const base = fakeTransport((frame, emit) => {
+      if (frame[1] === CMD.sendStatus) emit(fromHex(STATUS));
+      if (frame[1] === CMD.getMac) emit(fromHex(REPLY));
+    });
+    const transport = Object.assign(base, {
+      onDisconnect(listener: () => void) { drop = listener; return () => undefined; },
+    });
+    const session = new OpenCollarSession(transport);
+    const heard: Array<Uint8Array | null> = [];
+    session.onAddress((bytes) => heard.push(bytes));
+    await session.requestStatus();
+    await session.whenAddress(100);
+    drop();
+    expect(session.address).toBeNull();
+    expect(heard.at(-1)).toBeNull();
+
+    const second = new OpenCollarSession(fakeTransport((frame, emit) => {
+      if (frame[1] === CMD.sendStatus) emit(fromHex(STATUS));
+      if (frame[1] === CMD.getMac) emit(fromHex(REPLY));
+    }));
+    await second.requestStatus();
+    await second.whenAddress(100);
+    await second.disconnect();
+    expect(second.address).toBeNull();
+  });
+
+  it("uses the address for the name of a device read for Add device", () => {
+    const catalog: Catalog = {
+      settings: [{ id: 0x0206, family: 2, wire_id: 6, name: "device_name", length: 8, type: "string", default: "", min: null, max: null }],
+      commands: [],
+    };
+    const empty = new Map<number, Uint8Array>([[0x0206, new Uint8Array(8)]]);
+    expect(readIdentity(catalog, empty, null, "Zephyr", fromHex("3910052a3be5")).name).toBe("SP051039");
+    expect(readIdentity(catalog, empty, null, "Zephyr").name).toBe("Zephyr");
+  });
+
+  it("tells the page's device from another one by the DevEUI, else by the address", () => {
+    const page = { euis: ["0016c001f0000555"], address: "e5:3b:2a:05:10:39" };
+    expect(sameDevice(page, { eui: "0016C001F0000555", address: null })).toBe(true);
+    expect(sameDevice(page, { eui: "0016C001F0000561", address: "E5:3B:2A:05:10:39" })).toBe(false);
+    expect(sameDevice(page, { eui: null, address: "E5:3B:2A:05:10:39" })).toBe(true);
+    expect(sameDevice(page, { eui: null, address: "E5:3B:2A:05:10:40" })).toBe(false);
+    // nothing to compare: not to be told, and the connection goes on as before
+    expect(sameDevice(page, { eui: null, address: null })).toBeNull();
+    expect(sameDevice({ euis: [], address: null }, { eui: "0016C001F0000561", address: "E5:3B:2A:05:10:39" })).toBeNull();
   });
 });

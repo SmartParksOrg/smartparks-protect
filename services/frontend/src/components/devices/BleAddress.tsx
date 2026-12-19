@@ -7,6 +7,7 @@ import type { Device } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useMutationToast } from "@/hooks/useMutationToast";
+import { showBleAddress } from "@/lib/opencollar-ble";
 
 const SHAPE = /^(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$/;
 
@@ -47,7 +48,7 @@ export function BleAddress({
         <span
           className={address ? "font-mono text-xs" : "text-muted-foreground"}
         >
-          {address ?? t("not known")}
+          {address ? showBleAddress(address) : t("not known")}
         </span>
         {canEdit && (
           <button

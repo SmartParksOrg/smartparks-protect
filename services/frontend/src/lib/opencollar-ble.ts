@@ -27,6 +27,7 @@ export const CMD = {
   sendAllSettings: 0xa7,
   sendSingleSetting: 0xa8,
   getFlashStatus: 0xb3,
+  getMac: 0xb7,
   getUbloxFix: 0xb8,
   flashClear: 0xba,
   flashGetAll: 0xbb,
@@ -34,7 +35,7 @@ export const CMD = {
   checkPin: 0xc2,
   sendTimestamp: 0xce,
 } as const;
-export const MSG = { cmdConfirm: 0xf3, status: 0xf4, flashStatus: 0x94, timestamp: 0x97, lastPosition: 0xfe } as const;
+export const MSG = { cmdConfirm: 0xf3, status: 0xf4, flashStatus: 0x94, timestamp: 0x97, macId: 0xfd, lastPosition: 0xfe } as const;
 
 export type SettingType = "uint8" | "uint16" | "uint32" | "int8" | "int16" | "int32" | "bool" | "byte_array" | "string" | "float";
 
@@ -75,6 +76,46 @@ export function toBase64(bytes: Uint8Array): string {
   for (const b of bytes) binary += String.fromCharCode(b);
   return btoa(binary);
 }
+
+/** A device's own Bluetooth address as it is written (decision D494). `msg_mac_id` carries the
+ * six bytes least significant first, as Zephyr keeps an address, so the written form runs the
+ * other way: `39 10 05 2a 3b e5` is E5:3B:2A:05:10:39. The server's `format_ble_mac` reads
+ * the same message the same way. */
+export function formatBleAddress(bytes: Uint8Array): string {
+  if (bytes.length !== 6) throw new Error(`a Bluetooth address needs 6 bytes, got ${bytes.length}`);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).reverse().join(":").toUpperCase();
+}
+
+/** An address the server stored (lower case) in the form the pages show. */
+export function showBleAddress(address: string): string {
+  return address.toUpperCase();
+}
+
+/** The name the firmware advertises while its `device_name` setting is empty: "SP" and the last
+ * three bytes of the address as written, in lower-case hex. E5:3B:2A:05:10:39 is SP051039. */
+export function defaultNameFromAddress(bytes: Uint8Array): string {
+  if (bytes.length !== 6) throw new Error(`a Bluetooth address needs 6 bytes, got ${bytes.length}`);
+  return `SP${hex(new Uint8Array([bytes[2], bytes[1], bytes[0]]))}`;
+}
+
+/** The name to show for a connected device. Its own `device_name` setting when it has one; when
+ * the setting was read and is empty, the name the firmware advertises then, made from the
+ * address; else what the browser calls it, which on a Mac or an iPhone can be "Zephyr" for
+ * every device (the firmware leaves the GATT name at its default). `ownName` is null while
+ * the settings were not read. */
+export function connectedName(ownName: string | null, address: Uint8Array | null, browserName: string): string {
+  if (ownName) return ownName;
+  if (ownName === "" && address) return defaultNameFromAddress(address);
+  return browserName;
+}
+
+/** Driver-update firmware (major version 5, the LR update) does not take `cmd_get_mac`. */
+export function answersAddress(version: string | null | undefined): boolean {
+  return !/^v?5\./.test((version ?? "").trim());
+}
+
+/** How often one connection asks for the address before it gives up. */
+export const ADDRESS_REQUESTS_MAX = 3;
 
 /** `[port 32][cmd][len][argument]` (research 4.2). */
 export function commandFrame(cmdId: number, argument: Uint8Array = new Uint8Array(0)): Uint8Array {
@@ -242,7 +283,7 @@ export const HARDWARE_TYPES: Record<number, string> = {
 };
 
 export interface DeviceIdentity {
-  /** The device's own name setting, else the advertised name. */
+  /** The device's own name setting, else the name its address gives, else the browser's. */
   name: string;
   /** The LoRaWAN DevEUI as 16 upper case hex digits, the serial of every OpenCollar. */
   eui: string | null;
@@ -256,11 +297,19 @@ export interface DeviceIdentity {
 
 const ZERO = /^0+$/;
 
+/** The device's own `device_name` setting from a settings read: empty when the device has none,
+ * null when the read did not bring the setting. */
+export function ownDeviceName(catalog: Pick<Catalog, "settings">, values: Map<number, Uint8Array>): string | null {
+  const setting = catalog.settings.find((s) => s.name === "device_name");
+  const bytes = setting ? values.get(setting.id) : undefined;
+  return bytes ? String(decodeSettingValue("string", bytes)).replace(/\0+$/, "").trim() : null;
+}
+
 /** What a device tells about itself over Bluetooth (phase 42, the Offload page's "Add a
  * device"): its identity and LP0 credentials from the settings it reported, read by name
  * through the catalogue, and its hardware from the status message. A key or address of all
  * zeros is the firmware's default and counts as not set. */
-export function readIdentity(catalog: Catalog, values: Map<number, Uint8Array>, status: StatusMessage | null, advertisedName: string): DeviceIdentity {
+export function readIdentity(catalog: Catalog, values: Map<number, Uint8Array>, status: StatusMessage | null, advertisedName: string, address: Uint8Array | null = null): DeviceIdentity {
   const byName = new Map(catalog.settings.map((s) => [s.name, s]));
   const raw = (name: string): Uint8Array | undefined => {
     const setting = byName.get(name);
@@ -272,19 +321,31 @@ export function readIdentity(catalog: Catalog, values: Map<number, Uint8Array>, 
     const text = hex(bytes).toUpperCase();
     return ZERO.test(text) ? null : text;
   };
-  const nameBytes = raw("device_name");
-  const ownName = nameBytes ? String(decodeSettingValue("string", nameBytes)).replace(/\0+$/, "").trim() : "";
   const devAddr = hexOf("lp0_dev_addr");
   const appSKey = hexOf("lp0_app_key");
   const nwkSKey = hexOf("lp0_network_key");
   return {
-    name: ownName || advertisedName,
+    name: connectedName(ownDeviceName(catalog, values), address, advertisedName),
     eui: hexOf("device_eui"),
     hardwareType: status?.hardwareType ?? null,
     hardwareKey: status ? (HARDWARE_TYPES[status.hardwareType] ?? null) : null,
     firmwareVersion: status?.firmwareVersion ?? null,
     lp0: devAddr && appSKey && nwkSKey ? { devAddr, appSKey, nwkSKey } : null,
   };
+}
+
+/** Whether the device on the link is the device a page stands for (decision D495): by the
+ * DevEUI when both sides have one, else by the Bluetooth address when Protect knows one, else
+ * null, not to be told. The picker of a Mac or an iPhone can call every device "Zephyr", so a
+ * person can pick the neighbour; what is read from it must not land under this device. */
+export function sameDevice(
+  expected: { euis: readonly string[]; address: string | null },
+  connected: { eui: string | null; address: string | null },
+): boolean | null {
+  const euis = expected.euis.map((e) => e.trim().toUpperCase()).filter((e) => e !== "");
+  if (connected.eui && euis.length > 0) return euis.includes(connected.eui.toUpperCase());
+  if (connected.address && expected.address) return connected.address.toUpperCase() === expected.address.toUpperCase();
+  return null;
 }
 
 /** Flash status data (research 3.12): used percentage and stored message count. */
@@ -328,8 +389,14 @@ export class OpenCollarSession {
   families = true;
   /** The firmware the last status of this session named; none until one was read. */
   firmwareVersion: string | null = null;
+  /** The device's own Bluetooth address, the six bytes of `msg_mac_id` as they came; none
+   * until the device answered, and none again once the link is gone (decision D494). */
+  bleAddress: Uint8Array | null = null;
+  private addressRequests = 0;
+  private readonly addressListeners = new Set<(address: Uint8Array | null) => void>();
   private readonly listeners = new Set<(frame: Frame) => void>();
   private readonly unsubscribe: () => void;
+  private readonly unsubscribeDisconnect: (() => void) | undefined;
   private queue: Promise<unknown> = Promise.resolve();
 
   constructor(readonly transport: Transport) {
@@ -337,8 +404,55 @@ export class OpenCollarSession {
       if (raw.length === 0) return;
       const frame = parseFrame(raw);
       this.received.push(frame);
+      this.noteAddress(frame);
       for (const listener of this.listeners) listener(frame);
     });
+    this.unsubscribeDisconnect = transport.onDisconnect?.(() => this.forgetAddress());
+  }
+
+  /** The address in the written form, or null. */
+  get address(): string | null {
+    return this.bleAddress ? formatBleAddress(this.bleAddress) : null;
+  }
+
+  /** Called with the address when the device answers and with null when the link ends. */
+  onAddress(listener: (address: Uint8Array | null) => void): () => void {
+    this.addressListeners.add(listener);
+    return () => this.addressListeners.delete(listener);
+  }
+
+  /** The address once it is known, or null when it does not come within `timeoutMs`. */
+  whenAddress(timeoutMs = 1500): Promise<Uint8Array | null> {
+    if (this.bleAddress) return Promise.resolve(this.bleAddress);
+    return new Promise((resolve) => {
+      const stop = this.onAddress((address) => { clearTimeout(timer); stop(); resolve(address); });
+      const timer = setTimeout(() => { stop(); resolve(null); }, timeoutMs);
+    });
+  }
+
+  /** Web Bluetooth never gives a page the device's address, so the device is asked: every
+   * status message without a known address sends `cmd_get_mac` (`20 b7 00`), at most
+   * `ADDRESS_REQUESTS_MAX` times a connection, and the answer `msg_mac_id` (`1f fd 06` and six
+   * bytes) is kept. A status only comes from a device that is not PIN locked. */
+  private noteAddress(frame: Frame): void {
+    if (frame.port === PORT.messages && frame.msgId === MSG.macId && frame.data.length === 6) {
+      this.bleAddress = frame.data;
+      for (const listener of this.addressListeners) listener(frame.data);
+      return;
+    }
+    if (frame.port !== PORT.status || frame.msgId !== MSG.status || frame.data.length < 14) return;
+    if (this.bleAddress || this.addressRequests >= ADDRESS_REQUESTS_MAX) return;
+    if (!answersAddress(decodeStatus(frame.data).firmwareVersion)) return;
+    this.addressRequests += 1;
+    // a write that fails here is the link's failure, which the caller's own request reports
+    this.write(commandFrame(CMD.getMac)).catch(() => undefined);
+  }
+
+  private forgetAddress(): void {
+    const known = this.bleAddress !== null;
+    this.bleAddress = null;
+    this.addressRequests = 0;
+    if (known) for (const listener of this.addressListeners) listener(null);
   }
 
   get name(): string {
@@ -462,6 +576,8 @@ export class OpenCollarSession {
 
   async disconnect(): Promise<void> {
     this.unsubscribe();
+    this.unsubscribeDisconnect?.();
+    this.forgetAddress();
     await this.transport.disconnect();
   }
 

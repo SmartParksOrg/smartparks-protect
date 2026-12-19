@@ -4102,5 +4102,10 @@
   "The question waits until the device listens.": "De vraag wacht tot het apparaat luistert.",
   "This did not reach the device.": "Dit bereikte het apparaat niet.",
   "Waiting until the device listens.": "Wacht tot het apparaat luistert.",
-  "Clear the search": "Zoekopdracht wissen"
+  "Clear the search": "Zoekopdracht wissen",
+  "This is {{other}}, not {{name}}.": "Dit is {{other}}, niet {{name}}.",
+  "Open {{name}}": "Open {{name}}",
+  "Bluetooth address {{address}}": "Bluetooth-adres {{address}}",
+  "Nothing was kept.": "Er is niets bewaard.",
+  "Choose another device": "Kies een ander apparaat"
 }

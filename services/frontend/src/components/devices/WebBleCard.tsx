@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  ArrowRight,
   Bluetooth,
   BluetoothOff,
   Download,
@@ -8,14 +9,16 @@ import {
   RefreshCw,
   Settings2,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 
 import { api } from "@/api/client";
 import { queryKeys } from "@/api/queryKeys";
-import type { DriverCatalog } from "@/api/types";
+import type { Device, DriverCatalog, Page } from "@/api/types";
 import { Callout } from "@/components/common/Callout";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { BleAddressText } from "@/components/devices/BleAddressText";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -24,9 +27,19 @@ import { useWebBle } from "@/hooks/useWebBle";
 import {
   type Catalog,
   type CatalogSetting,
+  connectedName,
   decodeSettingValue,
+  ownDeviceName,
+  readIdentity,
+  sameDevice,
   webBluetoothAvailable,
 } from "@/lib/opencollar-ble";
+import {
+  handOverWebBle,
+  openWebBleSession,
+  takeWebBleHandover,
+  type WebBleLink,
+} from "@/stores/webble";
 import { formatAgo } from "@/lib/format";
 
 function describe(error: unknown): string {
@@ -159,20 +172,59 @@ function SettingsEditor({
 
 /** Web Bluetooth to a nearby OpenCollar (architecture 25.4, decision D76): status, settings,
  * flash logs, all synced to the backend as deliveries. Commands go through Control with the
- * WebBLE route (decision D79). */
+ * WebBLE route (decision D79).
+ *
+ * The browser's picker can call every device "Zephyr" on a Mac or an iPhone, so the person may
+ * pick the neighbour. The card therefore reads the device before it keeps anything (decision
+ * D495): when its DevEUI is not this device's (`euis`), or its address is not the one Protect
+ * knows (`address`), the link is closed, nothing is stored and the card says which device it
+ * was. */
 export function WebBleCard({
   deviceId,
   deviceName,
   driverKey,
   canWrite,
+  euis,
+  address,
 }: {
   deviceId: string;
   deviceName: string;
   driverKey: string | undefined;
   canWrite: boolean;
+  /** The DevEUIs Protect knows this device by: its serial and its identity. */
+  euis: readonly string[];
+  /** The Bluetooth address Protect has stored for this device, if any. */
+  address: string | null;
 }) {
   const { t } = useTranslation();
+  const { projectId } = useParams();
+  const client = useQueryClient();
   const ble = useWebBle(deviceId);
+  const navigate = useNavigate();
+  // the device the person picked when it was not this one: named, and nothing of it kept.
+  // Its link stays open (`held`) until the person chooses: its own page, or another device
+  // (decision D496)
+  const [other, setOther] = useState<{
+    name: string;
+    address: string | null;
+    eui: string | null;
+    held: boolean;
+  } | null>(null);
+  const pending = useRef<WebBleLink | null>(null);
+  const otherDevice = useQuery({
+    queryKey: ["devices", "by-eui", projectId, other?.eui],
+    queryFn: () =>
+      api.get<Page<Device>>("/api/v1/devices", {
+        query: { project_id: projectId, q: other?.eui, limit: 5 },
+      }),
+    enabled: Boolean(other?.eui && projectId),
+    select: (page) =>
+      page.items.find(
+        (item) =>
+          item.id !== deviceId &&
+          (item.serial_number ?? "").toUpperCase() === other?.eui,
+      ) ?? null,
+  });
   const [busy, setBusy] = useState<string | null>(null);
   const [progress, setProgress] = useState<{
     frames: number;
@@ -194,6 +246,22 @@ export function WebBleCard({
       ),
     enabled: Boolean(ble.connection),
   });
+  // a link handed over by the page of another device, where the person picked this one
+  const takeOver = useEffectEvent(() => {
+    const link = takeWebBleHandover(deviceId);
+    if (link) void run("Connect", () => keepLink(link));
+  });
+  useEffect(() => {
+    takeOver();
+  }, [deviceId]);
+  // a link still waiting for the person's choice does not outlive the card
+  useEffect(
+    () => () => {
+      void pending.current?.session.disconnect().catch(() => undefined);
+      pending.current = null;
+    },
+    [],
+  );
   if (driverKey !== "opencollar") return null;
   const available = webBluetoothAvailable();
   const connection = ble.connection;
@@ -222,32 +290,142 @@ export function WebBleCard({
     });
   }
 
+  /** Read a freshly opened link before it is anybody's (decision D495): status, flash,
+   * settings and, through the status, the address. */
+  async function readLink(namePrefix?: string): Promise<WebBleLink> {
+    const session = await openWebBleSession(namePrefix);
+    const link: WebBleLink = {
+      session,
+      status: null,
+      flash: null,
+      read: null,
+      locked: null,
+      unread: null,
+    };
+    try {
+      link.status = await session.requestStatus();
+      link.flash = await session.requestFlashStatus();
+    } catch (error) {
+      link.locked = describe(error);
+    }
+    // every connect brings the device's settings to Protect (decision D427); a device
+    // that does not answer (PIN locked) stays connected without them
+    try {
+      link.read = await session.readSettings();
+    } catch (error) {
+      link.unread = describe(error);
+    }
+    // the status asked the device for its address (decision D494); give the answer a moment
+    if (link.status) await session.whenAddress();
+    return link;
+  }
+
+  /** Make a checked link this device's connection and keep what was read on it. */
+  async function keepLink(link: WebBleLink) {
+    const { session, status, flash, read, locked, unread } = link;
+    setOther(null);
+    await ble.adopt(session);
+    if (status) ble.setStatus(deviceId, status);
+    if (flash) ble.setFlash(deviceId, flash);
+    if (locked)
+      toast.info(
+        `Connected; no status yet (${locked}). The device may be PIN locked.`,
+      );
+    if (unread)
+      toast.info(
+        t("Connected; the settings could not be read ({{reason}}).", {
+          reason: unread,
+        }),
+      );
+    await ble.sync("connect", session);
+    setSettings(read ? read.values : null);
+    if (read) await ble.keepRead(session, read);
+  }
+
+  async function closePending() {
+    const link = pending.current;
+    pending.current = null;
+    await link?.session.disconnect().catch(() => undefined);
+  }
+
   async function connect() {
     await run("Connect", async () => {
-      const session = await ble.connect(
+      setOther(null);
+      await closePending();
+      // the link is nobody's until the device on it is known to be this one (decision D495):
+      // no page sees the session and nothing it sends is stored before `adopt`
+      const link = await readLink(
         deviceName.startsWith("SP") ? deviceName.slice(0, 4) : undefined,
       );
+      const { session, status, read } = link;
+      let kept = false;
       try {
-        ble.setStatus(deviceId, await session.requestStatus());
-        ble.setFlash(deviceId, await session.requestFlashStatus());
-      } catch (error) {
-        toast.info(
-          `Connected; no status yet (${describe(error)}). The device may be PIN locked.`,
-        );
+        let ownName: string | null = null;
+        let eui: string | null = null;
+        if (read && read.values.size > 0) {
+          const firmware = status?.firmwareVersion ?? null;
+          const document = await client.fetchQuery({
+            queryKey: [...queryKeys.driverCatalog(deviceId), firmware],
+            queryFn: () =>
+              api.get<DriverCatalog>(
+                `/api/v1/devices/${deviceId}/driver-catalog`,
+                firmware ? { query: { firmware } } : undefined,
+              ),
+          });
+          const catalogue = document.catalog as unknown as Catalog;
+          if (catalogue.settings) {
+            ownName = ownDeviceName(catalogue, read.values);
+            eui = readIdentity(
+              catalogue,
+              read.values,
+              status,
+              session.name,
+            ).eui;
+          }
+        }
+        if (
+          sameDevice({ euis, address }, { eui, address: session.address }) ===
+          false
+        ) {
+          // another device: warn, keep nothing, and hold the link until the person chooses
+          // between its own page and another device (decision D496)
+          pending.current = link;
+          kept = true;
+          session.transport.onDisconnect?.(() => {
+            if (pending.current !== link) return;
+            pending.current = null;
+            setOther((shown) => (shown ? { ...shown, held: false } : shown));
+          });
+          setOther({
+            name: connectedName(ownName, session.bleAddress, session.name),
+            address: session.address,
+            eui,
+            held: true,
+          });
+          return;
+        }
+        await keepLink(link);
+        kept = true;
+      } finally {
+        if (!kept) await session.disconnect().catch(() => undefined);
       }
-      await ble.sync("connect", session);
-      // every connect brings the device's settings to Protect (decision D427); a device
-      // that does not answer (PIN locked) stays connected without them
-      try {
-        const read = await ble.readSettings(session);
-        if (read) setSettings(read.values);
-      } catch (error) {
-        toast.info(
-          t("Connected; the settings could not be read ({{reason}}).", {
-            reason: describe(error),
-          }),
-        );
-      }
+    });
+  }
+
+  /** The other device's own page, with the link the person already made when it still stands:
+   * the card there takes it over and nobody picks among the "Zephyr" entries again. */
+  function openOther(id: string) {
+    const link = pending.current;
+    pending.current = null;
+    if (link) handOverWebBle(id, link);
+    setOther(null);
+    void navigate(`/projects/${projectId}/devices/${id}?tab=data`);
+  }
+
+  async function dismissOther() {
+    await run("Disconnect", async () => {
+      await closePending();
+      setOther(null);
     });
   }
 
@@ -315,6 +493,18 @@ export function WebBleCard({
   }
 
   const status = connection?.status;
+  const catalogue = catalog.data?.catalog as unknown as Catalog | undefined;
+  // the name of the connected device: its own setting, else the one its address gives, never
+  // the browser's "Zephyr" when the device can say better (decision D494)
+  const shownName = connection
+    ? connectedName(
+        settings && catalogue?.settings
+          ? ownDeviceName(catalogue, settings)
+          : null,
+        connection.addressBytes,
+        connection.name,
+      )
+    : "";
   const errors = status
     ? Object.entries(status.errors)
         .filter(([, on]) => on)
@@ -327,12 +517,16 @@ export function WebBleCard({
           <CardTitle className="flex items-center gap-2">
             <Bluetooth className="size-4" /> {t("Nearby over Bluetooth")}
           </CardTitle>
-          {connection ? (
+          {connection || other?.held ? (
             <Button
               size="sm"
               variant="outline"
               disabled={busy !== null}
-              onClick={() => run("Disconnect", ble.disconnect)}
+              onClick={
+                connection
+                  ? () => run("Disconnect", ble.disconnect)
+                  : dismissOther
+              }
             >
               <BluetoothOff className="size-4" /> {t("Disconnect")}
             </Button>
@@ -355,7 +549,7 @@ export function WebBleCard({
               )}
             </Callout>
           )}
-          {available && !connection && (
+          {available && !connection && !other && (
             <p className="text-muted-foreground">
               {t(
                 "Connect the device next to you to read its status and settings and to retrieve stored logs. Everything read is stored as a delivery on the WebBLE channel; commands are sent from Control with the WebBLE route.",
@@ -369,10 +563,49 @@ export function WebBleCard({
               )}
             </p>
           )}
+          {other && !connection && (
+            <Callout kind="error">
+              <p className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                <span className="font-medium">
+                  {t("This is {{other}}, not {{name}}.", {
+                    other: other.name,
+                    name: deviceName,
+                  })}
+                </span>
+                {other.address && <BleAddressText address={other.address} />}
+              </p>
+              <p>{t("Nothing was kept.")}</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {otherDevice.data && (
+                  <Button
+                    size="sm"
+                    disabled={busy !== null}
+                    onClick={() => openOther(otherDevice.data!.id)}
+                  >
+                    <ArrowRight className="size-4" />{" "}
+                    {t("Open {{name}}", { name: otherDevice.data.name })}
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busy !== null || !canWrite}
+                  onClick={connect}
+                >
+                  <Bluetooth className="size-4" /> {t("Choose another device")}
+                </Button>
+              </div>
+            </Callout>
+          )}
           {connection && (
             <>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-medium">{connection.name}</span>
+                <span className="flex min-w-0 max-w-full items-baseline gap-2">
+                  <span className="shrink-0 font-medium">{shownName}</span>
+                  {connection.address && (
+                    <BleAddressText address={connection.address} />
+                  )}
+                </span>
                 <span className="text-xs text-muted-foreground">
                   {t("connected")} {formatAgo(connection.since)}
                 </span>

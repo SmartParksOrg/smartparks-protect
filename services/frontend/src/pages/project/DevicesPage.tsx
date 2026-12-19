@@ -228,7 +228,7 @@ export function DevicesPage() {
     {
       id: "ble_mac",
       header: t("Bluetooth address"),
-      accessorFn: (d) => d.ble_mac ?? "",
+      accessorFn: (d) => (d.ble_mac ?? "").toUpperCase(),
       cell: ({ getValue }) => (
         <span className="font-mono text-xs">{getValue<string>()}</span>
       ),
