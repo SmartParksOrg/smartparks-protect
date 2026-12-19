@@ -30,6 +30,13 @@ from shared.models import BackupRun, ExportJob, SourceEvent
 from shared.timeutil import utc_now
 
 SAMPLE = 500
+#: How far back the integrity check looks for source events with a stored payload. The table is
+#: a hypertable on `ingested_at` and few rows, on some servers none, carry an object key: a
+#: read for the newest of them without a time bound walks the whole history, compressed chunks
+#: included, looking for rows that are not there. On the dev server that passed the statement
+#: timeout on 2026-12-19 and the check failed without a recorded run. The window stays inside
+#: the uncompressed chunks; the objects of older events are the mirror's to keep.
+SOURCE_EVENT_WINDOW = timedelta(days=30)
 
 
 def summarize_pgbackrest_info(
@@ -126,9 +133,12 @@ async def integrity(args: argparse.Namespace) -> int:
             (settings.minio_bucket_uploads, SourceEvent, SourceEvent.payload_object_key),
             (settings.minio_bucket_exports, ExportJob, ExportJob.object_key),
         ):
-            total = await session.scalar(
-                select(func.count()).select_from(model).where(column.is_not(None))
+            within = (
+                (column.is_not(None), SourceEvent.ingested_at >= started - SOURCE_EVENT_WINDOW)
+                if model is SourceEvent
+                else (column.is_not(None),)
             )
+            total = await session.scalar(select(func.count()).select_from(model).where(*within))
             order = (
                 SourceEvent.ingested_at.desc()
                 if model is SourceEvent
@@ -137,12 +147,18 @@ async def integrity(args: argparse.Namespace) -> int:
             keys = [
                 key
                 for key in await session.scalars(
-                    select(column).where(column.is_not(None)).order_by(order).limit(SAMPLE)
+                    select(column).where(*within).order_by(order).limit(SAMPLE)
                 )
                 if key is not None
             ]
             stores.append((bucket, keys, int(total or 0)))
-    result: dict[str, Any] = {"checked": 0, "missing": 0, "stores": {}, "sample_size": SAMPLE}
+    result: dict[str, Any] = {
+        "checked": 0,
+        "missing": 0,
+        "stores": {},
+        "sample_size": SAMPLE,
+        "source_event_window_days": SOURCE_EVENT_WINDOW.days,
+    }
     missing_keys: list[str] = []
     remote = _remote()
 

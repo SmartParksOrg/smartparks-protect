@@ -5,6 +5,8 @@ import { Link } from "react-router";
 import { api } from "@/api/client";
 import { queryKeys } from "@/api/queryKeys";
 import type { SystemHealth } from "@/api/types";
+import { OpenSystemAlerts } from "@/components/admin/OpenSystemAlerts";
+import { useOpenSystemAlerts } from "@/hooks/useOpenSystemAlerts";
 import { Callout } from "@/components/common/Callout";
 import { Page, PageHeader } from "@/components/common/PageHeader";
 import { StatusBadge } from "@/components/common/StatusBadge";
@@ -15,12 +17,18 @@ export function HealthPage() {
   const { t } = useTranslation();
   const health = useQuery({ queryKey: queryKeys.systemHealth, queryFn: () => api.get<SystemHealth>("/api/v1/system/health"), refetchInterval: 15_000 });
   const h = health.data;
+  const alerts = useOpenSystemAlerts();
   return (
     <>
       <PageHeader title={t("System health")} description={t("Pipeline state per area, workers, throughput, failures, data sources")} actions={h && <StatusBadge value={h.status} />} />
       <Page>
         {health.isPending && <p className="text-sm text-muted-foreground">{t("Loading…")}</p>}
         {health.isError && <Callout kind="error">{health.error.message}</Callout>}
+        {alerts.data && alerts.data.items.length > 0 && (
+          <Callout kind="warning">
+            <OpenSystemAlerts alerts={alerts.data.items} />
+          </Callout>
+        )}
         {h && (
           <>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

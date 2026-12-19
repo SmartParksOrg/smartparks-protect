@@ -18,6 +18,21 @@
   changed_when: false
   tags: [env-refresh]
 
+# One image at a time (Tim, 2026-12-19). The stack has three different builds: the Python image
+# every service but two shares, the analysis image and the frontend. Built together on the 8 GB
+# dev server they ran it out of memory and the kernel killed a PostgreSQL process. Each is
+# built alone first; the build of everything after it finds every layer in the cache and only
+# names the images of the other services.
+- name: Build images one at a time
+  command: docker compose --profile rolling build {{ item }}
+  args:
+    chdir: "{{ app_directory }}"
+  become_user: "{{ app_user }}"
+  environment:
+    GIT_COMMIT: "{{ deployed_commit.stdout }}"
+  loop: [migrate, analysis, frontend]
+  tags: [env-refresh]
+
 - name: Build images
   command: docker compose --profile rolling build
   args:

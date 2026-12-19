@@ -250,3 +250,52 @@ async def test_integrity_check_reports_missing_objects(client, db, monkeypatch):
     )
     assert run is not None and run.status == BackupStatus.FAILED
     assert run.details["missing"] == 1
+
+
+async def test_integrity_check_reads_source_events_inside_its_window(client, db, monkeypatch):
+    """The read for stored payloads is bounded in time: without a bound it walks the whole
+    hypertable for rows that may not exist (the dev server's check timed out, 2026-12-19)."""
+
+    class Remote:
+        def __init__(self):
+            self.seen = []
+
+        def stat_object(self, bucket, key):
+            self.seen.append(key)
+
+    remote = Remote()
+    monkeypatch.setattr(backup_cli, "_remote", lambda: remote)
+    settings = get_settings().model_copy(
+        update={"backup_s3_bucket": "bkp", "backup_object_prefix": "srv1"}
+    )
+    monkeypatch.setattr(backup_cli, "get_settings", lambda: settings)
+    from shared.enums import AcquisitionChannel, IngestionMethod, ProcessingStatus
+    from shared.models import DataSource, SourceEvent
+
+    source = DataSource(name="Integrity window source", adapter_key="generic_http")
+    db.add(source)
+    await db.commit()
+    now = datetime.now(UTC)
+    for key, age in (
+        ("inside-the-window", timedelta(days=1)),
+        ("before-the-window", backup_cli.SOURCE_EVENT_WINDOW + timedelta(days=5)),
+    ):
+        db.add(
+            SourceEvent(
+                data_source_id=source.id,
+                external_id="x",
+                event_type="uplink",
+                acquisition_channel=AcquisitionChannel.OTHER,
+                ingestion_method=IngestionMethod.WEBHOOK,
+                processing_status=ProcessingStatus.RECEIVED,
+                payload=None,
+                payload_object_key=key,
+                payload_size=1,
+                payload_sha256="0" * 64,
+                ingested_at=now - age,
+            )
+        )
+    await db.commit()
+    assert await backup_cli.run(backup_cli.parse(["integrity", "--dry-run"])) == 0
+    assert "srv1/uploads/inside-the-window" in remote.seen
+    assert "srv1/uploads/before-the-window" not in remote.seen

@@ -45,6 +45,8 @@ Installed by Ansible as cron jobs of the application user when `backup_enabled` 
 | Daily 03:15 | Integrity check | `scripts/backup.sh check` |
 | Monday 03:30 | Restore test | `scripts/restore-verify.sh` |
 
+The integrity check takes the newest 500 objects each store refers to and asks the backup bucket for every one of them. For the payloads of incoming messages it looks at the last 30 days.
+
 WAL archiving is not a job: PostgreSQL pushes every closed segment through pgBackRest as it happens. Retention is `BACKUP_RETENTION_FULL` full backups (four by default, one month); pgBackRest removes older full backups, their incrementals and their WAL.
 
 Every run writes a row to `backup_runs` with its duration, size, label and error. The Backup and recovery page shows the newest state per job and the history. The rules service checks that state every five minutes and opens a system alert (`SYSTEM_BACKUP`) for a failed run, a run older than `BACKUP_STALE_HOURS`, a restore test older than `RESTORE_TEST_STALE_DAYS`, or a WAL segment older than `WAL_ARCHIVE_STALE_MINUTES`. Server-level automations deliver those alerts by email or Telegram like any other system alert. The alert resolves itself when the next run succeeds.

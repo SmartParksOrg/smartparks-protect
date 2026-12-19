@@ -638,6 +638,8 @@
   "all {{count}} sections live_other": "all {{count}} sections live",
   "All {{count}} settings of the file are what Protect knows._one": "All {{count}} settings of the file are what Protect knows.",
   "All {{count}} settings of the file are what Protect knows._other": "All {{count}} settings of the file are what Protect knows.",
+  "All {{count}} system alerts_one": "All {{count}} system alerts",
+  "All {{count}} system alerts_other": "All {{count}} system alerts",
   "All alerts": "All alerts",
   "All analyses": "All analyses",
   "All data sources": "All data sources",

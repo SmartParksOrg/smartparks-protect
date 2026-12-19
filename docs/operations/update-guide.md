@@ -8,7 +8,7 @@ Servers run tagged releases. An update is a checkout of the new tag plus a rebui
 ansible-playbook -i ansible/inventory.yml ansible/playbook.yml --limit myserver --tags env-refresh --ask-vault-pass
 ```
 
-`env-refresh` checks out `git_version` (or the newest release tag), rewrites `.env`, rebuilds the images and restarts the stack. `--tags sync-config` rewrites `.env` and restarts without a checkout, for a settings change.
+`env-refresh` checks out `git_version` (or the newest release tag), rewrites `.env`, rebuilds the images and restarts the stack. `--tags sync-config` rewrites `.env` and restarts without a checkout, for a settings change. The playbook builds the three different images (Python, analysis, frontend) one after the other, since building them together can use more memory than a small server has beside its database.
 
 ## By hand
 

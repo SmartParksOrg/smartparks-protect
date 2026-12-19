@@ -4107,5 +4107,7 @@
   "Open {{name}}": "Open {{name}}",
   "Bluetooth address {{address}}": "Bluetooth-adres {{address}}",
   "Nothing was kept.": "Er is niets bewaard.",
-  "Choose another device": "Kies een ander apparaat"
+  "Choose another device": "Kies een ander apparaat",
+  "All {{count}} system alerts_one": "Alle {{count}} systeemalarmen",
+  "All {{count}} system alerts_other": "Alle {{count}} systeemalarmen"
 }

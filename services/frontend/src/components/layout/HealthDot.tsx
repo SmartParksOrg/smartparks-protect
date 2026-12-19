@@ -3,6 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 
 import { api } from "@/api/client";
+import { OpenSystemAlerts } from "@/components/admin/OpenSystemAlerts";
+import { useOpenSystemAlerts } from "@/hooks/useOpenSystemAlerts";
 import {
   Popover,
   PopoverContent,
@@ -29,7 +31,8 @@ const COLOUR = {
 /**
  * The small system health dot (decision D181): green while everything reports, amber when the
  * server's summary says a worker or a system alert lingers, red only after two
- * polls in a row without any answer. A click tells why, and server admins get the way to System health.
+ * polls in a row without any answer. A click tells why, and server admins get the open system
+ * alerts by name with the way to System alerts and System health.
  *
  * A slow ring around the dot says the server is working on something (phase 54): messages
  * waiting for the decoder, an import, an export. The colour stays the health's; busy is not
@@ -52,6 +55,8 @@ export function HealthDot({ className = "" }: { className?: string }) {
       isBusy(query.state.data) ? ACTIVITY_POLL_BUSY_MS : ACTIVITY_POLL_IDLE_MS,
     retry: false,
   });
+  // a server admin gets the open system alerts by name under the reasons, each a link
+  const alerts = useOpenSystemAlerts(admin);
   const busy = isBusy(activity.data);
   // failureCount counts the failed polls since the last answer; two in a row means red
   const level = dotLevel(status.data, status.failureCount);
@@ -109,6 +114,11 @@ export function HealthDot({ className = "" }: { className?: string }) {
               <li key={reason}>{reason}</li>
             ))}
           </ul>
+        )}
+        {admin && level !== "down" && alerts.data && (
+          <div className="mt-2">
+            <OpenSystemAlerts alerts={alerts.data.items} />
+          </div>
         )}
         {level === "down" && (
           <p className="mt-2 text-muted-foreground">

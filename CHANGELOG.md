@@ -64,6 +64,8 @@ All notable changes to Smart Parks Protect are recorded here. The format follows
 
 ### Changed
 
+- **The open system alerts named where the health dot sends you** (Tim, 2026-12-19). The dot said "1 system alert open for over 30 minutes" and neither its popover nor System health said which alert, or where to find it. For a server admin both now name the open system alerts, each a link that opens the alert on the System alerts page, with a link to that page under them.
+
 - **A feature's Rules card uses the three steps** (Tim, 2026-12-17). Its tiles are the situations the feature's shape lends itself to, each opening the steps of the Rules page with the feature chosen; its rules open there too. The card's own smaller form is gone.
 - **The API runs several worker processes** (Tim, 2026-12-17). One slow request held up every user's, since the API answered in one process. `API_WORKERS` (default 4) and `API_INTAKE_WORKERS` (default 2) set the processes; each has its own database pool, the API's with 5 connections of overflow (`API_DB_MAX_OVERFLOW`), and PostgreSQL now allows 200 connections. Changing `max_connections` restarts PostgreSQL once on the update. Telemetry tells the workers apart.
 - **"Comes near" a zone is the approach from outside** (Tim, 2026-12-17). Near Kettingdijk at 500 m fired 321 times in a week, since the herd living inside was always within the distance and the rule reminded every hour. A zone's "Comes near" from its page now fires once when an animal comes within the distance from outside; living inside or walking out of the zone does not set it off. The rule editor's near condition has the switch "From outside only" (`outside_only`).
@@ -112,6 +114,8 @@ All notable changes to Smart Parks Protect are recorded here. The format follows
 - **Approve all** above the Outliers list under Curation (Tim, 2026-10-27, decision D362: 51 buttons for one drive): every flagged fix still waiting becomes valid in one go through the same audited, reversible correction the row's button writes, under the project's approval rule; `POST /projects/{id}/curation/outliers/approve-all` takes an optional device.
 
 ### Fixed
+
+- **The nightly integrity check no longer times out on a server without stored payloads** (2026-12-19). The check looked for the newest source events with a payload kept as an object, with no bound in time. On a server where few or none exist that read walked the whole history, and on the dev server it passed the statement timeout on 2026-12-19: the check stopped without recording a run and System health showed "Object integrity check: Last success 26 hours ago". It now reads the last 30 days of source events; exports are read as before.
 
 - **A device chosen by mistake over Bluetooth is no longer read into another device** (a Mac user's report, 2026-12-19, decision D495). A person on SP010555's page had picked SP010561 from a list of "Zephyr" entries, and Protect kept its status, settings and frames under SP010555. The card now reads the device before it keeps anything and compares its DevEUI (else its Bluetooth address) with the page's device: for another device nothing is stored and the card warns which one it is, with two buttons (decision D496): open that device's page, where the connection made goes along so nobody picks twice, or choose another device from the browser's list.
 
